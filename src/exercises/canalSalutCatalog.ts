@@ -1,17 +1,17 @@
 // @ts-nocheck
 /* Catálogo unificado de URLs de PDFs oficiales Canal Salut (GitHub Raw) y metadatos remotos. */
 
-export const yn=`https://raw.githubusercontent.com/emmarc0811-arch/cribado-lumbar-db/main/data/`;
+export const yn=``;
 
-export const bn=[yn];
+export const bn=[];
 
 export let xn=null;
 
-export let Sn=yn;
+export let Sn=``;
 
-export function Cn(){return xn||(xn=(async()=>{for(let e of bn)try{let t=await fetch(`${e}manifest.json?t=${Date.now()}`,{cache:`no-store`});if(!t.ok)continue;let n=await t.json();if(n?.schema_format!==`ics-msk-modular-v2`||!n.shared||!n.pathologies)continue;return Sn=e,n}catch{}return null})(),xn)}
+export function Cn(){return Promise.resolve(null)}
 
-export async function wn(e){let t=e.replace(/^\/+/,``),n=`${Sn}${t}?t=${Date.now()}`,r=await fetch(n,{cache:`no-store`});if(!r.ok)throw Error(`HTTP ${r.status} al cargar ${t} desde GitHub Raw`);return await r.json()}
+export async function wn(_e){throw Error(`Offline-first: esquemas embebidos locales`)}
 
 export const Vn=`https://canalsalut.gencat.cat/fisioapic-lumbar`;
 

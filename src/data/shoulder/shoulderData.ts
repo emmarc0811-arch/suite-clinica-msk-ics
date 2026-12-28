@@ -26,7 +26,7 @@ export const pm={[-4]:{label:`Barrera completa`,pct:`96–100%`},[-3]:{label:`Ba
 
 export const mm=[`d430`,`d445`,`d510`,`d540`,`d640`,`d850`];
 
-export const bm={metadata:{id:`SHOULDER_GUIDES_VISUALS_V1`,version:`1.0.0`,last_updated:`2026-12-14`,region:`shoulder`,languages:[`ca`,`es`],github_raw_url:`https://raw.githubusercontent.com/emmarc0811-arch/cribado-lumbar-db/main/data/shoulder/guides_visuals.json`},css_keyframes:`/* Animated Clinical SVG Keyframes — Shoulder RCRSP Pack (100% offline) */
+export const bm={metadata:{id:`SHOULDER_GUIDES_VISUALS_V1`,version:`1.0.0`,last_updated:`2026-12-14`,region:`shoulder`,languages:[`ca`,`es`]},css_keyframes:`/* Animated Clinical SVG Keyframes — Shoulder RCRSP Pack (100% offline) */
 .cl-visual-box.is-paused * { animation-play-state: paused !important; }
 @keyframes shPulseGlow { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 .anim-sh-pulse { animation: shPulseGlow 2s ease-in-out infinite; }
