@@ -8,6 +8,7 @@ import { Wp as LumbarModule } from './ui/lumbar/LumbarModule';
 import { Mh as ShoulderModule } from './ui/shoulder/ShoulderModule';
 import { CervicalModule } from './ui/CervicalModule';
 import { EeiiModule } from './ui/EeiiModule';
+import { PwaUpdateBanner } from './ui/shared/PwaUpdateBanner';
 
 export type SuiteModuleId = 'home' | 'lumbar' | 'shoulder' | 'cervical' | 'eeii';
 
@@ -26,6 +27,7 @@ export function App() {
         {activeModule === 'shoulder' && <ShoulderModule onGoHome={() => handleSelect('home')} />}
         {activeModule === 'cervical' && <CervicalModule onGoHome={() => handleSelect('home')} />}
         {activeModule === 'eeii' && <EeiiModule onGoHome={() => handleSelect('home')} />}
+        <PwaUpdateBanner />
       </HelpProvider>
     </LangProvider>
   );
