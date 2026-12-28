@@ -1,0 +1,68 @@
+/* Exportaciones unificadas de la capa UI compartida (ICS · APiC / CatSalut). */
+export {
+  $t as IcsLogo,
+  en as LanguageToggle,
+  zr as AppHeader,
+  Br as LegacyGuideIconButton,
+  Vr as LegacyGuideDrawer,
+  Hr as LegacyTierFlowBar,
+  Ur as LegacySectionAccordion,
+  Wr as LegacyLiveSummarySidebar,
+  Ep as LegacySubAccordion,
+  Hp as InlineHelpDot,
+} from './BrandAndHeader';
+
+export {
+  HelpPopover,
+  HelpWrapper,
+  type HelpEntry,
+  type HelpPopoverProps,
+  type HelpWrapperProps,
+} from './HelpPopover';
+
+export {
+  GuideDrawer,
+  GuideIconButton,
+  type BilingualText,
+  type ClinicalGuideItem,
+  type GuideDrawerProps,
+  type GuideIconButtonProps,
+} from './GuideDrawer';
+
+export {
+  ClinicalModal,
+  type ClinicalModalProps,
+} from './ClinicalModal';
+
+export {
+  TierBarHeader,
+  TierFlowBar,
+  SectionAccordion,
+  SubAccordion,
+  LiveSummarySidebar,
+  StratifiedLayout,
+  ReportViewShell,
+  type TierDefinition,
+  type TierBarHeaderProps,
+  type TierFlowBarProps,
+  type AccordionStatus,
+  type SectionAccordionProps,
+  type SubAccordionProps,
+  type CutoffAuditItem,
+  type PendingReminderItem,
+  type LiveSummarySidebarProps,
+  type StratifiedLayoutProps,
+  type ReportViewShellProps,
+} from './StratifiedShell';
+
+export {
+  ClinicalBodyChart,
+  BODY_CHART_LEGEND,
+  type ClinicalBodyChartVariant,
+  type BodyChartSymbolKind,
+  type BodyChartViewSide,
+  type BodyChartPoint,
+  type BodyChartStroke,
+  type BodyChartLegendItem,
+  type ClinicalBodyChartProps,
+} from './ClinicalBodyChart';

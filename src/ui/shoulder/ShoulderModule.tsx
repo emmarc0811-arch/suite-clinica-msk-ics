@@ -14,7 +14,7 @@ const SHOULDER_DRAFT_KEY = 'ics_msk_draft_shoulder_v1';
 const SHOULDER_EMPTY_JSON = JSON.stringify(cm());
 import { Sm, cm, gm, jh, lm, om, sm, vm, ym } from '../../engine/shoulderEngine';
 import { Up } from '../lumbar/LumbarBodyChartAndScales';
-import { Br, Ep, Hr, Ur, Vr, Wr, q, zr } from '../shared/BrandAndHeader';
+import { AppHeader as zr, GuideDrawer as Vr, GuideIconButton as Br, HelpPopover as q, LiveSummarySidebar as Wr, SectionAccordion as Ur, SubAccordion as Ep, TierFlowBar as Hr } from '../shared';
 import { Bm, _h, fh, lh, vh, yh, zm } from './ShoulderBodyChartAndScales';
 import { Am, Mm, jm } from './ShoulderPdfPrescriber';
 
