@@ -68,6 +68,66 @@ const CervicalUpperLimbSilhouette: React.FC<{ side: BodyChartViewSide }> = ({ si
   </g>
 );
 
+const CervicalDetailedSilhouette: React.FC<{ side: BodyChartViewSide; rightLabel: string; leftLabel: string }> = ({
+  side,
+  rightLabel,
+  leftLabel,
+}) => (
+  <g stroke="#334155" strokeWidth="1.5" fill="#F8FAFC" strokeLinecap="round" strokeLinejoin="round">
+    {/* Orejas */}
+    <ellipse cx="73" cy="31" rx="2.8" ry="6" fill="#F1F5F9" />
+    <ellipse cx="107" cy="31" rx="2.8" ry="6" fill="#F1F5F9" />
+    {/* Cabeza */}
+    <path d="M 74 30 C 74 16 106 16 106 30 C 106 43 99 53 90 54 C 81 53 74 43 74 30 Z" />
+    {/* Cuello, hombros, torso superior, brazos, antebrazos y manos */}
+    <path d="M 81 52 L 81 67 C 63 70 48 77 41 91 C 36 101 33 116 30 135 L 22 170 L 18 184 C 16 189 19 196 24 196 C 27 196 28 190 29 186 L 32 189 C 35 190 36 186 34 179 L 33 171 L 42 138 L 52 108 L 56 126 L 56 184 L 124 184 L 124 126 L 128 108 L 138 138 L 147 171 L 146 179 C 144 186 145 190 148 189 L 151 186 C 152 190 153 196 156 196 C 161 196 164 189 162 184 L 158 170 L 150 135 C 147 116 144 101 139 91 C 132 77 117 70 99 67 L 99 52" />
+    {/* Detalles anatómicos de referencia (no invasivos) */}
+    {side === 'anterior' ? (
+      <g stroke="#94A3B8" strokeWidth="1" fill="none">
+        {/* ECM y escotadura esternal */}
+        <path d="M 81 57 L 89 72 M 99 57 L 91 72" />
+        <path d="M 86 73 Q 90 76 94 73" />
+        {/* Clavículas */}
+        <path d="M 86 73 Q 68 72 51 82" />
+        <path d="M 94 73 Q 112 72 129 82" />
+        {/* Contorno pectoral y codos */}
+        <path d="M 59 102 Q 74 112 88 104 M 121 102 Q 106 112 92 104" opacity="0.65" />
+        <path d="M 33 136 L 41 138 M 147 136 L 139 138" strokeDasharray="2 2" />
+        {/* Mandíbula / rostro neutro */}
+        <path d="M 84 44 Q 90 47 96 44" opacity="0.5" />
+      </g>
+    ) : (
+      <g stroke="#94A3B8" strokeWidth="1" fill="none">
+        {/* Línea occipital / nuca y columna cervical-dorsal */}
+        <path d="M 78 36 Q 90 44 102 36" opacity="0.6" />
+        <path d="M 90 48 L 90 176" strokeDasharray="3 2.5" />
+        {/* Apófisis C7 */}
+        <circle cx="90" cy="69" r="2.2" fill="#CBDCEB" stroke="#64748B" />
+        <text x="95" y="68" fontSize="6.5" fontWeight="700" fill="#64748B" stroke="none">
+          C7
+        </text>
+        {/* Escápulas */}
+        <path d="M 60 88 L 83 84 L 80 120 Q 67 118 60 88 Z" fill="#F1F5F9" fillOpacity="0.65" />
+        <path d="M 120 88 L 97 84 L 100 120 Q 113 118 120 88 Z" fill="#F1F5F9" fillOpacity="0.65" />
+        {/* Espinas escapulares */}
+        <path d="M 60 95 L 81 91 M 120 95 L 99 91" />
+        {/* Codos posteriores */}
+        <path d="M 33 136 L 41 138 M 147 136 L 139 138" strokeDasharray="2 2" />
+      </g>
+    )}
+    {/* Lateralidad */}
+    <text x="16" y="20" fontSize="7.5" fontWeight="700" fill="#64748B" stroke="none">
+      {side === 'anterior' ? rightLabel : leftLabel}
+    </text>
+    <text x="164" y="20" textAnchor="end" fontSize="7.5" fontWeight="700" fill="#64748B" stroke="none">
+      {side === 'anterior' ? leftLabel : rightLabel}
+    </text>
+    <text x="90" y="216" textAnchor="middle" fontSize="9" fontWeight="700" fill="#475569" stroke="none">
+      {side === 'anterior' ? 'Anterior' : 'Posterior'}
+    </text>
+  </g>
+);
+
 const EeiiLowerLimbSilhouette: React.FC<{ side: BodyChartViewSide }> = ({ side }) => (
   <g stroke="#334155" strokeWidth="1.6" fill="#F8FAFC" strokeLinecap="round" strokeLinejoin="round">
     {/* Pelvis y extremidades inferiores */}
@@ -140,7 +200,7 @@ export const ClinicalBodyChart: React.FC<ClinicalBodyChartProps> = ({
   };
 
   return (
-    <div className="rounded-2xl border border-[#CBDCEB] bg-white p-3.5 shadow-2xs">
+    <div className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-3.5 shadow-2xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs font-extrabold text-[#003B5C]">
           {tr(
@@ -175,7 +235,7 @@ export const ClinicalBodyChart: React.FC<ClinicalBodyChartProps> = ({
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 disabled:opacity-40"
           >
             <Eraser className="h-3.5 w-3.5" />
-            <span>{tr('Netejar', 'Limpiar')}</span>
+            <span>{tr('Esborrar', 'Limpiar')}</span>
           </button>
           <button
             type="button"
@@ -219,13 +279,21 @@ export const ClinicalBodyChart: React.FC<ClinicalBodyChartProps> = ({
             <div key={view} className="overflow-hidden rounded-xl border border-[#CBDCEB] bg-[#FAFDFE] p-2">
               <svg
                 viewBox="0 0 180 224"
+                data-testid={`bodychart-svg-${variant}-${view}`}
                 onPointerDown={(e) => handleDown(view, e)}
                 onPointerMove={(e) => handleMove(view, e)}
                 onPointerUp={handleUp}
+                onPointerCancel={handleUp}
                 className="mx-auto block h-56 w-auto cursor-crosshair touch-none select-none"
               >
                 {variant === 'eeii' ? (
                   <EeiiLowerLimbSilhouette side={view} />
+                ) : variant === 'cervical' ? (
+                  <CervicalDetailedSilhouette
+                    side={view}
+                    rightLabel={tr('D', 'D')}
+                    leftLabel={tr('E', 'I')}
+                  />
                 ) : (
                   <CervicalUpperLimbSilhouette side={view} />
                 )}

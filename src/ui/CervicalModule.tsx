@@ -1,21 +1,20 @@
-/* Módulo clínico Columna Cervical v1.0.0 (ICS · APiC / CatSalut) — 5 acordeones colapsados por defecto, Modo Paciente NPQ, CAL-CP, Prescriptor PDF Canal Salut S02–S07 y exportación eCAP/SOAP. */
-
+/* Módulo clínico Columna Cervical v1.0.0 (ICS · APiC / CatSalut) — Molde maestro 4 Niveles (1A–4B),
+ * LiveSummarySidebar en vivo, Vista 2 Informe Completo eCAP, Body Chart cervical/EESS, 12 esquemas SVG,
+ * modales compartidos (Metàfores, Derivació AP-AE, Biblio), Prescriptor PDF Canal Salut S02–S07 y guarda F5.
+ */
 import * as React from 'react';
 import {
-  Activity,
   AlertTriangle,
-  ArrowLeft,
+  BookOpen,
   Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
   Download,
   ExternalLink,
   FileText,
+  Flame,
+  GlassWater,
   LoaderCircle,
-  RotateCcw,
+  Route,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -23,27 +22,132 @@ import QRCode from 'qrcode';
 import cervicalSchema from '../data/cervical.schema.json';
 import painDetectData from '../data/shared/paindetect.json';
 import cie11Data from '../data/shared/cie11_calcp.json';
+import { CERVICAL_HELP_CA, CERVICAL_HELP_ES, type CervicalHelpKey } from '../data/cervical/cervicalHelp.ts';
+import { CERVICAL_GUIDES } from '../data/cervical/cervicalGuides.ts';
+import {
+  cervicalBibliography,
+  cervicalEducation,
+  cervicalReferralTable,
+} from '../data/cervical/cervicalEducationAndRefs.ts';
+import {
+  CERVICAL_DEMO_CASES,
+  buildDemoCervicalState,
+} from '../data/cervical/cervicalDemoCases.ts';
 import {
   CANAL_SALUT_CERVICAL_CATALOG,
   CERVICAL_OFFICIAL_PORTAL_URL,
-} from '../exercises/canalSalutCatalog';
+} from '../exercises/canalSalutCatalog.ts';
 import {
   buildCervicalEcapText,
   createInitialCervicalState,
   evaluateCervical,
   type CervicalCim10,
+  type CervicalDestination,
   type CervicalEvaluation,
   type CervicalLang,
   type CervicalSessionId,
   type CervicalState,
   type Taula3Input,
-} from '../engine/cervicalEngine';
-import { E as useLang } from '../engine/i18n';
-import { $t as IcsLogo, en as LanguageToggle } from './shared/BrandAndHeader';
+} from '../engine/cervicalEngine.ts';
+import { E as useLangRaw } from '../engine/i18n';
+import {
+  clearSessionDraft,
+  loadSessionDraft,
+  saveSessionDraft,
+  useUnsavedSessionGuard,
+} from '../engine/useUnsavedSessionGuard.ts';
+import {
+  AppHeader as LegacyAppHeader,
+  ClinicalBodyChart,
+  ClinicalModal,
+  GuideDrawer,
+  HelpPopover,
+  LiveSummarySidebar,
+  ReportViewShell,
+  SectionAccordion,
+  StratifiedLayout,
+  SubAccordion,
+  TierBarHeader,
+  TierFlowBar,
+  type AccordionStatus,
+  type BodyChartStroke,
+  type CutoffAuditItem,
+  type PendingReminderItem,
+  type TierDefinition,
+} from './shared';
 
 export interface CervicalModuleProps {
   onGoHome?: () => void;
 }
+
+interface StrictAppHeaderProps {
+  title: string;
+  versionBadge: string;
+  referralButtonLabel: string;
+  demoCases: Array<{ id: string; label: string }>;
+  activeDemoId: string;
+  onSelectDemoCase: (id: string) => void;
+  onOpenGuides: () => void;
+  guidesCount: number;
+  onOpenEducation: () => void;
+  onOpenBibliography: () => void;
+  onOpenReferralTable: () => void;
+  onNewPatient: () => void;
+  onGoHome?: () => void;
+}
+
+const AppHeader = LegacyAppHeader as unknown as React.ComponentType<StrictAppHeaderProps>;
+
+function useLangTyped(): { lang: CervicalLang; tr: (ca: string, es: string) => string } {
+  return (useLangRaw as unknown as () => { lang: CervicalLang; tr: (ca: string, es: string) => string })();
+}
+
+const CERVICAL_DRAFT_KEY = 'ics_msk_draft_cervical_v1';
+
+interface CervicalCifDomains {
+  bPain: 0 | 1 | 2 | 3 | 4;
+  bMobility: 0 | 1 | 2 | 3 | 4;
+  bSleep: 0 | 1 | 2 | 3 | 4;
+  sCervical: 0 | 1 | 2 | 3 | 4;
+  dWorkAvd: 0 | 1 | 2 | 3 | 4;
+  dCarryLift: 0 | 1 | 2 | 3 | 4;
+  dDrivingRead: 0 | 1 | 2 | 3 | 4;
+  eEnvironment: -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4;
+}
+
+interface CervicalDraftPayload {
+  state: CervicalState;
+  bodyChartStrokes: BodyChartStroke[];
+  sdmGoal: string;
+  workStatus: string;
+  filter0ReviewedNormal: boolean;
+  cifDomains: CervicalCifDomains;
+  activeDemoId: string;
+}
+
+const INITIAL_CIF_DOMAINS: CervicalCifDomains = {
+  bPain: 1,
+  bMobility: 1,
+  bSleep: 0,
+  sCervical: 1,
+  dWorkAvd: 1,
+  dCarryLift: 0,
+  dDrivingRead: 0,
+  eEnvironment: 0,
+};
+
+function createEmptyDraftSignature(): string {
+  return JSON.stringify({
+    state: createInitialCervicalState(),
+    bodyChartStrokes: [],
+    sdmGoal: '',
+    workStatus: 'active_no_it',
+    filter0ReviewedNormal: false,
+    cifDomains: INITIAL_CIF_DOMAINS,
+  });
+}
+
+const EMPTY_DRAFT_SIGNATURE = createEmptyDraftSignature();
 
 function toPdfAscii(text: string): string {
   return text
@@ -147,10 +251,13 @@ async function generateCervicalPdfPack(
 
   let y = 742;
   page.drawRectangle({ x: 38, y: y - 48, width: 519.28, height: 48, color: lightBg, borderColor: borderCol, borderWidth: 1 });
-  page.drawText(
-    toPdfAscii(isCa ? session.title_ca : session.title_es),
-    { x: 48, y: y - 16, size: 11, font: fontBold, color: navy }
-  );
+  page.drawText(toPdfAscii(isCa ? session.title_ca : session.title_es), {
+    x: 48,
+    y: y - 16,
+    size: 11,
+    font: fontBold,
+    color: navy,
+  });
   const focusLines = wrapPdfLines(isCa ? session.focus_ca : session.focus_es, font, 8.5, 498);
   let fy = y - 30;
   for (const ln of focusLines.slice(0, 2)) {
@@ -206,7 +313,6 @@ async function generateCervicalPdfPack(
     y -= h + 8;
   }
 
-  // Bloque QR portal oficial Canal Salut Cervical
   page.drawRectangle({ x: 38, y: y - 78, width: 441.28, height: 78, color: lightBg, borderColor: borderCol, borderWidth: 0.9 });
   page.drawText(
     toPdfAscii(
@@ -288,1374 +394,2790 @@ function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
   }, 500);
 }
 
-interface AccordionSectionProps {
-  index: number;
-  title: string;
-  subtitle: string;
-  badge?: string;
-  isOpen: boolean;
-  onToggle: () => void;
-  children: React.ReactNode;
+function getDestinationVisuals(dest: CervicalDestination): { color: string; badge: string } {
+  switch (dest) {
+    case 'URGENCIES':
+      return { color: '#DC2626', badge: 'URG' };
+    case 'COT_PREFERENT':
+      return { color: '#B45309', badge: 'COT-P' };
+    case 'COT_ORDINARIA':
+      return { color: '#D97706', badge: 'COT-O' };
+    case 'REUMATOLOGIA':
+      return { color: '#7C3AED', badge: 'REU' };
+    case 'UNITAT_DOLOR':
+      return { color: '#9333EA', badge: 'UD' };
+    case 'SR':
+      return { color: '#D97706', badge: 'SR' };
+    case 'EAP':
+      return { color: '#0066A1', badge: 'EAP' };
+    case 'FISIOAPIC':
+      return { color: '#15803D', badge: 'APiC' };
+  }
 }
 
-const AccordionSection: React.FC<AccordionSectionProps> = ({
-  index,
-  title,
-  subtitle,
-  badge,
-  isOpen,
-  onToggle,
-  children,
-}) => (
-  <section className="overflow-hidden rounded-2xl border border-[#CBDCEB] bg-white shadow-2xs">
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={isOpen}
-      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-[#F4F8FB]"
-    >
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0066A1] text-xs font-extrabold text-white">
-          {index}
-        </span>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-extrabold text-[#003B5C]">{title}</h2>
-            {badge && (
-              <span className="rounded-full bg-[#E6F2FA] px-2 py-0.5 text-[10px] font-bold text-[#0066A1]">
-                {badge}
-              </span>
-            )}
-          </div>
-          <p className="truncate text-[11px] text-slate-600">{subtitle}</p>
-        </div>
-      </div>
-      {isOpen ? (
-        <ChevronUp className="h-4 w-4 shrink-0 text-[#0066A1]" />
-      ) : (
-        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
-      )}
-    </button>
-    {isOpen && <div className="space-y-4 border-t border-[#CBDCEB]/70 p-4">{children}</div>}
-  </section>
-);
+function buildCompactEcap(state: CervicalState, ev: CervicalEvaluation, lang: CervicalLang, sdmGoal: string): string {
+  const isCa = lang === 'ca';
+  const lines = [
+    `[CERVICAL v1.0.0 · ${ev.ecapCode}] ${isCa ? ev.titleCa : ev.titleEs}`,
+    `CIM-10: ${state.cim10} | NPTF ${ev.nptfGrade} | ${isCa ? 'Quadre' : 'Cuadro'} ${ev.apPattern} | ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} | EVA ${state.eva}/10`,
+    `NPQ: ${ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : 'NR'} | Wainner: ${ev.wainner.positiveCount}/4 | painDETECT: ${ev.painDetect.total} | Taula 3: ${ev.taula3.total}/19`,
+    `${isCa ? 'Seguretat' : 'Seguridad'}: 5D-3N=${ev.manipulationContraindicated ? 'ALERTA' : '-'}, S13.4=${state.traumaS134 ? 'Sí' : 'No'}, ${isCa ? 'Imatge' : 'Imagen'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}.`,
+  ];
+  if (sdmGoal.trim()) lines.push(`SDM: ${sdmGoal.trim()}`);
+  return lines.join('\n');
+}
+
+function buildVolant7(state: CervicalState, ev: CervicalEvaluation, lang: CervicalLang, sdmGoal: string): string {
+  const isCa = lang === 'ca';
+  const session =
+    CANAL_SALUT_CERVICAL_CATALOG.sessions.find(
+      (s) => s.level_id === (state.selectedSessionId ?? ev.recommendedSessionId)
+    ) ?? CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
+  return [
+    isCa ? 'VOLANT 7 DADES — COLUMNA CERVICAL (ICS)' : 'VOLANTE 7 DATOS — COLUMNA CERVICAL (ICS)',
+    `1. ${isCa ? 'Destí' : 'Destino'}: ${isCa ? ev.titleCa : ev.titleEs} [${ev.ecapCode}]`,
+    `2. CIM-10: ${state.cim10} (NPTF ${ev.nptfGrade}, ${isCa ? 'Quadre' : 'Cuadro'} ${ev.apPattern})`,
+    `3. ${isCa ? 'Cronologia / EVA' : 'Cronología / EVA'}: ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} · EVA ${state.eva}/10`,
+    `4. ${isCa ? 'Seguretat' : 'Seguridad'}: Red Flags=${ev.filterReached === 0 ? 'Sí' : 'No'} · 5D-3N/Mielop.=${ev.manipulationContraindicated ? 'Sí' : 'No'} · S13.4=${state.traumaS134 ? 'Sí' : 'No'}`,
+    `5. ${isCa ? 'Escales' : 'Escalas'}: NPQ ${ev.npq.percent ?? '—'}% (${ev.npq.rawScore}/${ev.npq.maxScore}) · EQ-VAS ${state.eq5dVas}/100 · Barthel ${state.barthel} · ${isCa ? 'Sòl' : 'Suelo'} ${state.floorTestAutonomous ? 'Sí' : 'No'}`,
+    `6. ${isCa ? 'Exploració' : 'Exploración'}: Wainner ${ev.wainner.positiveCount}/4 · Rot. ${state.aromRotationIpsiDeg ?? 'NR'}° · MRC mín. ${state.mrcMin}/5 · ASAS ${ev.asasCount}/7`,
+    `7. ${isCa ? 'Pla' : 'Plan'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs} · Canal Salut ${session.session_code}${sdmGoal.trim() ? ` · SDM: ${sdmGoal.trim()}` : ''}`,
+  ].join('\n');
+}
+
+function getCifLabel(score: number, isCa: boolean): string {
+  switch (score) {
+    case 0:
+      return isCa ? '.0 Sense problema (0–4%)' : '.0 Sin problema (0–4%)';
+    case 1:
+      return isCa ? '.1 Lleu (5–24%)' : '.1 Leve (5–24%)';
+    case 2:
+      return isCa ? '.2 Moderat (25–49%)' : '.2 Moderado (25–49%)';
+    case 3:
+      return isCa ? '.3 Greu (50–95%) · Trenca APiC' : '.3 Grave (50–95%) · Rompe APiC';
+    case 4:
+      return isCa ? '.4 Complet (96–100%) · Trenca APiC' : '.4 Completo (96–100%) · Rompe APiC';
+    default:
+      return `.${score}`;
+  }
+}
 
 export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
-  const langCtx = useLang() as { lang: CervicalLang };
-  const lang: CervicalLang = langCtx?.lang === 'es' ? 'es' : 'ca';
+  const { lang, tr } = useLangTyped();
   const isCa = lang === 'ca';
-  const tr = (ca: string, es: string): string => (isCa ? ca : es);
 
-  const [state, setState] = React.useState<CervicalState>(() => createInitialCervicalState());
-  // Los 5 acordeones inician colapsados por defecto
-  const [openAccordion, setOpenAccordion] = React.useState<number | null>(null);
-  const [showPatientNpq, setShowPatientNpq] = React.useState<boolean>(false);
-  const [openSubmodule, setOpenSubmodule] = React.useState<'radic' | 'dizziness' | 'crisis' | null>(null);
-  const [copiedEcap, setCopiedEcap] = React.useState<boolean>(false);
+  const initialDraft = React.useMemo(() => loadSessionDraft<CervicalDraftPayload>(CERVICAL_DRAFT_KEY), []);
+
+  const [state, setState] = React.useState<CervicalState>(() =>
+    initialDraft?.state ? initialDraft.state : createInitialCervicalState()
+  );
+  const [bodyChartStrokes, setBodyChartStrokes] = React.useState<BodyChartStroke[]>(
+    () => initialDraft?.bodyChartStrokes ?? []
+  );
+  const [sdmGoal, setSdmGoal] = React.useState<string>(() => initialDraft?.sdmGoal ?? '');
+  const [workStatus, setWorkStatus] = React.useState<string>(() => initialDraft?.workStatus ?? 'active_no_it');
+  const [filter0ReviewedNormal, setFilter0ReviewedNormal] = React.useState<boolean>(
+    () => initialDraft?.filter0ReviewedNormal ?? false
+  );
+  const [cifDomains, setCifDomains] = React.useState<CervicalCifDomains>(
+    () => initialDraft?.cifDomains ?? INITIAL_CIF_DOMAINS
+  );
+  const [activeDemoId, setActiveDemoId] = React.useState<string>(() => initialDraft?.activeDemoId ?? '');
+
+  // Navegación estratificada: siempre arranca colapsado en Vista 1, Nivel 1
+  const [viewMode, setViewMode] = React.useState<'sheet' | 'report'>('sheet');
+  const [activeTier, setActiveTier] = React.useState<number>(1);
+  const [openSection, setOpenSection] = React.useState<string | null>(null);
+  const [openSub, setOpenSub] = React.useState<string | null>(null);
+
+  // Modales y cajón de esquemas SVG
+  const [guidesOpen, setGuidesOpen] = React.useState<boolean>(false);
+  const [initialGuideId, setInitialGuideId] = React.useState<string | null>(null);
+  const [eduOpen, setEduOpen] = React.useState<boolean>(false);
+  const [refOpen, setRefOpen] = React.useState<boolean>(false);
+  const [bibOpen, setBibOpen] = React.useState<boolean>(false);
+
+  // eCAP en vivo
+  const [meapFormat, setMeapFormat] = React.useState<'minims' | 'full' | 'volant'>('full');
+  const [meapOutputLang, setMeapOutputLang] = React.useState<CervicalLang>(lang);
+  const [reportCopied, setReportCopied] = React.useState<boolean>(false);
+  const [demoNotice, setDemoNotice] = React.useState<string | null>(null);
+
+  // Estado del prescriptor PDF
   const [pdfBusy, setPdfBusy] = React.useState<boolean>(false);
-  const [pdfStatus, setPdfStatus] = React.useState<string | null>(null);
-  const [pdfWarning, setPdfWarning] = React.useState<string | null>(null);
+  const [pdfNotice, setPdfNotice] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setMeapOutputLang(lang);
+  }, [lang]);
+
+  // Persistencia de borrador en sessionStorage + aviso beforeunload (F5)
+  const currentSignature = React.useMemo(
+    () =>
+      JSON.stringify({
+        state,
+        bodyChartStrokes,
+        sdmGoal,
+        workStatus,
+        filter0ReviewedNormal,
+        cifDomains,
+      }),
+    [state, bodyChartStrokes, sdmGoal, workStatus, filter0ReviewedNormal, cifDomains]
+  );
+
+  const isDirty = currentSignature !== EMPTY_DRAFT_SIGNATURE;
+  useUnsavedSessionGuard(isDirty);
+
+  React.useEffect(() => {
+    if (!isDirty) {
+      clearSessionDraft(CERVICAL_DRAFT_KEY);
+      return;
+    }
+    saveSessionDraft<CervicalDraftPayload>(CERVICAL_DRAFT_KEY, {
+      state,
+      bodyChartStrokes,
+      sdmGoal,
+      workStatus,
+      filter0ReviewedNormal,
+      cifDomains,
+      activeDemoId,
+    });
+  }, [isDirty, state, bodyChartStrokes, sdmGoal, workStatus, filter0ReviewedNormal, cifDomains, activeDemoId]);
 
   const ev = React.useMemo(() => evaluateCervical(state), [state]);
-  const ecapText = React.useMemo(() => buildCervicalEcapText(state, ev, lang), [state, ev, lang]);
+  const visuals = getDestinationVisuals(ev.destination);
+
+  const hasAnyFilter0Flag =
+    ev.filterReached === 0 ||
+    state.myelopathy.subacuteSymptomsOrSigns ||
+    state.myelopathy.hoffman ||
+    state.myelopathy.babinski ||
+    state.myelopathy.ankleClonus ||
+    state.myelopathy.lhermitte ||
+    state.upperInstability.sharpPurserPositive ||
+    state.upperInstability.transverseLigamentPositive;
+
   const activeSessionId: CervicalSessionId = state.selectedSessionId ?? ev.recommendedSessionId;
   const activeSession =
     CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === activeSessionId) ??
     CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
+  const recommendedSession =
+    CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === ev.recommendedSessionId) ??
+    CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
+  const sessionDiffersFromRecommended =
+    state.selectedSessionId !== null && state.selectedSessionId !== ev.recommendedSessionId;
 
-  const handleToggle = (idx: number): void => {
-    setOpenAccordion((prev) => (prev === idx ? null : idx));
+  const helpDict = isCa ? CERVICAL_HELP_CA : CERVICAL_HELP_ES;
+  const help = (key: CervicalHelpKey): React.ReactNode => (
+    <HelpPopover entry={helpDict[key]} />
+  );
+
+  const openGuide = (guideId: string): void => {
+    setInitialGuideId(guideId);
+    setGuidesOpen(true);
   };
 
-  const handleReset = (): void => {
+  const toggleSection = (id: string): void => {
+    setOpenSection((prev) => (prev === id ? null : id));
+  };
+
+  const toggleSub = (id: string): void => {
+    setOpenSub((prev) => (prev === id ? null : id));
+  };
+
+  const jumpTo = (tier: number, sectionId: string): void => {
+    setViewMode('sheet');
+    setActiveTier(tier);
+    setOpenSection(sectionId);
+    window.setTimeout(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 60);
+  };
+
+  const handleSelectDemo = (id: string): void => {
+    if (!id) return;
+    const found = CERVICAL_DEMO_CASES.find((d) => d.id === id);
+    if (!found) return;
+    const nextState = buildDemoCervicalState(found);
+    setState(nextState);
+    setBodyChartStrokes([]);
+    setWorkStatus(nextState.activeIt ? 'active_it' : 'active_no_it');
+    setFilter0ReviewedNormal(
+      !(
+        nextState.systemicRedFlags.highEnergyTrauma ||
+        nextState.systemicRedFlags.infectionSigns ||
+        nextState.systemicRedFlags.oncologySigns ||
+        Object.values(nextState.vbi5d3n).some(Boolean) ||
+        Object.values(nextState.myelopathy).some(Boolean) ||
+        nextState.upperInstability.acuteSevere
+      )
+    );
+    setSdmGoal(
+      isCa
+        ? 'Recuperar mobilitat confortable per a pantalla/conducció sense irradiació.'
+        : 'Recuperar movilidad confortable para pantalla/conducción sin irradiación.'
+    );
+    setCifDomains({
+      ...INITIAL_CIF_DOMAINS,
+      dWorkAvd: nextState.cifActivitiesMax,
+    });
+    setActiveDemoId(id);
+    setViewMode('sheet');
+    setActiveTier(1);
+    setOpenSection(null);
+    setDemoNotice(tr(found.summary.ca, found.summary.es));
+    window.setTimeout(() => setDemoNotice(null), 6500);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNewPatient = (): void => {
+    clearSessionDraft(CERVICAL_DRAFT_KEY);
     setState(createInitialCervicalState());
-    setPdfStatus(null);
-    setPdfWarning(null);
-    setCopiedEcap(false);
+    setBodyChartStrokes([]);
+    setSdmGoal('');
+    setWorkStatus('active_no_it');
+    setFilter0ReviewedNormal(false);
+    setCifDomains(INITIAL_CIF_DOMAINS);
+    setActiveDemoId('');
+    setGuidesOpen(false);
+    setEduOpen(false);
+    setRefOpen(false);
+    setBibOpen(false);
+    setPdfNotice(null);
+    setDemoNotice(null);
+    setViewMode('sheet');
+    setActiveTier(1);
+    setOpenSection(null);
+    setOpenSub(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleCopyEcap = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(ecapText);
-      setCopiedEcap(true);
-      setTimeout(() => setCopiedEcap(false), 2000);
-    } catch {
-      setCopiedEcap(false);
+  const handleMarkFilter0Normal = (): void => {
+    const next = !filter0ReviewedNormal;
+    setFilter0ReviewedNormal(next);
+    if (next) {
+      setState((prev) => ({
+        ...prev,
+        systemicRedFlags: { highEnergyTrauma: false, infectionSigns: false, oncologySigns: false },
+        vbi5d3n: {
+          dizziness: false,
+          diplopia: false,
+          dysarthria: false,
+          dysphagia: false,
+          dropAttacks: false,
+          nausea: false,
+          nystagmus: false,
+          numbness: false,
+          extRotTestPositive: false,
+        },
+        myelopathy: {
+          acuteOnsetOrSphincter: false,
+          subacuteSymptomsOrSigns: false,
+          hoffman: false,
+          babinski: false,
+          ankleClonus: false,
+          lhermitte: false,
+        },
+        upperInstability: {
+          riskFactorPresent: false,
+          transverseLigamentPositive: false,
+          sharpPurserPositive: false,
+          acuteSevere: false,
+        },
+      }));
     }
   };
 
-  const handleBuildPdf = async (): Promise<void> => {
+  const handleAutoFillCif = (): void => {
+    const painD: 0 | 1 | 2 | 3 | 4 = state.eva >= 8 ? 3 : state.eva >= 5 ? 2 : state.eva >= 2 ? 1 : 0;
+    const mobD: 0 | 1 | 2 | 3 | 4 =
+      state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 45
+        ? 3
+        : state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60
+          ? 2
+          : 1;
+    const actD: 0 | 1 | 2 | 3 | 4 =
+      ev.npq.percent !== null && ev.npq.percent >= 50
+        ? 3
+        : ev.npq.percent !== null && ev.npq.percent >= 25
+          ? 2
+          : 1;
+    setCifDomains({
+      bPain: painD,
+      bMobility: mobD,
+      bSleep: state.npqItems[1] !== null && (state.npqItems[1] ?? 0) >= 3 ? 2 : 1,
+      sCervical: state.hasSpondylosis || ev.activeRadiculopathy ? 2 : 1,
+      dWorkAvd: actD,
+      dCarryLift: state.npqItems[4] !== null && (state.npqItems[4] ?? 0) >= 3 ? 3 : state.npqItems[4] !== null && (state.npqItems[4] ?? 0) >= 2 ? 2 : 1,
+      dDrivingRead: state.npqDrives && (state.npqItems[8] ?? 0) >= 3 ? 2 : 1,
+      eEnvironment: state.activeIt ? -2 : 0,
+    });
+    setState((prev) => ({
+      ...prev,
+      cifActivitiesMax: Math.max(actD, prev.cifActivitiesMax) as 0 | 1 | 2 | 3 | 4,
+    }));
+  };
+
+  const updateCifDomain = <K extends keyof CervicalCifDomains>(key: K, value: CervicalCifDomains[K]): void => {
+    setCifDomains((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === 'dWorkAvd' || key === 'dCarryLift' || key === 'dDrivingRead') {
+        const maxD = Math.max(next.dWorkAvd, next.dCarryLift, next.dDrivingRead) as 0 | 1 | 2 | 3 | 4;
+        setState((s) => ({ ...s, cifActivitiesMax: maxD }));
+      }
+      return next;
+    });
+  };
+
+  const handleGeneratePdf = async (): Promise<void> => {
     setPdfBusy(true);
-    setPdfStatus(null);
-    setPdfWarning(null);
+    setPdfNotice(null);
     try {
       const result = await generateCervicalPdfPack(state, ev, lang);
       triggerPdfDownload(result.pdfBytes, result.filename);
-      setPdfStatus(
-        tr(
-          `Generat ${result.filename} (${result.officialPagesMerged} pàgines oficials adjuntades).`,
-          `Generado ${result.filename} (${result.officialPagesMerged} páginas oficiales adjuntadas).`
-        )
+      setPdfNotice(
+        result.fetchWarning ??
+          tr(
+            `PDF generat (${result.filename}) amb portada ICS + ${result.officialPagesMerged} pàg. oficials Canal Salut.`,
+            `PDF generado (${result.filename}) con portada ICS + ${result.officialPagesMerged} pág. oficiales Canal Salut.`
+          )
       );
-      setPdfWarning(result.fetchWarning);
     } catch (err) {
-      setPdfWarning(err instanceof Error ? err.message : tr('Error generant PDF', 'Error generando PDF'));
+      const msg = err instanceof Error ? err.message : tr('Error inesperat', 'Error inesperado');
+      setPdfNotice(tr(`No s'ha pogut generar el PDF: ${msg}`, `No se pudo generar el PDF: ${msg}`));
     } finally {
       setPdfBusy(false);
     }
   };
 
-  const destStyle =
-    ev.destination === 'URGENCIES'
-      ? 'border-red-500 bg-red-50 text-red-900'
-      : ev.destination === 'COT_PREFERENT' || ev.destination === 'REUMATOLOGIA' || ev.destination === 'UNITAT_DOLOR'
-        ? 'border-amber-500 bg-amber-50 text-amber-950'
-        : ev.destination === 'SR' || ev.destination === 'COT_ORDINARIA'
-          ? 'border-orange-400 bg-orange-50 text-orange-950'
-          : ev.destination === 'FISIOAPIC'
-            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-            : 'border-sky-500 bg-sky-50 text-sky-950';
+  const fullEcapText = React.useMemo(() => {
+    const base = buildCervicalEcapText(state, ev, meapOutputLang);
+    if (!sdmGoal.trim()) return base;
+    return `${base}\n${meapOutputLang === 'ca' ? 'Objectiu SDM' : 'Objetivo SDM'}: ${sdmGoal.trim()}`;
+  }, [state, ev, meapOutputLang, sdmGoal]);
 
-  const trafficColorClass =
-    ev.trafficLight.color === 'GREEN'
-      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-      : ev.trafficLight.color === 'AMBER'
-        ? 'bg-amber-100 text-amber-900 border-amber-300'
-        : 'bg-red-100 text-red-900 border-red-300';
+  const liveMeapText = React.useMemo(() => {
+    if (meapFormat === 'minims') return buildCompactEcap(state, ev, meapOutputLang, sdmGoal);
+    if (meapFormat === 'volant') return buildVolant7(state, ev, meapOutputLang, sdmGoal);
+    return fullEcapText;
+  }, [meapFormat, state, ev, meapOutputLang, sdmGoal, fullEcapText]);
 
-  const updateTaula3 = <K extends keyof Taula3Input>(key: K, value: Taula3Input[K]): void => {
-    setState((prev) => ({ ...prev, taula3: { ...prev.taula3, [key]: value } }));
+  const handleCopyFullReport = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(fullEcapText);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = fullEcapText;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setReportCopied(true);
+    window.setTimeout(() => setReportCopied(false), 2000);
   };
+
+  // Auditoría de 8 baremos para LiveSummarySidebar y Vista 2
+  const cutoffAudit: CutoffAuditItem[] = [
+    {
+      id: 'filter0',
+      dimension: tr('Filtre 0 / 5D-3N / Mielop.', 'Filtro 0 / 5D-3N / Mielop.'),
+      patientValue: hasAnyFilter0Flag ? tr('ALERTA ACTIVA', 'ALERTA ACTIVA') : filter0ReviewedNormal ? tr('Revisat normal', 'Revisado normal') : tr('Sense marcar', 'Sin marcar'),
+      verdictState: hasAnyFilter0Flag ? 'FAIL_LOW' : filter0ReviewedNormal ? 'PASS_LOW' : 'PENDING',
+      jumpTier: 1,
+      jumpCard: 'cerv_1b',
+    },
+    {
+      id: 'chrono_trauma',
+      dimension: tr('Cronologia / Trauma S13.4', 'Cronología / Trauma S13.4'),
+      patientValue: `${state.durationWeeks} ${tr('setm.', 'sem')} · S13.4=${state.traumaS134 ? 'Sí' : 'No'}`,
+      verdictState: state.traumaS134 || state.cim10 === 'S13.4' ? 'FAIL_LOW' : state.durationWeeks >= 6 ? 'PASS_LOW' : 'PENDING',
+      jumpTier: 1,
+      jumpCard: 'cerv_1a',
+    },
+    {
+      id: 'eva',
+      dimension: tr('EVA (llindar ≤ 6)', 'EVA (umbral ≤ 6)'),
+      patientValue: `${state.eva}/10`,
+      verdictState: state.eva > 6 ? 'FAIL_LOW' : 'PASS_LOW',
+      jumpTier: 1,
+      jumpCard: 'cerv_1a',
+    },
+    {
+      id: 'npq',
+      dimension: `NPQ (${state.npqDrives ? '/36' : '/32'})`,
+      patientValue: ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : tr('Incomplet', 'Incompleto'),
+      verdictState: ev.npq.percent === null ? 'PENDING' : ev.npq.directSr || ev.npq.breaksLowComplexity ? 'FAIL_LOW' : 'PASS_LOW',
+      jumpTier: 3,
+      jumpCard: 'cerv_3a',
+    },
+    {
+      id: 'eq5d',
+      dimension: 'EQ-5D-5L / EQ-VAS',
+      patientValue: `${tr('Màx.', 'Máx.')} ${state.eq5dMaxLevel} · VAS ${state.eq5dVas}`,
+      verdictState: state.eq5dMaxLevel >= 3 || state.eq5dVas < 60 ? 'FAIL_LOW' : 'PASS_LOW',
+      jumpTier: 3,
+      jumpCard: 'cerv_3a',
+    },
+    {
+      id: 'floor_barthel',
+      dimension: tr('Sòl / Barthel (≥ 80)', 'Suelo / Barthel (≥ 80)'),
+      patientValue: `${state.floorTestAutonomous ? tr('Autònom', 'Autónomo') : tr('No autònom', 'No autónomo')} · B=${state.barthel}`,
+      verdictState: !state.floorTestAutonomous || state.barthel < 80 ? 'FAIL_LOW' : 'PASS_LOW',
+      jumpTier: 1,
+      jumpCard: 'cerv_1d',
+    },
+    {
+      id: 'wainner',
+      dimension: tr('Wainner / Radiculopatia', 'Wainner / Radiculopatía'),
+      patientValue: `${ev.wainner.positiveCount}/4${ev.wainner.lrPlus ? ` (LR+ ${ev.wainner.lrPlus})` : ''}`,
+      verdictState: ev.activeRadiculopathy ? 'FAIL_LOW' : 'PASS_LOW',
+      jumpTier: 2,
+      jumpCard: 'cerv_2b',
+    },
+    {
+      id: 'taula3',
+      dimension: tr('Taula 3 CatSalut (6–19)', 'Taula 3 CatSalut (6–19)'),
+      patientValue: `${ev.taula3.total}/19 (${ev.taula3.band === 'LOW' ? tr('Baixa', 'Baja') : tr('Mitj.-Alta', 'Med.-Alta')})`,
+      verdictState: ev.taula3.total >= 11 ? 'FAIL_LOW' : 'PASS_LOW',
+      jumpTier: 4,
+      jumpCard: 'cerv_4a',
+    },
+  ];
+
+  const pendingReminders: PendingReminderItem[] = [];
+  if (!hasAnyFilter0Flag && !filter0ReviewedNormal) {
+    pendingReminders.push({ id: 'rem_f0', text: tr('Revisar Filtre 0', 'Revisar Filtro 0'), jumpTier: 1, jumpCard: 'cerv_1b' });
+  }
+  if (ev.npq.percent === null) {
+    pendingReminders.push({ id: 'rem_npq', text: tr('Completar NPQ', 'Completar NPQ'), jumpTier: 3, jumpCard: 'cerv_3a' });
+  }
+  if (!sdmGoal.trim()) {
+    pendingReminders.push({ id: 'rem_sdm', text: tr('Objectiu SDM', 'Objetivo SDM'), jumpTier: 3, jumpCard: 'cerv_3b' });
+  }
+  if (ev.calCpActive && ev.cie11Suggestions.length === 0) {
+    pendingReminders.push({ id: 'rem_calcp', text: 'CAL-CP (>3 m)', jumpTier: 3, jumpCard: 'cerv_3b' });
+  }
+
+  const passCount = cutoffAudit.filter((c) => c.verdictState === 'PASS_LOW').length;
+
+  // Estados visuales de las secciones 1A–4B
+  const s1bStatus: AccordionStatus = hasAnyFilter0Flag ? 'critical' : filter0ReviewedNormal ? 'ok' : 'empty';
+  const s1cStatus: AccordionStatus =
+    state.myelopathy.hoffman || state.myelopathy.babinski || state.myelopathy.ankleClonus || state.myelopathy.lhermitte || state.mrcMin < 4
+      ? 'critical'
+      : state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60
+        ? 'warn'
+        : 'ok';
+  const s1dStatus: AccordionStatus =
+    !state.floorTestAutonomous || state.barthel < 80 || state.priorGroupLast12m || state.failedFisioApicGroup || state.relapsePostSr3m || !state.groupCommitment
+      ? 'warn'
+      : 'ok';
+  const s2bStatus: AccordionStatus = ev.wainner.likelyRadiculopathy ? 'warn' : 'info';
+  const s2cStatus: AccordionStatus = ev.asasCount >= 3 ? 'warn' : 'empty';
+  const s3aStatus: AccordionStatus = ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect.category === 'likely' ? 'warn' : ev.npq.percent !== null ? 'ok' : 'empty';
+  const s3bStatus: AccordionStatus = state.cim10 !== 'M54.2' ? 'warn' : 'ok';
+  const s3cStatus: AccordionStatus = state.cifActivitiesMax >= 3 ? 'warn' : 'info';
+
+  const tiers: TierDefinition[] = [
+    {
+      tier: 1,
+      title: tr('Cribratge', 'Cribado'),
+      subtitle: tr('1A–1D · F0, 5D-3N i CIF exprés', '1A–1D · F0, 5D-3N y CIF exprés'),
+      badgeText: hasAnyFilter0Flag ? '!' : 'OK',
+      suggestedDot: hasAnyFilter0Flag,
+    },
+    {
+      tier: 2,
+      title: tr('Clústers', 'Clústeres'),
+      subtitle: tr('2A–2D · Wainner, ASAS i DDx', '2A–2D · Wainner, ASAS y DDx'),
+      badgeText: `${ev.wainner.positiveCount}/4`,
+      suggestedDot: ev.wainner.likelyRadiculopathy || ev.asasCount >= 3,
+    },
+    {
+      tier: 3,
+      title: tr('PROMs/CIF', 'PROMs/CIF'),
+      subtitle: tr('3A–3C · NPQ, CIM i CAL-CP', '3A–3C · NPQ, CIM y CAL-CP'),
+      badgeText: ev.npq.percent !== null ? `${ev.npq.percent}%` : '—',
+      suggestedDot: ev.npq.directSr || ev.npq.breaksLowComplexity,
+    },
+    {
+      tier: 4,
+      title: tr('Pla i PDF', 'Plan y PDF'),
+      subtitle: tr('4A–4B · S02–S07 i seguretat', '4A–4B · S02–S07 y seguridad'),
+      badgeText: activeSession.session_code,
+    },
+  ];
+
+  const headerDemoCases = React.useMemo(
+    () => CERVICAL_DEMO_CASES.map((d) => ({ id: d.id, label: tr(d.label.ca, d.label.es) })),
+    [tr]
+  );
+
+  const npqScaleLabels = cervicalSchema.npq_questionnaire.scale_labels;
+  const maxD = Math.max(cifDomains.dWorkAvd, cifDomains.dCarryLift, cifDomains.dDrivingRead);
 
   return (
     <div className="min-h-screen bg-[#F4F8FB] text-slate-900">
-      {/* Cabecera institucional ICS */}
-      <header className="no-print sticky top-0 z-30 border-b border-[#CBDCEB] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 lg:px-6">
-          <div className="flex items-center gap-3">
-            {onGoHome && (
-              <button
-                type="button"
-                onClick={onGoHome}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] px-2.5 py-1.5 text-xs font-bold text-[#003B5C] transition hover:bg-[#E6F2FA]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>{tr('Inici / Patologia', 'Inicio / Patología')}</span>
-              </button>
-            )}
-            <IcsLogo compact />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-sm font-extrabold text-[#003B5C] sm:text-base">
-                  {tr('Columna Cervical', 'Columna Cervical')}
-                </h1>
-                <span className="rounded-full bg-[#E6F2FA] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0066A1]">
-                  v1.0.0 · Canal Salut S02–S07
-                </span>
-              </div>
-              <p className="hidden text-[11px] text-slate-600 sm:block">
-                {tr(cervicalSchema.metadata.title_ca, cervicalSchema.metadata.title_es)}
-              </p>
+      <AppHeader
+        title="Columna Cervical"
+        versionBadge="v1.0.0 · Canal Salut S02–S07"
+        referralButtonLabel={tr('Derivació AP-AE', 'Derivación AP-AE')}
+        demoCases={headerDemoCases}
+        activeDemoId={activeDemoId}
+        onSelectDemoCase={handleSelectDemo}
+        onOpenGuides={() => {
+          setInitialGuideId(CERVICAL_GUIDES[0]?.id ?? null);
+          setGuidesOpen(true);
+        }}
+        guidesCount={CERVICAL_GUIDES.length}
+        onOpenEducation={() => setEduOpen(true)}
+        onOpenBibliography={() => setBibOpen(true)}
+        onOpenReferralTable={() => setRefOpen(true)}
+        onNewPatient={handleNewPatient}
+        onGoHome={onGoHome}
+      />
+
+      {/* Aviso breve al cargar caso demo */}
+      {demoNotice && viewMode === 'sheet' && (
+        <div className="no-print mx-auto max-w-[1440px] px-4 pt-3 lg:px-6">
+          <div className="flex items-start justify-between gap-2 rounded-xl border border-[#0066A1]/30 bg-[#E6F2FA] px-3.5 py-2 text-xs text-[#003B5C]">
+            <div className="flex items-start gap-2">
+              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0066A1]" />
+              <span>{demoNotice}</span>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+              onClick={() => setDemoNotice(null)}
+              className="text-[11px] font-bold text-[#0066A1] hover:underline"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{tr('Nou pacient', 'Nuevo paciente')}</span>
+              {tr('Tancar', 'Cerrar')}
             </button>
-            <LanguageToggle />
           </div>
         </div>
-      </header>
+      )}
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:px-6">
-        {/* Columna izquierda: 5 acordeones colapsados por defecto */}
-        <div className="space-y-3">
-          {/* Acordeón 1: Filtro 0 */}
-          <AccordionSection
-            index={1}
-            title={tr('Anamnesi i Seguretat (Filtre 0)', 'Anamnesis y Seguridad (Filtro 0)')}
-            subtitle={tr(
-              'Cronologia, trauma S13.4, banderes vermelles, 5D-3N (VBI), mielopatia i inestabilitat cervical alta',
-              'Cronología, trauma S13.4, red flags, 5D-3N (VBI), mielopatía e inestabilidad cervical alta'
-            )}
-            badge={ev.filterReached === 0 ? tr('BLOQUEIG', 'BLOQUEO') : `${state.durationWeeks} ${tr('setm.', 'sem')}`}
-            isOpen={openAccordion === 1}
-            onToggle={() => handleToggle(1)}
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block text-xs font-bold text-slate-700">
-                {tr('Evolució (setmanes)', 'Evolución (semanas)')}
-                <input
-                  type="number"
-                  min={0}
-                  max={520}
-                  value={state.durationWeeks}
-                  onChange={(e) => setState((p) => ({ ...p, durationWeeks: Math.max(0, Number(e.target.value) || 0) }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
-                />
-              </label>
-              <label className="block text-xs font-bold text-slate-700">
-                {tr('Episodis/any', 'Episodios/año')}
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={state.episodesPerYear}
-                  onChange={(e) => setState((p) => ({ ...p, episodesPerYear: Math.max(1, Number(e.target.value) || 1) }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
-                />
-              </label>
-              <label className="mt-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
-                <input
-                  type="checkbox"
-                  checked={state.traumaS134}
-                  onChange={(e) =>
-                    setState((p) => ({
-                      ...p,
-                      traumaS134: e.target.checked,
-                      cim10: e.target.checked ? 'S13.4' : p.cim10 === 'S13.4' ? 'M54.2' : p.cim10,
-                    }))
-                  }
-                />
-                <span>{tr('Trauma / fuetada S13.4', 'Trauma / latigazo S13.4')}</span>
-              </label>
-            </div>
+      {viewMode === 'sheet' ? (
+        <StratifiedLayout
+          sidebar={
+            <LiveSummarySidebar
+              priorityBadge={visuals.badge}
+              ecapCode={ev.ecapCode}
+              verdictTitle={tr(ev.titleCa, ev.titleEs)}
+              verdictColor={visuals.color}
+              resolvedDestination={tr(ev.imagingAdvice.labelCa, ev.imagingAdvice.labelEs)}
+              scoreBand={`T3: ${ev.taula3.total}/19`}
+              cimLabel={`${state.cim10} · NPTF ${ev.nptfGrade}`}
+              onJumpToCim={() => jumpTo(3, 'cerv_3b')}
+              trajectory={{
+                code: ev.apPattern,
+                badge: `${tr('Quadre', 'Cuadro')} ${ev.apPattern}`,
+                label: tr(ev.painMechanism, ev.painMechanism),
+                tone: ev.blockedImmediately ? 'red' : ev.destination === 'FISIOAPIC' ? 'green' : 'amber',
+              }}
+              extraBadge={
+                ev.manipulationContraindicated
+                  ? { label: tr('NO HVLA', 'NO HVLA'), color: '#DC2626' }
+                  : ev.activeRadiculopathy
+                    ? { label: 'Thoomes', color: '#0D9488' }
+                    : state.cervicogenicDizzinessActive
+                      ? { label: 'VOR x1/x2', color: '#2563EB' }
+                      : null
+              }
+              groupInclusionSummary={{
+                compatibleCount: passCount,
+                totalCount: cutoffAudit.length,
+                onJumpToGroup: () => jumpTo(1, 'cerv_1d'),
+              }}
+              cutoffAudit={cutoffAudit}
+              pendingReminders={pendingReminders}
+              onJumpTo={jumpTo}
+              meapFormat={meapFormat}
+              onChangeMeapFormat={(f) => setMeapFormat(f as 'minims' | 'full' | 'volant')}
+              meapText={liveMeapText}
+              meapOutputLang={meapOutputLang}
+              onChangeMeapOutputLang={(l) => setMeapOutputLang(l as CervicalLang)}
+              clinicianNote={state.clinicianNote}
+              previousTreatmentsNote=""
+              complementaryTestsNote=""
+              onUpdateNotes={(patch) => {
+                if (patch.clinicianNote !== undefined) {
+                  setState((prev) => ({ ...prev, clinicianNote: patch.clinicianNote ?? '' }));
+                }
+              }}
+              onPrintA4={() => {
+                setViewMode('report');
+                window.setTimeout(() => window.print(), 120);
+              }}
+              onOpenFullReport={() => {
+                setViewMode('report');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          }
+        >
+          <TierBarHeader
+            labelCa="Columna Cervical v1.0.0"
+            labelEs="Columna Cervical v1.0.0"
+          />
 
-            <div className="rounded-xl border border-red-200 bg-red-50/60 p-3">
-              <div className="mb-2 text-xs font-extrabold text-red-900">
-                {tr('A. Banderes vermelles sistèmiques / traumàtiques → Urgències', 'A. Banderas rojas sistémicas / traumáticas → Urgencias')}
-              </div>
-              <div className="space-y-1.5 text-xs text-slate-800">
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={state.systemicRedFlags.highEnergyTrauma}
-                    onChange={(e) =>
-                      setState((p) => ({ ...p, systemicRedFlags: { ...p.systemicRedFlags, highEnergyTrauma: e.target.checked } }))
-                    }
-                  />
-                  <span>{tr(cervicalSchema.filter_0.systemic_traumatic_red_flags[0].label_ca, cervicalSchema.filter_0.systemic_traumatic_red_flags[0].label_es)}</span>
-                </label>
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={state.systemicRedFlags.infectionSigns}
-                    onChange={(e) =>
-                      setState((p) => ({ ...p, systemicRedFlags: { ...p.systemicRedFlags, infectionSigns: e.target.checked } }))
-                    }
-                  />
-                  <span>{tr(cervicalSchema.filter_0.systemic_traumatic_red_flags[1].label_ca, cervicalSchema.filter_0.systemic_traumatic_red_flags[1].label_es)}</span>
-                </label>
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={state.systemicRedFlags.oncologySigns}
-                    onChange={(e) =>
-                      setState((p) => ({ ...p, systemicRedFlags: { ...p.systemicRedFlags, oncologySigns: e.target.checked } }))
-                    }
-                  />
-                  <span>{tr(cervicalSchema.filter_0.systemic_traumatic_red_flags[2].label_ca, cervicalSchema.filter_0.systemic_traumatic_red_flags[2].label_es)}</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3">
-              <div className="mb-2 text-xs font-extrabold text-rose-900">
-                {tr(cervicalSchema.filter_0.vbi_5d_3n.title_ca, cervicalSchema.filter_0.vbi_5d_3n.title_es)}
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
-                {cervicalSchema.filter_0.vbi_5d_3n.items.map((item) => {
-                  const key = item.id === 'drop_attacks' ? 'dropAttacks' : (item.id as keyof CervicalState['vbi5d3n']);
-                  return (
-                    <label key={item.id} className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={state.vbi5d3n[key]}
-                        onChange={(e) =>
-                          setState((p) => ({ ...p, vbi5d3n: { ...p.vbi5d3n, [key]: e.target.checked } }))
-                        }
-                      />
-                      <span>
-                        <strong>{item.code}:</strong> {tr(item.label_ca, item.label_es)}
-                      </span>
-                    </label>
-                  );
-                })}
-                <label className="flex items-start gap-2 sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    checked={state.vbi5d3n.extRotTestPositive}
-                    onChange={(e) =>
-                      setState((p) => ({ ...p, vbi5d3n: { ...p.vbi5d3n, extRotTestPositive: e.target.checked } }))
-                    }
-                  />
-                  <span>
+          {/* Alerta crítica superior si Filtre 0 activo */}
+          {ev.blockedImmediately && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-950 shadow-2xs"
+            >
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                <div>
+                  <div className="font-extrabold uppercase text-rose-800">
                     {tr(
-                      cervicalSchema.filter_0.vbi_5d_3n.extension_rotation_test.label_ca,
-                      cervicalSchema.filter_0.vbi_5d_3n.extension_rotation_test.label_es
+                      'BLOQUEIG IMMEDIAT FILTRE 0 — DERIVACIÓ URGENT',
+                      'BLOQUEO INMEDIATO FILTRO 0 — DERIVACIÓN URGENTE'
                     )}
-                  </span>
-                </label>
+                  </div>
+                  <p className="mt-0.5 text-rose-900">
+                    {(isCa ? ev.reasonsCa : ev.reasonsEs).join(' · ')}
+                  </p>
+                  {ev.manipulationContraindicated && (
+                    <p className="mt-1 font-extrabold text-rose-700">
+                      {tr(
+                        '⚠ CONTRAINDICACIÓ ABSOLUTA DE MANIPULACIÓ CERVICAL.',
+                        '⚠ CONTRAINDICACIÓN ABSOLUTA DE MANIPULACIÓN CERVICAL.'
+                      )}
+                    </p>
+                  )}
+                </div>
               </div>
-              <p className="mt-2 text-[11px] text-rose-900/90">
-                {tr(
-                  cervicalSchema.filter_0.vbi_5d_3n.extension_rotation_test.note_ca,
-                  cervicalSchema.filter_0.vbi_5d_3n.extension_rotation_test.note_es
-                )}
-              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('report');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white transition hover:bg-rose-700"
+              >
+                <span>{tr('Informe Urgent eCAP →', 'Informe Urgente eCAP →')}</span>
+              </button>
             </div>
+          )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="mb-2 font-extrabold text-[#003B5C]">
-                  {tr('Mielopatia cervical (via llarga)', 'Mielopatía cervical (vía larga)')}
-                </div>
-                <div className="space-y-1.5">
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={state.myelopathy.acuteOnsetOrSphincter}
-                      onChange={(e) =>
-                        setState((p) => ({ ...p, myelopathy: { ...p.myelopathy, acuteOnsetOrSphincter: e.target.checked } }))
-                      }
-                    />
-                    <span className="font-semibold text-red-800">
-                      {tr('Inici sobtat / trastorns esfinterians (Urgències)', 'Inicio súbito / trastornos esfinterianos (Urgencias)')}
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={state.myelopathy.subacuteSymptomsOrSigns}
-                      onChange={(e) =>
-                        setState((p) => ({ ...p, myelopathy: { ...p.myelopathy, subacuteSymptomsOrSigns: e.target.checked } }))
-                      }
-                    />
-                    <span>
-                      {tr('Maldestresa fina / caminar sobre cotó / curs subagut (COT Pref.)', 'Torpeza fina / caminar sobre algodón / curso subagudo (COT Pref.)')}
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                <div className="mb-2 font-extrabold text-[#003B5C]">
-                  {tr('Inestabilitat cervical superior (~0,6%)', 'Inestabilidad cervical superior (~0,6%)')}
-                </div>
-                <div className="space-y-1.5">
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={state.upperInstability.riskFactorPresent}
-                      onChange={(e) =>
-                        setState((p) => ({ ...p, upperInstability: { ...p.upperInstability, riskFactorPresent: e.target.checked } }))
-                      }
-                    />
-                    <span>{tr('Factor risc (AR, EA, Down, Marfan, trauma)', 'Factor riesgo (AR, EA, Down, Marfan, trauma)')}</span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={state.upperInstability.transverseLigamentPositive}
-                      onChange={(e) =>
-                        setState((p) => ({
-                          ...p,
-                          upperInstability: { ...p.upperInstability, transverseLigamentPositive: e.target.checked },
-                        }))
-                      }
-                    />
-                    <span>{tr('Anterior Shear (+) (Sn 65%, Sp 99%)', 'Anterior Shear (+) (Sn 65%, Sp 99%)')}</span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={state.upperInstability.acuteSevere}
-                      onChange={(e) =>
-                        setState((p) => ({ ...p, upperInstability: { ...p.upperInstability, acuteSevere: e.target.checked } }))
-                      }
-                    />
-                    <span className="font-semibold text-red-800">{tr('Inestabilitat aguda greu', 'Inestabilidad aguda grave')}</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </AccordionSection>
-
-          {/* Acordeón 2: Filtro 1A */}
-          <AccordionSection
-            index={2}
-            title={tr('Patró del Dolor i Cribratge Inflamatori (Filtre 1A)', 'Patrón del Dolor y Cribado Inflamatorio (Filtro 1A)')}
-            subtitle={tr('Mecànic vs. ASAS/Braun, localització, irritabilitat i painDETECT (-1..38)', 'Mecánico vs. ASAS/Braun, localización, irritabilidad y painDETECT (-1..38)')}
-            badge={`EVA ${state.eva}/10 · ASAS ${ev.asasCount}/7`}
-            isOpen={openAccordion === 2}
-            onToggle={() => handleToggle(2)}
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block text-xs font-bold text-slate-700">
-                {tr('Localització', 'Localización')}
-                <select
-                  value={state.painLocation}
-                  onChange={(e) =>
-                    setState((p) => ({ ...p, painLocation: e.target.value as CervicalState['painLocation'] }))
-                  }
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+          <TierFlowBar tiers={tiers} activeTier={activeTier} onSelectTier={setActiveTier}>
+            {/* ================= NIVEL 1 ================= */}
+            {activeTier === 1 && (
+              <>
+                <SectionAccordion
+                  id="cerv_1a"
+                  code="1A"
+                  title={tr(
+                    'Perfil, situació laboral / IT, evolució, trauma S13.4 i EVA',
+                    'Perfil, situación laboral / IT, evolución, trauma S13.4 y EVA'
+                  )}
+                  subtitle={tr(
+                    'Cronologia, episodis/any, exclusió per fuetada cervical S13.4 i intensitat basal.',
+                    'Cronología, episodios/año, exclusión por latigazo cervical S13.4 e intensidad basal.'
+                  )}
+                  isOpen={openSection === 'cerv_1a'}
+                  onToggle={() => toggleSection('cerv_1a')}
+                  status={state.traumaS134 || state.eva > 6 ? 'warn' : 'ok'}
+                  badges={[
+                    `${state.durationWeeks} ${tr('setm.', 'sem')}`,
+                    `EVA ${state.eva}/10`,
+                    ...(state.traumaS134 ? ['S13.4'] : []),
+                  ]}
+                  helpTip={help('section_1a')}
                 >
-                  <option value="axial">{tr('Axial cervical', 'Axial cervical')}</option>
-                  <option value="scapular">{tr('Periescapular', 'Periescapular')}</option>
-                  <option value="radicular_arm">{tr('Irradiat a braç', 'Irradiado a brazo')}</option>
-                  <option value="cervicogenic_headache">{tr('Cefalea cervicogènica', 'Cefalea cervicogénica')}</option>
-                </select>
-              </label>
-              <label className="block text-xs font-bold text-slate-700">
-                {tr(`EVA actual: ${state.eva}/10`, `EVA actual: ${state.eva}/10`)}
-                <input
-                  type="range"
-                  min={0}
-                  max={10}
-                  value={state.eva}
-                  onChange={(e) => setState((p) => ({ ...p, eva: Number(e.target.value) }))}
-                  className="clinical-slider mt-2.5 w-full"
-                />
-              </label>
-              <label className="mt-4 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold">
-                <input
-                  type="checkbox"
-                  checked={state.highIrritability}
-                  onChange={(e) => setState((p) => ({ ...p, highIrritability: e.target.checked }))}
-                />
-                <span>{tr('Alta irritabilitat (48 h)', 'Alta irritabilidad (48 h)')}</span>
-              </label>
-            </div>
-
-            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-amber-950">
-                  {tr('Criteris inflamatoris axials ASAS / Braun (≥ 3–4 → Reumatologia)', 'Criterios inflamatorios axiales ASAS / Braun (≥ 3–4 → Reumatología)')}
-                </span>
-                <span className="font-mono text-xs font-extrabold text-amber-900">{ev.asasCount}/7</span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
-                {cervicalSchema.asas_braun_criteria.items.map((item) => {
-                  const keyMap: Record<string, keyof CervicalState['asasCriteria']> = {
-                    age_lt_45: 'ageLt45',
-                    insidious_onset: 'insidiousOnset',
-                    morning_stiffness_gt_30: 'morningStiffnessGt30',
-                    second_half_night_pain: 'secondHalfNightPain',
-                    improves_exercise_not_rest: 'improvesExerciseNotRest',
-                    nsaid_response_48h: 'nsaidResponse48h',
-                    extraarticular_or_hla: 'extraarticularOrHla',
-                  };
-                  const k = keyMap[item.id];
-                  return (
-                    <label key={item.id} className="flex items-start gap-2">
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr('Evolució (setmanes)', 'Evolución (semanas)')}
+                      <input
+                        type="number"
+                        min={0}
+                        max={260}
+                        value={state.durationWeeks}
+                        onChange={(e) => setState((s) => ({ ...s, durationWeeks: Math.max(0, Number(e.target.value) || 0) }))}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr('Episodis / any', 'Episodios / año')}
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={state.episodesPerYear}
+                        onChange={(e) => setState((s) => ({ ...s, episodesPerYear: Math.max(1, Number(e.target.value) || 1) }))}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
+                    </label>
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr('Situació laboral', 'Situación laboral')}
+                      <select
+                        value={workStatus}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setWorkStatus(val);
+                          setState((s) => ({ ...s, activeIt: val === 'active_it' }));
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="active_no_it">{tr('Actiu sense IT', 'Activo sin IT')}</option>
+                        <option value="active_it">{tr('En IT per dolor cervical', 'En IT por dolor cervical')}</option>
+                        <option value="retired_other">{tr('Jubilat / altres', 'Jubilado / otros')}</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr('Localització predominant', 'Localización predominante')}
+                      <select
+                        value={state.painLocation}
+                        onChange={(e) =>
+                          setState((s) => ({
+                            ...s,
+                            painLocation: e.target.value as CervicalState['painLocation'],
+                            radiatingPain: e.target.value === 'radicular_arm' || s.radiatingPain,
+                          }))
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="axial">{tr('Axial cervical', 'Axial cervical')}</option>
+                        <option value="scapular">{tr('Escapular / dorsal alta', 'Escapular / dorsal alta')}</option>
+                        <option value="radicular_arm">{tr('Irradiat a braç / EESS', 'Irradiado a brazo / EESS')}</option>
+                        <option value="cervicogenic_headache">{tr('Cefalea cervicogènica (C2–C3)', 'Cefalea cervicogénica (C2–C3)')}</option>
+                      </select>
+                    </label>
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr(`EVA basal: ${state.eva}/10`, `EVA basal: ${state.eva}/10`)}
+                      <input
+                        type="range"
+                        min={0}
+                        max={10}
+                        value={state.eva}
+                        onChange={(e) => setState((s) => ({ ...s, eva: Number(e.target.value) }))}
+                        className="clinical-slider mt-2 w-full"
+                      />
+                    </label>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                    <label className="flex flex-1 items-start gap-2">
                       <input
                         type="checkbox"
-                        checked={state.asasCriteria[k]}
+                        checked={state.traumaS134}
                         onChange={(e) =>
-                          setState((p) => ({ ...p, asasCriteria: { ...p.asasCriteria, [k]: e.target.checked } }))
+                          setState((s) => ({
+                            ...s,
+                            traumaS134: e.target.checked,
+                            cim10: e.target.checked ? 'S13.4' : s.cim10 === 'S13.4' ? 'M54.2' : s.cim10,
+                          }))
                         }
+                        className="mt-0.5"
                       />
-                      <span>{tr(item.label_ca, item.label_es)}</span>
+                      <span>{tr(cervicalSchema.filter_0.trauma_exclusion.label_ca, cervicalSchema.filter_0.trauma_exclusion.label_es)}</span>
                     </label>
-                  );
-                })}
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={state.vsgPcrElevated}
-                    onChange={(e) => setState((p) => ({ ...p, vsgPcrElevated: e.target.checked }))}
-                  />
-                  <span>{tr('VSG / PCR elevats', 'VSG / PCR elevados')}</span>
-                </label>
-                <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    checked={state.hlaB27Positive}
-                    onChange={(e) => setState((p) => ({ ...p, hlaB27Positive: e.target.checked }))}
-                  />
-                  <span>HLA-B27 (+)</span>
-                </label>
-              </div>
-            </div>
+                    {help('trauma_s134')}
+                  </div>
+                </SectionAccordion>
 
-            {/* Selector interactivo painDETECT (-1..38) */}
-            <div className="rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs font-extrabold text-[#003B5C]">
-                  <input
-                    type="checkbox"
-                    checked={state.painDetect.enabled}
-                    onChange={(e) =>
-                      setState((p) => ({ ...p, painDetect: { ...p.painDetect, enabled: e.target.checked } }))
-                    }
-                  />
-                  <span>
-                    painDETECT (Freynhagen 2006 · {ev.painDetect.total} pts · {tr(ev.painDetect.labelCa, ev.painDetect.labelEs)})
-                  </span>
-                </label>
-                <span className="font-mono text-[10px] text-slate-600">
-                  Sn {(painDetectData.reference.validation_paper.sensitivity * 100).toFixed(0)}% · Sp{' '}
-                  {(painDetectData.reference.validation_paper.specificity * 100).toFixed(0)}% · VPP{' '}
-                  {(painDetectData.reference.validation_paper.ppv * 100).toFixed(0)}%
-                </span>
-              </div>
-              {state.painDetect.enabled && (
-                <div className="space-y-2.5 text-xs">
-                  {painDetectData.sensory_items.map((item, idx) => (
-                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-2">
-                      <span className="max-w-md text-[11px] font-medium text-slate-700">
-                        {item.id}. {tr(item.text_ca, item.text_es)}
-                      </span>
-                      <select
-                        value={state.painDetect.sensoryItems7[idx]}
+                <SectionAccordion
+                  id="cerv_1b"
+                  code="1B"
+                  title={tr(
+                    'Seguretat Filtre 0 — Red Flags, 5D-3N (VBI), mielopatia i C0–C2',
+                    'Seguridad Filtro 0 — Red Flags, 5D-3N (VBI), mielopatía y C0–C2'
+                  )}
+                  subtitle={tr(
+                    'Bloqueig immediat abans de puntuar o mobilitzar. Manipulació contraindicada si positiu.',
+                    'Bloqueo inmediato antes de puntuar o movilizar. Manipulación contraindicada si positivo.'
+                  )}
+                  isOpen={openSection === 'cerv_1b'}
+                  onToggle={() => toggleSection('cerv_1b')}
+                  status={s1bStatus}
+                  badges={[
+                    hasAnyFilter0Flag ? tr('ALERTA', 'ALERTA') : filter0ReviewedNormal ? tr('Normal', 'Normal') : tr('Pendent', 'Pendiente'),
+                  ]}
+                  helpTip={help('section_1b')}
+                  guideIds={[
+                    { id: 'cerv_red_flags', label: '5D-3N' },
+                    { id: 'cerv_myelopathy', label: tr('Mielopatia', 'Mielopatía') },
+                    { id: 'cerv_upper_instab', label: 'C0–C2' },
+                  ]}
+                  onOpenGuide={openGuide}
+                  normalAction={{
+                    testId: 'normal-btn-cerv_1b',
+                    isNormal: filter0ReviewedNormal && !hasAnyFilter0Flag,
+                    labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
+                    labelDone: tr('Tot normal', 'Todo normal'),
+                    onMarkNormal: handleMarkFilter0Normal,
+                  }}
+                >
+                  <div className="space-y-3 text-xs">
+                    {ev.blockedImmediately && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3 text-rose-900">
+                        <div className="font-bold">
+                          {tr(
+                            'Contraindicació absoluta de manipulació i derivació urgent activada.',
+                            'Contraindicación absoluta de manipulación y derivación urgente activada.'
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode('report')}
+                          className="rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-rose-700"
+                        >
+                          {tr('Obrir Informe Urgent eCAP →', 'Abrir Informe Urgente eCAP →')}
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="rounded-xl border border-rose-200 bg-white p-3">
+                      <div className="mb-1.5 font-extrabold text-rose-900">
+                        {tr('Banderes vermelles sistèmiques / traumàtiques', 'Banderas rojas sistémicas / traumáticas')}
+                      </div>
+                      <div className="grid gap-1.5">
+                        {(['highEnergyTrauma', 'infectionSigns', 'oncologySigns'] as const).map((k, idx) => (
+                          <label key={k} className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={state.systemicRedFlags[k]}
+                              onChange={(e) => {
+                                setFilter0ReviewedNormal(false);
+                                setState((s) => ({
+                                  ...s,
+                                  systemicRedFlags: { ...s.systemicRedFlags, [k]: e.target.checked },
+                                }));
+                              }}
+                              className="mt-0.5"
+                            />
+                            <span>
+                              {tr(
+                                cervicalSchema.filter_0.systemic_traumatic_red_flags[idx].label_ca,
+                                cervicalSchema.filter_0.systemic_traumatic_red_flags[idx].label_es
+                              )}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-rose-200 bg-white p-3">
+                      <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-rose-900">
+                        <span>{tr('Regla 5D-3N · Insuficiència Vertebrobasilar (VBI)', 'Regla 5D-3N · Insuficiencia Vertebrobasilar (VBI)')}</span>
+                        {help('vbi_5d3n')}
+                      </div>
+                      <div className="grid gap-1.5 sm:grid-cols-2">
+                        {(
+                          [
+                            'dizziness',
+                            'diplopia',
+                            'dysarthria',
+                            'dysphagia',
+                            'dropAttacks',
+                            'nausea',
+                            'nystagmus',
+                            'numbness',
+                          ] as const
+                        ).map((k, idx) => (
+                          <label key={k} className="flex items-start gap-2">
+                            <input
+                              type="checkbox"
+                              checked={state.vbi5d3n[k]}
+                              onChange={(e) => {
+                                setFilter0ReviewedNormal(false);
+                                setState((s) => ({ ...s, vbi5d3n: { ...s.vbi5d3n, [k]: e.target.checked } }));
+                              }}
+                              className="mt-0.5"
+                            />
+                            <span>
+                              <strong>{cervicalSchema.filter_0.vbi_5d_3n.items[idx].code}:</strong>{' '}
+                              {tr(
+                                cervicalSchema.filter_0.vbi_5d_3n.items[idx].label_ca,
+                                cervicalSchema.filter_0.vbi_5d_3n.items[idx].label_es
+                              )}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                      <label className="mt-2 flex items-start gap-2 border-t border-rose-100 pt-2 font-semibold text-rose-900">
+                        <input
+                          type="checkbox"
+                          checked={state.vbi5d3n.extRotTestPositive}
+                          onChange={(e) => {
+                            setFilter0ReviewedNormal(false);
+                            setState((s) => ({
+                              ...s,
+                              vbi5d3n: { ...s.vbi5d3n, extRotTestPositive: e.target.checked },
+                            }));
+                          }}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          {tr(
+                            cervicalSchema.filter_0.vbi_5d_3n.extension_rotation_test.label_ca,
+                            cervicalSchema.filter_0.vbi_5d_3n.extension_rotation_test.label_es
+                          )}
+                        </span>
+                      </label>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-amber-200 bg-white p-3">
+                        <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-amber-900">
+                          <span>{tr('Mielopatia cervical (via llarga)', 'Mielopatía cervical (vía larga)')}</span>
+                          {help('myelopathy')}
+                        </div>
+                        <label className="mb-1.5 flex items-start gap-2 font-semibold text-rose-800">
+                          <input
+                            type="checkbox"
+                            checked={state.myelopathy.acuteOnsetOrSphincter}
+                            onChange={(e) => {
+                              setFilter0ReviewedNormal(false);
+                              setState((s) => ({
+                                ...s,
+                                myelopathy: { ...s.myelopathy, acuteOnsetOrSphincter: e.target.checked },
+                              }));
+                            }}
+                            className="mt-0.5"
+                          />
+                          <span>{tr('Aparició aguda / esfínters (Urgències)', 'Aparición aguda / esfínteres (Urgencias)')}</span>
+                        </label>
+                        <label className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.myelopathy.subacuteSymptomsOrSigns}
+                            onChange={(e) => {
+                              setFilter0ReviewedNormal(false);
+                              setState((s) => ({
+                                ...s,
+                                myelopathy: { ...s.myelopathy, subacuteSymptomsOrSigns: e.target.checked },
+                              }));
+                            }}
+                            className="mt-0.5"
+                          />
+                          <span>{tr('Subaguda / torpesa fina / cotó (COT Pref.)', 'Subaguda / torpeza fina / algodón (COT Pref.)')}</span>
+                        </label>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 bg-white p-3">
+                        <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                          <span>{tr('Inestabilitat cervical alta C0–C2', 'Inestabilidad cervical alta C0–C2')}</span>
+                          {help('upper_instability')}
+                        </div>
+                        <div className="grid gap-1">
+                          {(
+                            [
+                              ['riskFactorPresent', tr('Risc: AR, EA, Down, Marfan o trauma', 'Riesgo: AR, EA, Down, Marfan o trauma')],
+                              ['transverseLigamentPositive', tr('Anterior Shear / Transvers (+)', 'Anterior Shear / Transverso (+)')],
+                              ['sharpPurserPositive', tr('Sharp-Purser / Lateral Shear (+)', 'Sharp-Purser / Lateral Shear (+)')],
+                              ['acuteSevere', tr('Gravetat aguda (Urgències)', 'Gravedad aguda (Urgencias)')],
+                            ] as const
+                          ).map(([k, lbl]) => (
+                            <label key={k} className="flex items-start gap-2">
+                              <input
+                                type="checkbox"
+                                checked={state.upperInstability[k]}
+                                onChange={(e) => {
+                                  setFilter0ReviewedNormal(false);
+                                  setState((s) => ({
+                                    ...s,
+                                    upperInstability: { ...s.upperInstability, [k]: e.target.checked },
+                                  }));
+                                }}
+                                className="mt-0.5"
+                              />
+                              <span>{lbl}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_1c"
+                  code="1C"
+                  title={tr(
+                    'AROM cervical (< 60°) i cribratge ràpid neurològic / via llarga',
+                    'AROM cervical (< 60°) y cribado rápido neurológico / vía larga'
+                  )}
+                  subtitle={tr(
+                    'Rotació ipsilateral activa, MRC mínim C5–T1 i signes de 1a motoneurona.',
+                    'Rotación ipsilateral activa, MRC mínimo C5–T1 y signos de 1.ª motoneurona.'
+                  )}
+                  isOpen={openSection === 'cerv_1c'}
+                  onToggle={() => toggleSection('cerv_1c')}
+                  status={s1cStatus}
+                  badges={[
+                    `Rot. ${state.aromRotationIpsiDeg ?? 'NR'}°`,
+                    `MRC ${state.mrcMin}/5`,
+                  ]}
+                  helpTip={help('section_1c')}
+                  guideIds={[{ id: 'cerv_c5_t1', label: 'C5–T1' }]}
+                  onOpenGuide={openGuide}
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr('Rotació cervical ipsilateral activa (°)', 'Rotación cervical ipsilateral activa (°)')}
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={state.aromRotationIpsiDeg ?? ''}
                         onChange={(e) => {
-                          const next = [...state.painDetect.sensoryItems7] as CervicalState['painDetect']['sensoryItems7'];
-                          next[idx] = Number(e.target.value);
-                          setState((p) => ({ ...p, painDetect: { ...p.painDetect, sensoryItems7: next } }));
+                          const raw = e.target.value;
+                          const deg = raw === '' ? null : Number(raw);
+                          setState((s) => ({
+                            ...s,
+                            aromRotationIpsiDeg: deg,
+                            wainner: { ...s.wainner, rotIpsiLt60: deg !== null && deg < 60 },
+                          }));
                         }}
-                        className="rounded border border-slate-300 px-2 py-1 text-[11px]"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
+                      {state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60 && (
+                        <span className="mt-1 block text-[11px] font-bold text-amber-700">
+                          {tr('⚠ < 60°: punt positiu automàtic a Wainner.', '⚠ < 60°: punto positivo automático en Wainner.')}
+                        </span>
+                      )}
+                    </label>
+                    <label className="text-xs font-semibold text-slate-700">
+                      {tr('Força MRC mínima C5–T1 (0–5)', 'Fuerza MRC mínima C5–T1 (0–5)')}
+                      <select
+                        value={state.mrcMin}
+                        onChange={(e) =>
+                          setState((s) => ({ ...s, mrcMin: Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5 }))
+                        }
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
                       >
-                        {painDetectData.sensory_scale_options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {tr(opt.label_ca, opt.label_es)}
+                        {[5, 4, 3, 2, 1, 0].map((v) => (
+                          <option key={v} value={v}>
+                            MRC {v}/5 {v < 4 ? tr('(→ COT Pref.)', '(→ COT Pref.)') : ''}
                           </option>
                         ))}
                       </select>
-                    </div>
-                  ))}
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className="block rounded-lg bg-white p-2 text-[11px] font-bold">
-                      {tr('Patró temporal (-1 / 0 / +1)', 'Patrón temporal (-1 / 0 / +1)')}
-                      <select
-                        value={state.painDetect.courseScore}
-                        onChange={(e) =>
-                          setState((p) => ({
-                            ...p,
-                            painDetect: { ...p.painDetect, courseScore: Number(e.target.value) as -1 | 0 | 1 },
-                          }))
-                        }
-                        className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-normal"
-                      >
-                        <option value={0}>{tr('Persistent amb lleugeres fluctuacions (0)', 'Persistente con ligeras fluctuaciones (0)')}</option>
-                        <option value={-1}>{tr('Persistent amb atacs (-1)', 'Persistente con ataques (-1)')}</option>
-                        <option value={1}>{tr('Atacs amb o sense dolor entre ells (+1)', 'Ataques con o sin dolor entre ellos (+1)')}</option>
-                      </select>
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg bg-white p-2 text-[11px] font-bold">
-                      <input
-                        type="checkbox"
-                        checked={state.painDetect.radiates}
-                        onChange={(e) =>
-                          setState((p) => ({ ...p, painDetect: { ...p.painDetect, radiates: e.target.checked } }))
-                        }
-                      />
-                      <span>{tr('Dolor irradiat a altres zones (+2 pts)', 'Dolor irradiado a otras zonas (+2 pts)')}</span>
                     </label>
                   </div>
-                </div>
-              )}
-            </div>
-          </AccordionSection>
-
-          {/* Acordeón 3: Filtro 1B */}
-          <AccordionSection
-            index={3}
-            title={tr('Exploració, Wainner i Diagnòstic Diferencial (Filtre 1B)', 'Exploración, Wainner y Diagnóstico Diferencial (Filtro 1B)')}
-            subtitle={tr('AROM, Wainner, Arm Squeeze, Davidson, Valsalva, C5–T1, via llarga i DDx', 'AROM, Wainner, Arm Squeeze, Davidson, Valsalva, C5–T1, vía larga y DDx')}
-            badge={`Wainner ${ev.wainner.positiveCount}/4 · NPTF ${ev.nptfGrade}`}
-            isOpen={openAccordion === 3}
-            onToggle={() => handleToggle(3)}
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block text-xs font-bold text-slate-700">
-                {tr('Rotació ipsilateral (°)', 'Rotación ipsilateral (°)')}
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={state.aromRotationIpsiDeg ?? ''}
-                  onChange={(e) => {
-                    const deg = e.target.value === '' ? null : Number(e.target.value);
-                    setState((p) => ({
-                      ...p,
-                      aromRotationIpsiDeg: deg,
-                      wainner: { ...p.wainner, rotIpsiLt60: deg !== null && deg < 60 },
-                    }));
-                  }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
-                />
-                {state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60 && (
-                  <span className="mt-0.5 block text-[10px] font-bold text-amber-800">
-                    {tr('Alerta: rotació < 60° (criteri Wainner)', 'Alerta: rotación < 60° (criterio Wainner)')}
-                  </span>
-                )}
-              </label>
-              <label className="block text-xs font-bold text-slate-700">
-                {tr('MRC mínim C5–T1', 'MRC mínimo C5–T1')}
-                <select
-                  value={state.mrcMin}
-                  onChange={(e) => setState((p) => ({ ...p, mrcMin: Number(e.target.value) as CervicalState['mrcMin'] }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
-                >
-                  {[5, 4, 3, 2, 1, 0].map((v) => (
-                    <option key={v} value={v}>
-                      {v}/5
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="space-y-1.5 pt-1 text-xs">
-                <label className="flex items-center gap-2 font-bold">
-                  <input
-                    type="checkbox"
-                    checked={state.radiatingPain}
-                    onChange={(e) => setState((p) => ({ ...p, radiatingPain: e.target.checked }))}
-                  />
-                  <span>{tr('Dolor irradiat a EESS', 'Dolor irradiado a EESS')}</span>
-                </label>
-                <label className="flex items-center gap-2 font-bold">
-                  <input
-                    type="checkbox"
-                    checked={state.neuroDeficitC5T1}
-                    onChange={(e) => setState((p) => ({ ...p, neuroDeficitC5T1: e.target.checked }))}
-                  />
-                  <span>{tr('Dèficit neurològic C5–T1', 'Déficit neurológico C5–T1')}</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[#003B5C]">
-                  {tr(cervicalSchema.clinical_tests.wainner_cluster.title_ca, cervicalSchema.clinical_tests.wainner_cluster.title_es)}
-                </span>
-                <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-extrabold text-[#0066A1]">
-                  {ev.wainner.positiveCount}/4{ev.wainner.lrPlus ? ` · LR+ ${ev.wainner.lrPlus}` : ''}
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
-                {cervicalSchema.clinical_tests.wainner_cluster.items.map((item) => {
-                  const keyMap: Record<string, keyof CervicalState['wainner']> = {
-                    ultt1: 'ultt1',
-                    rot_ipsi_lt_60: 'rotIpsiLt60',
-                    distraction: 'distraction',
-                    spurling_stepped: 'spurlingStepped',
-                  };
-                  const k = keyMap[item.id];
-                  return (
-                    <label key={item.id} className="rounded-lg bg-white p-2">
-                      <div className="flex items-start gap-2 font-bold text-slate-800">
+                  <div className="mt-3 grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                    {(
+                      [
+                        ['hoffman', 'Hoffman (+)'],
+                        ['babinski', 'Babinski (+)'],
+                        ['ankleClonus', tr('Clonus aquíl·lic (+)', 'Clonus aquíleo (+)')],
+                        ['lhermitte', 'Lhermitte (+)'],
+                      ] as const
+                    ).map(([k, lbl]) => (
+                      <label key={k} className="flex items-center gap-2 font-semibold text-slate-800">
                         <input
                           type="checkbox"
-                          checked={state.wainner[k]}
-                          onChange={(e) =>
-                            setState((p) => ({ ...p, wainner: { ...p.wainner, [k]: e.target.checked } }))
-                          }
-                        />
-                        <span>{tr(item.label_ca, item.label_es)}</span>
-                      </div>
-                      <div className="ml-5 text-[10px] text-slate-500">{item.metrics}</div>
-                    </label>
-                  );
-                })}
-              </div>
-              <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-950">
-                {tr(cervicalSchema.clinical_tests.wainner_cluster.warning_ca, cervicalSchema.clinical_tests.wainner_cluster.warning_es)}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
-              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-2">
-                <input
-                  type="checkbox"
-                  checked={state.armSqueezePositive}
-                  onChange={(e) => setState((p) => ({ ...p, armSqueezePositive: e.target.checked }))}
-                />
-                <span>
-                  <strong>Arm Squeeze (+)</strong>
-                  <span className="block text-[10px] text-slate-500">Gumina 2013 · Sn 96% / Sp 91–100%</span>
-                </span>
-              </label>
-              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-2">
-                <input
-                  type="checkbox"
-                  checked={state.shoulderAbductionRelief}
-                  onChange={(e) => setState((p) => ({ ...p, shoulderAbductionRelief: e.target.checked }))}
-                />
-                <span>
-                  <strong>Davidson (+)</strong>
-                  <span className="block text-[10px] text-slate-500">Sn 17% / Sp 75–92%</span>
-                </span>
-              </label>
-              <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-2">
-                <input
-                  type="checkbox"
-                  checked={state.valsalvaPositive}
-                  onChange={(e) => setState((p) => ({ ...p, valsalvaPositive: e.target.checked }))}
-                />
-                <span>
-                  <strong>Valsalva (+)</strong>
-                  <span className="block text-[10px] text-slate-500">Sn 22% · {tr('alta esp.', 'alta esp.')}</span>
-                </span>
-              </label>
-            </div>
-
-            {/* Signos de vía larga & AE */}
-            <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-              {(['hoffman', 'babinski', 'ankleClonus', 'lhermitte'] as const).map((k) => (
-                <label key={k} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-bold">
-                  <input
-                    type="checkbox"
-                    checked={state.myelopathy[k]}
-                    onChange={(e) => setState((p) => ({ ...p, myelopathy: { ...p.myelopathy, [k]: e.target.checked } }))}
-                  />
-                  <span className="capitalize">{k === 'ankleClonus' ? 'Clonus' : k}</span>
-                </label>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:grid-cols-2">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={state.progressiveMotorDeficit} onChange={(e) => setState((p) => ({ ...p, progressiveMotorDeficit: e.target.checked }))} />
-                <span>{tr('Dèficit motor progressiu (<6–8 setm.)', 'Déficit motor progresivo (<6–8 sem)')}</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={state.refractoryCervicobrachialgiaMri} onChange={(e) => setState((p) => ({ ...p, refractoryCervicobrachialgiaMri: e.target.checked }))} />
-                <span>{tr('Cervicobraquiàlgia >6 setm. + RM concordant', 'Cervicobraquialgia >6 sem + RM concordante')}</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={state.failedWhoStep3} onChange={(e) => setState((p) => ({ ...p, failedWhoStep3: e.target.checked }))} />
-                <span>{tr('Refractari 3r escaló OMS', 'Refractario 3.er escalón OMS')}</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={state.priorRhbDone} onChange={(e) => setState((p) => ({ ...p, priorRhbDone: e.target.checked }))} />
-                <span>{tr('RHB prèvia completada', 'RHB previa completada')}</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={state.oralIntoleranceOrInterventional} onChange={(e) => setState((p) => ({ ...p, oralIntoleranceOrInterventional: e.target.checked }))} />
-                <span>{tr('Intolerància oral / intervencionisme (UD)', 'Intolerancia oral / intervencionismo (UD)')}</span>
-              </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={state.cervicogenicDizzinessActive} onChange={(e) => setState((p) => ({ ...p, cervicogenicDizzinessActive: e.target.checked }))} />
-                <span>{tr('Mareig cervicogènic associat', 'Mareo cervicogénico asociado')}</span>
-              </label>
-            </div>
-
-            <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] text-sky-950">
-              {tr(
-                cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_ca,
-                cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_es
-              )}
-            </p>
-
-            <details className="rounded-xl border border-slate-200 bg-white">
-              <summary className="cursor-pointer px-3 py-2 text-xs font-extrabold text-[#003B5C]">
-                {tr('Matriu de Diagnòstic Diferencial (9 entitats)', 'Matriz de Diagnóstico Diferencial (9 entidades)')}
-              </summary>
-              <div className="divide-y divide-slate-100 border-t border-slate-200 text-[11px]">
-                {cervicalSchema.differential_diagnosis.map((row) => (
-                  <div key={row.id} className="grid grid-cols-1 gap-1 px-3 py-2 sm:grid-cols-[200px_1fr]">
-                    <span className="font-bold text-slate-900">{tr(row.entity_ca, row.entity_es)}</span>
-                    <span className="text-slate-600">{tr(row.key_clue_ca, row.key_clue_es)}</span>
-                  </div>
-                ))}
-              </div>
-            </details>
-          </AccordionSection>
-
-          {/* Acordeón 4: Filtro 2 */}
-          <AccordionSection
-            index={4}
-            title={tr('Banderes, PROMs i Codificació (Filtre 2)', 'Banderas, PROMs y Codificación (Filtro 2)')}
-            subtitle={tr('Amarilles/azules/negras, Modo Pacient NPQ (/36 vs /32), CIM-10, CIF i CIE-11 CAL-CP', 'Amarillas/azules/negras, Modo Paciente NPQ (/36 vs /32), CIM-10, CIF y CIE-11 CAL-CP')}
-            badge={ev.npq.percent !== null ? `NPQ ${ev.npq.percent}%` : 'NPQ NR'}
-            isOpen={openAccordion === 4}
-            onToggle={() => handleToggle(4)}
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
-              <label className="block font-bold">
-                {tr('Banderes grogues (0–4)', 'Banderas amarillas (0–4)')}
-                <input
-                  type="number"
-                  min={0}
-                  max={4}
-                  value={state.yellowFlagsCount}
-                  onChange={(e) => setState((p) => ({ ...p, yellowFlagsCount: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono"
-                />
-              </label>
-              <label className="block font-bold">
-                {tr('Banderes blaves (0–3)', 'Banderas azules (0–3)')}
-                <input
-                  type="number"
-                  min={0}
-                  max={3}
-                  value={state.blueFlagsCount}
-                  onChange={(e) => setState((p) => ({ ...p, blueFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono"
-                />
-              </label>
-              <label className="block font-bold">
-                {tr('Banderes negres (0–3)', 'Banderas negras (0–3)')}
-                <input
-                  type="number"
-                  min={0}
-                  max={3}
-                  value={state.blackFlagsCount}
-                  onChange={(e) => setState((p) => ({ ...p, blackFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap gap-3 text-xs font-bold">
-              <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.activeIt} onChange={(e) => setState((p) => ({ ...p, activeIt: e.target.checked }))} />
-                <span>{tr('IT activa', 'IT activa')}</span>
-              </label>
-              <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.moodDecompensated} onChange={(e) => setState((p) => ({ ...p, moodDecompensated: e.target.checked }))} />
-                <span>{tr('Ànim descompensat / PHQ-9 alt', 'Ánimo descompensado / PHQ-9 alto')}</span>
-              </label>
-              <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.floorTestAutonomous} onChange={(e) => setState((p) => ({ ...p, floorTestAutonomous: e.target.checked }))} />
-                <span>{tr('Prova de sòl autònoma', 'Prueba de suelo autónoma')}</span>
-              </label>
-            </div>
-
-            {/* Modo Paciente NPQ */}
-            <div className="rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-extrabold text-[#003B5C]">
-                    NPQ (Northwick Park) —{' '}
-                    {ev.npq.percent !== null
-                      ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore} · CIF ${ev.npq.cifQualifier})`
-                      : tr('incomplet', 'incompleto')}
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    {tr(ev.npq.interpretationCa, ev.npq.interpretationEs)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#003B5C] shadow-2xs">
-                    <input
-                      type="checkbox"
-                      checked={state.npqDrives}
-                      onChange={(e) => setState((p) => ({ ...p, npqDrives: e.target.checked }))}
-                    />
-                    <span>{state.npqDrives ? tr('Condueix (/36)', 'Conduce (/36)') : tr('No condueix (/32)', 'No conduce (/32)')}</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPatientNpq((v) => !v)}
-                    className="rounded-lg bg-[#0066A1] px-2.5 py-1.5 text-[11px] font-extrabold text-white hover:bg-[#003B5C]"
-                  >
-                    {showPatientNpq ? tr('Ocultar ítems', 'Ocultar ítems') : tr('Mode Pacient NPQ', 'Modo Paciente NPQ')}
-                  </button>
-                </div>
-              </div>
-
-              {showPatientNpq && (
-                <div className="mt-3 space-y-2">
-                  {cervicalSchema.npq_questionnaire.items.map((item, idx) => {
-                    const disabled = Boolean(item.optional_driving && !state.npqDrives);
-                    return (
-                      <div
-                        key={item.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-2 text-xs ${disabled ? 'opacity-45' : ''}`}
-                      >
-                        <span className="font-semibold text-slate-800">{tr(item.ca, item.es)}</span>
-                        <select
-                          disabled={disabled}
-                          value={state.npqItems[idx] ?? 0}
+                          checked={state.myelopathy[k]}
                           onChange={(e) => {
-                            const next = [...state.npqItems];
-                            next[idx] = Number(e.target.value);
-                            setState((p) => ({ ...p, npqItems: next }));
+                            setFilter0ReviewedNormal(false);
+                            setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, [k]: e.target.checked } }));
                           }}
-                          className="rounded border border-slate-300 px-2 py-1 text-[11px]"
+                        />
+                        <span>{lbl}</span>
+                      </label>
+                    ))}
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_1d"
+                  code="1D"
+                  title={tr(
+                    'Filtre CIF exprés (< 30 s) — Idoneïtat APiC vs. SR',
+                    'Filtro CIF exprés (< 30 s) — Idoneidad APiC vs. SR'
+                  )}
+                  subtitle={tr(
+                    'Prova de sòl, Barthel ≥ 80, compromís grupal, IT/ànim i vista ràpida NPQ.',
+                    'Prueba de suelo, Barthel ≥ 80, compromiso grupal, IT/ánimo y vista rápida NPQ.'
+                  )}
+                  isOpen={openSection === 'cerv_1d'}
+                  onToggle={() => toggleSection('cerv_1d')}
+                  status={s1dStatus}
+                  badges={[
+                    state.floorTestAutonomous ? tr('Sòl OK', 'Suelo OK') : tr('No sòl', 'No suelo'),
+                    `B=${state.barthel}`,
+                    ev.npq.percent !== null ? `NPQ ${ev.npq.percent}%` : 'NPQ —',
+                  ]}
+                  helpTip={help('section_1d')}
+                >
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={state.floorTestAutonomous}
+                        onChange={(e) => setState((s) => ({ ...s, floorTestAutonomous: e.target.checked }))}
+                      />
+                      <span>{tr('Prova de sòl autònoma', 'Prueba de suelo autónoma')}</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={state.groupCommitment}
+                        onChange={(e) => setState((s) => ({ ...s, groupCommitment: e.target.checked }))}
+                      />
+                      <span>{tr('Compromís actiu grupal', 'Compromiso activo grupal')}</span>
+                    </label>
+                    <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold text-slate-700">
+                      Barthel (0–100)
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={state.barthel}
+                        onChange={(e) => setState((s) => ({ ...s, barthel: Number(e.target.value) || 0 }))}
+                        className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                      <input
+                        type="checkbox"
+                        checked={state.priorGroupLast12m}
+                        onChange={(e) => setState((s) => ({ ...s, priorGroupLast12m: e.target.checked }))}
+                      />
+                      <span>{tr('Mateix grup < 12 mesos', 'Mismo grupo < 12 meses')}</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                      <input
+                        type="checkbox"
+                        checked={state.failedFisioApicGroup}
+                        onChange={(e) => setState((s) => ({ ...s, failedFisioApicGroup: e.target.checked }))}
+                      />
+                      <span>{tr('Fracàs grup FisioAPiC previ', 'Fracaso grupo FisioAPiC previo')}</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                      <input
+                        type="checkbox"
+                        checked={state.relapsePostSr3m}
+                        onChange={(e) => setState((s) => ({ ...s, relapsePostSr3m: e.target.checked }))}
+                      />
+                      <span>{tr('Recaiguda ≥ 3 m post-SR', 'Recaída ≥ 3 m post-SR')}</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5">
+                      <input
+                        type="checkbox"
+                        checked={state.activeIt}
+                        onChange={(e) => {
+                          setWorkStatus(e.target.checked ? 'active_it' : 'active_no_it');
+                          setState((s) => ({ ...s, activeIt: e.target.checked }));
+                        }}
+                      />
+                      <span>{tr('IT activa', 'IT activa')}</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5">
+                      <input
+                        type="checkbox"
+                        checked={state.moodDecompensated}
+                        onChange={(e) => setState((s) => ({ ...s, moodDecompensated: e.target.checked }))}
+                      />
+                      <span>{tr('Ànim descompensat', 'Ánimo descompensado')}</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => jumpTo(3, 'cerv_3a')}
+                      className="flex items-center justify-between rounded-lg border border-[#0066A1]/30 bg-[#E6F2FA] px-3 py-2 text-left font-bold text-[#003B5C] hover:bg-[#d7eaf7]"
+                    >
+                      <span>
+                        NPQ: {ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : tr('Incomplet', 'Incompleto')}
+                      </span>
+                      <span className="text-[#0066A1]">3A →</span>
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-600">
+                    {help('taula3_golden_rule')}
+                    <span>
+                      {tr(
+                        `Taula 3 actual: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? 'Baixa complexitat' : 'Mitjana-Alta'}).`,
+                        `Taula 3 actual: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? 'Baja complejidad' : 'Media-Alta'}).`
+                      )}
+                    </span>
+                  </div>
+                </SectionAccordion>
+              </>
+            )}
+
+            {/* ================= NIVEL 2 ================= */}
+            {activeTier === 2 && (
+              <>
+                <SectionAccordion
+                  id="cerv_2a"
+                  code="2A"
+                  title={tr(
+                    'Patró 24 h, Body Chart cervical/EESS, NPTF / Quadres i factors',
+                    'Patrón 24 h, Body Chart cervical/EESS, NPTF / Cuadros y factores'
+                  )}
+                  subtitle={tr(
+                    'Irritabilitat, mapa corporal interactiu imprimible i classificació integrada.',
+                    'Irritabilidad, mapa corporal interactivo imprimible y clasificación integrada.'
+                  )}
+                  isOpen={openSection === 'cerv_2a'}
+                  onToggle={() => toggleSection('cerv_2a')}
+                  status="info"
+                  badges={[`NPTF ${ev.nptfGrade}`, `${tr('Quadre', 'Cuadro')} ${ev.apPattern}`]}
+                  helpTip={help('section_2a')}
+                >
+                  <div className="space-y-3 text-xs">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={state.highIrritability}
+                          onChange={(e) => setState((s) => ({ ...s, highIrritability: e.target.checked }))}
+                        />
+                        <span>{tr('Alta irritabilitat tissular / nocturn constant', 'Alta irritabilidad tisular / nocturno constante')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={state.cervicogenicDizzinessActive}
+                          onChange={(e) => setState((s) => ({ ...s, cervicogenicDizzinessActive: e.target.checked }))}
+                        />
+                        <span>{tr('Mareig cervicogènic (activa submòdul VOR)', 'Mareo cervicogénico (activa submódulo VOR)')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                        <input
+                          type="checkbox"
+                          checked={state.hasSpondylosis}
+                          onChange={(e) => setState((s) => ({ ...s, hasSpondylosis: e.target.checked }))}
+                        />
+                        <span>{tr('Espondilosi / canvis degeneratius rellevants', 'Espondilosis / cambios degenerativos relevantes')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                        <input
+                          type="checkbox"
+                          checked={state.headacheOrOrofacialPrimary}
+                          onChange={(e) => setState((s) => ({ ...s, headacheOrOrofacialPrimary: e.target.checked }))}
+                        />
+                        <span>{tr('Cefalea / dolor orofacial primari (exclou CAL-CP)', 'Cefalea / dolor orofacial primario (excluye CAL-CP)')}</span>
+                      </label>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#CBDCEB] bg-white p-3">
+                      {help('nptf_ap_patterns')}
+                      <span className="font-bold text-[#003B5C]">
+                        NPTF {tr('Grau', 'Grado')} {ev.nptfGrade} · {tr('Quadre AP', 'Cuadro AP')} {ev.apPattern}
+                      </span>
+                      <span className="text-slate-600">
+                        {tr(
+                          cervicalSchema.classifications.nptf_grades.find((g) => g.grade === ev.nptfGrade)?.label_ca ?? '',
+                          cervicalSchema.classifications.nptf_grades.find((g) => g.grade === ev.nptfGrade)?.label_es ?? ''
+                        )}
+                      </span>
+                    </div>
+
+                    <SubAccordion
+                      id="sub_bodychart_cerv"
+                      dataTestId="sub-bodychart-cerv"
+                      title={tr('Mapa Corporal Cervical i EESS (Body Chart interactiu)', 'Mapa Corporal Cervical y EESS (Body Chart interactivo)')}
+                      subtitle={tr('Dibuixar dolor sord, descàrrega, parestèsies o adormiment (anterior/posterior).', 'Dibujar dolor sordo, descarga, parestesias o adormecimiento (anterior/posterior).')}
+                      pill={`${bodyChartStrokes.length} ${tr('traços', 'trazos')}`}
+                      isOpen={openSub === 'bodychart'}
+                      onToggle={() => toggleSub('bodychart')}
+                      tone="info"
+                    >
+                      <ClinicalBodyChart
+                        variant="cervical"
+                        strokes={bodyChartStrokes}
+                        onChangeStrokes={setBodyChartStrokes}
+                      />
+                    </SubAccordion>
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_2b"
+                  code="2B"
+                  title={tr(
+                    'Clúster de Wainner, Arm Squeeze, Davidson i Valsalva',
+                    'Clúster de Wainner, Arm Squeeze, Davidson y Valsalva'
+                  )}
+                  subtitle={tr(
+                    'Bateria diagnòstica de síndrome radicular cervical (3/4 LR+ 6.1 · 4/4 LR+ 30.3).',
+                    'Batería diagnóstica de síndrome radicular cervical (3/4 LR+ 6.1 · 4/4 LR+ 30.3).'
+                  )}
+                  isOpen={openSection === 'cerv_2b'}
+                  onToggle={() => toggleSection('cerv_2b')}
+                  status={s2bStatus}
+                  badges={[
+                    `Wainner ${ev.wainner.positiveCount}/4`,
+                    ...(ev.wainner.lrPlus ? [`LR+ ${ev.wainner.lrPlus}`] : []),
+                  ]}
+                  helpTip={help('section_2b')}
+                  guideIds={[
+                    { id: 'cerv_wainner', label: 'Wainner' },
+                    { id: 'cerv_spurling', label: 'Spurling' },
+                    { id: 'cerv_ultt1', label: 'ULTT1' },
+                    { id: 'cerv_arm_squeeze_davidson', label: 'Arm Sq.' },
+                  ]}
+                  onOpenGuide={openGuide}
+                >
+                  <div className="space-y-3 text-xs">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
+                      <div className="flex items-center gap-1.5 font-extrabold">
+                        <AlertTriangle className="h-4 w-4 text-amber-600" />
+                        <span>{isCa ? ev.wainner.labelCa : ev.wainner.labelEs}</span>
+                        {help('wainner_cluster')}
+                      </div>
+                      <p className="mt-1 text-[11px]">{isCa ? ev.wainner.warningCa : ev.wainner.warningEs}</p>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(
+                        [
+                          ['ultt1', cervicalSchema.clinical_tests.wainner_cluster.items[0]],
+                          ['rotIpsiLt60', cervicalSchema.clinical_tests.wainner_cluster.items[1]],
+                          ['distraction', cervicalSchema.clinical_tests.wainner_cluster.items[2]],
+                          ['spurlingStepped', cervicalSchema.clinical_tests.wainner_cluster.items[3]],
+                        ] as const
+                      ).map(([k, item]) => (
+                        <label key={k} className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-2.5">
+                          <input
+                            type="checkbox"
+                            checked={state.wainner[k]}
+                            onChange={(e) =>
+                              setState((s) => ({ ...s, wainner: { ...s.wainner, [k]: e.target.checked } }))
+                            }
+                            className="mt-0.5"
+                          />
+                          <span>
+                            <span className="font-bold text-[#003B5C]">{tr(item.label_ca, item.label_es)}</span>
+                            <span className="block text-[10.5px] text-slate-500">{item.metrics}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white p-3">
+                      <div className="mb-2 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                        <span>{tr('Proves complementàries', 'Pruebas complementarias')}</span>
+                        {help('arm_squeeze_davidson')}
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <label className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.armSqueezePositive}
+                            onChange={(e) => setState((s) => ({ ...s, armSqueezePositive: e.target.checked }))}
+                            className="mt-0.5"
+                          />
+                          <span><strong>Arm Squeeze</strong> (Sn 96% · Sp 91–100%)</span>
+                        </label>
+                        <label className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.shoulderAbductionRelief}
+                            onChange={(e) => setState((s) => ({ ...s, shoulderAbductionRelief: e.target.checked }))}
+                            className="mt-0.5"
+                          />
+                          <span><strong>Davidson</strong> (Sp 75–92%)</span>
+                        </label>
+                        <label className="flex items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.valsalvaPositive}
+                            onChange={(e) => setState((s) => ({ ...s, valsalvaPositive: e.target.checked }))}
+                            className="mt-0.5"
+                          />
+                          <span><strong>Valsalva</strong> (Sn 22% · alta Sp)</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_2c"
+                  code="2C"
+                  title={tr('Cribratge inflamatori axial ASAS / Braun', 'Cribado inflamatorio axial ASAS / Braun')}
+                  subtitle={tr(
+                    '≥ 3–4/7 criteris (o ≥ 2 amb VSG/PCR o HLA-B27+) → Reumatologia (OC AD00001).',
+                    '≥ 3–4/7 criterios (o ≥ 2 con VSG/PCR o HLA-B27+) → Reumatología (OC AD00001).'
+                  )}
+                  isOpen={openSection === 'cerv_2c'}
+                  onToggle={() => toggleSection('cerv_2c')}
+                  status={s2cStatus}
+                  badges={[`ASAS ${ev.asasCount}/7`]}
+                  helpTip={help('section_2c')}
+                >
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                      {help('asas_braun')}
+                      <span>{tr(cervicalSchema.asas_braun_criteria.threshold_note_ca, cervicalSchema.asas_braun_criteria.threshold_note_es)}</span>
+                    </div>
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {(
+                        [
+                          'ageLt45',
+                          'insidiousOnset',
+                          'morningStiffnessGt30',
+                          'secondHalfNightPain',
+                          'improvesExerciseNotRest',
+                          'nsaidResponse48h',
+                          'extraarticularOrHla',
+                        ] as const
+                      ).map((k, idx) => (
+                        <label key={k} className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2">
+                          <input
+                            type="checkbox"
+                            checked={state.asasCriteria[k]}
+                            onChange={(e) =>
+                              setState((s) => ({ ...s, asasCriteria: { ...s.asasCriteria, [k]: e.target.checked } }))
+                            }
+                            className="mt-0.5"
+                          />
+                          <span>
+                            {tr(
+                              cervicalSchema.asas_braun_criteria.items[idx].label_ca,
+                              cervicalSchema.asas_braun_criteria.items[idx].label_es
+                            )}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white p-2.5">
+                      <label className="flex items-center gap-2 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={state.vsgPcrElevated}
+                          onChange={(e) => setState((s) => ({ ...s, vsgPcrElevated: e.target.checked }))}
+                        />
+                        <span>{tr('VSG / PCR elevats', 'VSG / PCR elevados')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={state.hlaB27Positive}
+                          onChange={(e) => setState((s) => ({ ...s, hlaB27Positive: e.target.checked }))}
+                        />
+                        <span>HLA-B27 (+)</span>
+                      </label>
+                    </div>
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_2d"
+                  code="2D"
+                  title={tr(
+                    'Mapa neurològic C5–T1, via llarga i matriu DDx braquial',
+                    'Mapa neurológico C5–T1, vía larga y matriz DDx braquial'
+                  )}
+                  subtitle={tr(
+                    'Miotomes, ROT, avís de variabilitat dermatomètrica i diagnòstics diferencials perifèrics.',
+                    'Miotomas, ROT, aviso de variabilidad dermatomérica y diagnósticos diferenciales periféricos.'
+                  )}
+                  isOpen={openSection === 'cerv_2d'}
+                  onToggle={() => toggleSection('cerv_2d')}
+                  status={state.neuroDeficitC5T1 || state.progressiveMotorDeficit ? 'warn' : 'info'}
+                  badges={[ev.activeRadiculopathy ? tr('Radic. activa', 'Radic. activa') : 'C5–T1']}
+                  helpTip={help('section_2d')}
+                  guideIds={[{ id: 'cerv_ddx_peripheral', label: 'DDx' }]}
+                  onOpenGuide={openGuide}
+                >
+                  <div className="space-y-2.5 text-xs">
+                    <SubAccordion
+                      title={tr('Mapa C5–T1 (Miotomes, ROT i criteris quirúrgics)', 'Mapa C5–T1 (Miotomas, ROT y criterios quirúrgicos)')}
+                      pill="MRC / ROT"
+                      helpTip={help('c5_t1_dermatomes')}
+                      isOpen={openSub === 'c5t1'}
+                      onToggle={() => toggleSub('c5t1')}
+                      tone="info"
+                    >
+                      <div className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-950">
+                        {tr(
+                          cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_ca,
+                          cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_es
+                        )}
+                      </div>
+                      <div className="overflow-x-auto rounded-lg border border-slate-200">
+                        <table className="w-full text-left text-[11px]">
+                          <thead className="bg-[#003B5C] text-white">
+                            <tr>
+                              <th className="px-2 py-1.5">{tr('Arrel', 'Raíz')}</th>
+                              <th className="px-2 py-1.5">{tr('Miotoma (MRC 0–5)', 'Miotoma (MRC 0–5)')}</th>
+                              <th className="px-2 py-1.5">ROT</th>
+                              <th className="px-2 py-1.5">{tr('Escàpula', 'Escápula')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 bg-white">
+                            {cervicalSchema.clinical_tests.neuro_c5_t1.roots.map((r) => (
+                              <tr key={r.root}>
+                                <td className="px-2 py-1.5 font-extrabold text-[#0066A1]">{r.root}</td>
+                                <td className="px-2 py-1.5">{tr(r.myotome_ca, r.myotome_es)}</td>
+                                <td className="px-2 py-1.5">{r.reflex}</td>
+                                <td className="px-2 py-1.5 text-slate-600">{r.scapular_ref}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                        {(
+                          [
+                            ['radiatingPain', tr('Dolor irradiat distal', 'Dolor irradiado distal')],
+                            ['neuroDeficitC5T1', tr('Dèficit neurològic C5–T1 coherent', 'Déficit neurológico C5–T1 coherente')],
+                            ['progressiveMotorDeficit', tr('Dèficit motor progressiu (COT Pref.)', 'Déficit motor progresivo (COT Pref.)')],
+                            ['refractoryCervicobrachialgiaMri', tr('Cervicobraquiàlgia > 6 setm. + RM concordant', 'Cervicobraquialgia > 6 sem + RM concordante')],
+                            ['surgicalLesion', tr('Lesió estructural quirúrgica', 'Lesión estructural quirúrgica')],
+                          ] as const
+                        ).map(([k, lbl]) => (
+                          <label key={k} className="flex items-start gap-2 rounded border border-slate-200 bg-slate-50 p-2">
+                            <input
+                              type="checkbox"
+                              checked={state[k]}
+                              onChange={(e) => setState((s) => ({ ...s, [k]: e.target.checked }))}
+                              className="mt-0.5"
+                            />
+                            <span>{lbl}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </SubAccordion>
+
+                    <SubAccordion
+                      title={tr('Signes de via llarga (1a motoneurona)', 'Signos de vía larga (1.ª motoneurona)')}
+                      pill="Mielop."
+                      isOpen={openSub === 'longtract'}
+                      onToggle={() => toggleSub('longtract')}
+                      tone={hasAnyFilter0Flag ? 'critical' : 'default'}
+                    >
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(
+                          [
+                            ['hoffman', 'Hoffman (+)'],
+                            ['babinski', 'Babinski (+)'],
+                            ['ankleClonus', tr('Clonus aquíl·lic (+)', 'Clonus aquíleo (+)')],
+                            ['lhermitte', 'Lhermitte (+)'],
+                          ] as const
+                        ).map(([k, lbl]) => (
+                          <label key={k} className="flex items-center gap-2 rounded border border-slate-200 bg-slate-50 p-2 font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={state.myelopathy[k]}
+                              onChange={(e) =>
+                                setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, [k]: e.target.checked } }))
+                              }
+                            />
+                            <span>{lbl}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </SubAccordion>
+
+                    <SubAccordion
+                      title={tr('Matriu de Diagnòstic Diferencial Braquial (9 entitats)', 'Matriz de Diagnóstico Diferencial Braquial (9 entidades)')}
+                      pill="DDx"
+                      isOpen={openSub === 'ddx'}
+                      onToggle={() => toggleSub('ddx')}
+                      tone="default"
+                    >
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {cervicalSchema.differential_diagnosis.map((row) => (
+                          <div key={row.id} className="rounded-lg border border-slate-200 bg-[#F8FBFE] p-2.5">
+                            <div className="font-extrabold text-[#003B5C]">{tr(row.entity_ca, row.entity_es)}</div>
+                            <p className="mt-0.5 text-[11px] text-slate-600">{tr(row.key_clue_ca, row.key_clue_es)}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </SubAccordion>
+                  </div>
+                </SectionAccordion>
+              </>
+            )}
+
+            {/* ================= NIVEL 3 ================= */}
+            {activeTier === 3 && (
+              <>
+                <SectionAccordion
+                  id="cerv_3a"
+                  code="3A"
+                  title={tr(
+                    'Banderes, painDETECT (-1..38), Modo Pacient NPQ (/36 vs /32) i EQ-5D',
+                    'Banderas, painDETECT (-1..38), Modo Paciente NPQ (/36 vs /32) y EQ-5D'
+                  )}
+                  subtitle={tr(
+                    'Cribatge biopsicosocial, neuropàtic (Freynhagen 2006) i discapacitat funcional oficial.',
+                    'Cribado biopsicosocial, neuropático (Freynhagen 2006) y discapacidad funcional oficial.'
+                  )}
+                  isOpen={openSection === 'cerv_3a'}
+                  onToggle={() => toggleSection('cerv_3a')}
+                  status={s3aStatus}
+                  badges={[
+                    `NPQ ${ev.npq.percent ?? '—'}%`,
+                    `PD ${ev.painDetect.total}`,
+                    `VAS ${state.eq5dVas}`,
+                  ]}
+                  helpTip={help('section_3a')}
+                  guideIds={[{ id: 'cerv_npq_calcp', label: 'NPQ / PD' }]}
+                  onOpenGuide={openGuide}
+                >
+                  <div className="space-y-3 text-xs">
+                    {/* Banderas psicosociales */}
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <label className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 font-semibold text-amber-900">
+                        {tr('Banderes grogues', 'Banderas amarillas')}
+                        <input
+                          type="number"
+                          min={0}
+                          max={4}
+                          value={state.yellowFlagsCount}
+                          onChange={(e) => setState((s) => ({ ...s, yellowFlagsCount: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }))}
+                          className="mt-1 w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs"
+                        />
+                      </label>
+                      <label className="rounded-lg border border-sky-200 bg-sky-50/70 p-2 font-semibold text-[#003B5C]">
+                        {tr('Banderes blaves (feina)', 'Banderas azules (trabajo)')}
+                        <input
+                          type="number"
+                          min={0}
+                          max={3}
+                          value={state.blueFlagsCount}
+                          onChange={(e) => setState((s) => ({ ...s, blueFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
+                          className="mt-1 w-full rounded border border-sky-300 bg-white px-2 py-1 text-xs"
+                        />
+                      </label>
+                      <label className="rounded-lg border border-slate-300 bg-slate-100 p-2 font-semibold text-slate-800">
+                        {tr('Banderes negres (context)', 'Banderas negras (contexto)')}
+                        <input
+                          type="number"
+                          min={0}
+                          max={3}
+                          value={state.blackFlagsCount}
+                          onChange={(e) => setState((s) => ({ ...s, blackFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
+                          className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Modo Paciente NPQ */}
+                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                          <span>{tr('Mode Pacient — Qüestionari NPQ (9 ítems)', 'Modo Paciente — Cuestionario NPQ (9 ítems)')}</span>
+                          {help('npq_driving_toggle')}
+                        </div>
+                        <label className="inline-flex items-center gap-2 rounded-full border border-[#0066A1]/30 bg-[#E6F2FA] px-3 py-1 font-bold text-[#003B5C]">
+                          <input
+                            type="checkbox"
+                            data-testid="npq-drives-toggle"
+                            checked={state.npqDrives}
+                            onChange={(e) => setState((s) => ({ ...s, npqDrives: e.target.checked }))}
+                          />
+                          <span>{tr(`Condueix? (${state.npqDrives ? '/36' : '/32'})`, `¿Conduce? (${state.npqDrives ? '/36' : '/32'})`)}</span>
+                        </label>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {cervicalSchema.npq_questionnaire.items.map((item, idx) => {
+                          const disabled = Boolean(item.optional_driving) && !state.npqDrives;
+                          return (
+                            <label
+                              key={item.id}
+                              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                                disabled ? 'border-slate-200 bg-slate-100 text-slate-400' : 'border-slate-200 bg-[#F8FBFE]'
+                              }`}
+                            >
+                              <span className="truncate">{tr(item.ca, item.es)}</span>
+                              <select
+                                disabled={disabled}
+                                value={state.npqItems[idx] ?? 0}
+                                onChange={(e) => {
+                                  const next = [...state.npqItems];
+                                  next[idx] = Number(e.target.value);
+                                  setState((s) => ({ ...s, npqItems: next }));
+                                }}
+                                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                              >
+                                {npqScaleLabels.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.value}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#E6F2FA] px-3 py-2 font-bold text-[#003B5C]">
+                        <span>
+                          NPQ: {ev.npq.rawScore}/{ev.npq.maxScore} = {ev.npq.percent ?? '—'}% · CIF {ev.npq.cifQualifier}
+                        </span>
+                        <span className={ev.npq.directSr || ev.npq.breaksLowComplexity ? 'text-amber-800' : 'text-emerald-800'}>
+                          {ev.npq.directSr
+                            ? tr('SR directe (≥ 50%)', 'SR directo (≥ 50%)')
+                            : ev.npq.breaksLowComplexity
+                              ? tr('Frontera 40–49% (trenca baixa compl.)', 'Frontera 40–49% (rompe baja compl.)')
+                              : tr('Compatible amb FisioAPiC (< 40%)', 'Compatible con FisioAPiC (< 40%)')}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* painDETECT */}
+                    <SubAccordion
+                      title={`painDETECT (${ev.painDetect.total} · ${ev.painDetect.category})`}
+                      subtitle={tr(
+                        'Freynhagen 2006 (-1 a 38). Sn 85% / Sp 80% / VPP 83%.',
+                        'Freynhagen 2006 (-1 a 38). Sn 85% / Sp 80% / VPP 83%.'
+                      )}
+                      helpTip={help('paindetect')}
+                      pill="-1..38"
+                      isOpen={openSub === 'paindetect'}
+                      onToggle={() => toggleSub('paindetect')}
+                      tone={ev.painDetect.category === 'likely' ? 'warning' : 'default'}
+                    >
+                      <div className="space-y-2">
+                        <div className="grid gap-1.5 sm:grid-cols-2">
+                          {painDetectData.sensory_items.map((it, idx) => (
+                            <label key={it.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1">
+                              <span className="text-[11px]">{tr(it.text_ca, it.text_es)}</span>
+                              <select
+                                value={state.painDetect.sensoryItems7[idx]}
+                                onChange={(e) => {
+                                  const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
+                                  next[idx] = Number(e.target.value);
+                                  setState((s) => ({
+                                    ...s,
+                                    painDetect: { ...s.painDetect, enabled: true, sensoryItems7: next },
+                                  }));
+                                }}
+                                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                              >
+                                {[0, 1, 2, 3, 4, 5].map((v) => (
+                                  <option key={v} value={v}>
+                                    {v}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 rounded border border-slate-200 bg-white p-2">
+                          <label className="flex items-center gap-1.5 font-semibold">
+                            <span>{tr('Patró:', 'Patrón:')}</span>
+                            <select
+                              value={state.painDetect.courseScore}
+                              onChange={(e) =>
+                                setState((s) => ({
+                                  ...s,
+                                  painDetect: {
+                                    ...s.painDetect,
+                                    enabled: true,
+                                    courseScore: Number(e.target.value) as -1 | 0 | 1,
+                                  },
+                                }))
+                              }
+                              className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px]"
+                            >
+                              <option value={-1}>-1</option>
+                              <option value={0}>0</option>
+                              <option value={1}>+1</option>
+                            </select>
+                          </label>
+                          <label className="flex items-center gap-1.5 font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={state.painDetect.radiates}
+                              onChange={(e) =>
+                                setState((s) => ({
+                                  ...s,
+                                  painDetect: { ...s.painDetect, enabled: true, radiates: e.target.checked },
+                                }))
+                              }
+                            />
+                            <span>{tr('Irradiació (+2)', 'Irradiación (+2)')}</span>
+                          </label>
+                          <span className="ml-auto font-extrabold text-[#003B5C]">
+                            Total: {ev.painDetect.total}/38 ({ev.painDetect.category})
+                          </span>
+                        </div>
+                      </div>
+                    </SubAccordion>
+
+                    {/* EQ-5D y escalones previos */}
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                        EQ-5D-5L {tr('màx. (1–5)', 'máx. (1–5)')}
+                        <select
+                          value={state.eq5dMaxLevel}
+                          onChange={(e) => setState((s) => ({ ...s, eq5dMaxLevel: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 }))}
+                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
                         >
-                          {cervicalSchema.npq_questionnaire.scale_labels.map((s) => (
-                            <option key={s.value} value={s.value}>
-                              {tr(s.ca, s.es)}
+                          {[1, 2, 3, 4, 5].map((v) => (
+                            <option key={v} value={v}>
+                              {v} {v >= 3 ? tr('(trenca APiC)', '(rompe APiC)') : ''}
                             </option>
                           ))}
                         </select>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                      </label>
+                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                        EQ-VAS (0–100)
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={state.eq5dVas}
+                          onChange={(e) => setState((s) => ({ ...s, eq5dVas: Number(e.target.value) || 0 }))}
+                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </label>
+                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                        Barthel (0–100)
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={state.barthel}
+                          onChange={(e) => setState((s) => ({ ...s, barthel: Number(e.target.value) || 0 }))}
+                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </label>
+                    </div>
+                    <div className="grid gap-1.5 sm:grid-cols-2">
+                      {(
+                        [
+                          ['failedWhoStep3', tr('Refractari 3r escaló OMS (UD)', 'Refractario 3.er escalón OMS (UD)')],
+                          ['priorRhbDone', tr('RHB prèvia realitzada', 'RHB previa realizada')],
+                          ['oralIntoleranceOrInterventional', tr('Intolerància oral / intervencionisme (UD)', 'Intolerancia oral / intervencionismo (UD)')],
+                          ['priorSrAndUdFailed', tr('SR + UD previs fallits', 'SR + UD previos fallidos')],
+                          ['acceptsSurgeryEvaluation', tr('Accepta valorar cirurgia COT', 'Acepta valorar cirugía COT')],
+                        ] as const
+                      ).map(([k, lbl]) => (
+                        <label key={k} className="flex items-center gap-2 rounded border border-slate-200 bg-white p-2">
+                          <input
+                            type="checkbox"
+                            checked={state[k]}
+                            onChange={(e) => setState((s) => ({ ...s, [k]: e.target.checked }))}
+                          />
+                          <span>{lbl}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </SectionAccordion>
 
-            <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-              <label className="block font-bold">
-                Barthel
-                <input type="number" min={0} max={100} value={state.barthel} onChange={(e) => setState((p) => ({ ...p, barthel: Number(e.target.value) || 0 }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono" />
-              </label>
-              <label className="block font-bold">
-                EQ-5D-5L máx.
-                <select value={state.eq5dMaxLevel} onChange={(e) => setState((p) => ({ ...p, eq5dMaxLevel: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block font-bold">
-                EQ-VAS
-                <input type="number" min={0} max={100} value={state.eq5dVas} onChange={(e) => setState((p) => ({ ...p, eq5dVas: Number(e.target.value) || 0 }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono" />
-              </label>
-              <label className="block font-bold">
-                CIF d máx.
-                <select value={state.cifActivitiesMax} onChange={(e) => setState((p) => ({ ...p, cifActivitiesMax: Number(e.target.value) as 0 | 1 | 2 | 3 | 4 }))} className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono">
-                  {[0, 1, 2, 3, 4].map((n) => (
-                    <option key={n} value={n}>
-                      .{n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-              <label className="block font-bold">
-                CIM-10
-                <select
-                  value={state.cim10}
-                  onChange={(e) => setState((p) => ({ ...p, cim10: e.target.value as CervicalCim10 }))}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
-                >
-                  {cervicalSchema.cim10_options.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {tr(opt.label_ca, opt.label_es)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="flex flex-col justify-end gap-1.5">
-                <label className="flex items-center gap-2 font-bold">
-                  <input type="checkbox" checked={state.hasSpondylosis} onChange={(e) => setState((p) => ({ ...p, hasSpondylosis: e.target.checked }))} />
-                  <span>{tr('Espondilosi clínica/RX (MG30.31)', 'Espondilosis clínica/RX (MG30.31)')}</span>
-                </label>
-                <label className="flex items-center gap-2 font-bold">
-                  <input type="checkbox" checked={state.headacheOrOrofacialPrimary} onChange={(e) => setState((p) => ({ ...p, headacheOrOrofacialPrimary: e.target.checked }))} />
-                  <span>{tr('Cefalea / orofacial (excloure CAL-CP → ICHD-3/ICOP)', 'Cefalea / orofacial (excluir CAL-CP → ICHD-3/ICOP)')}</span>
-                </label>
-              </div>
-            </div>
-
-            {/* CIE-11 CAL-CP si > 3 meses */}
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 text-xs">
-              <div className="mb-1.5 font-extrabold text-indigo-950">
-                CIE-11 CAL-CP ({state.durationWeeks > 12 ? tr('ACTIU > 3 mesos', 'ACTIVO > 3 meses') : tr('No actiu ≤ 12 setm.', 'No activo ≤ 12 sem')})
-              </div>
-              {ev.calCpExcludedHeadache ? (
-                <p className="text-[11px] text-indigo-900">
-                  {tr(
-                    cie11Data.prerequisites.exclusions.headache_or_orofacial.note_ca,
-                    cie11Data.prerequisites.exclusions.headache_or_orofacial.note_es
+                <SectionAccordion
+                  id="cerv_3b"
+                  code="3B"
+                  title={tr(
+                    'CIM-10, CIE-11 CAL-CP (> 3 mesos) i Objectiu Pactat (SDM)',
+                    'CIM-10, CIE-11 CAL-CP (> 3 meses) y Objetivo Pactado (SDM)'
                   )}
-                </p>
-              ) : ev.calCpActive ? (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className="font-bold">
-                      Distress (NRS 0–10): {state.calCpDistress}
-                      <input type="range" min={0} max={10} value={state.calCpDistress} onChange={(e) => setState((p) => ({ ...p, calCpDistress: Number(e.target.value) }))} className="clinical-slider mt-1 w-full" />
-                    </label>
-                    <label className="font-bold">
-                      {tr('Interferència (NRS 0–10)', 'Interferencia (NRS 0–10)')}: {state.calCpInterference}
-                      <input type="range" min={0} max={10} value={state.calCpInterference} onChange={(e) => setState((p) => ({ ...p, calCpInterference: Number(e.target.value) }))} className="clinical-slider mt-1 w-full" />
-                    </label>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ev.cie11Suggestions.map((s) => (
-                      <span key={`${s.code}-${s.foundationId ?? ''}`} className="rounded-lg border border-indigo-200 bg-white px-2 py-1 text-[11px] font-bold text-indigo-950">
-                        {s.code}
-                        {s.foundationId ? ` (ID ${s.foundationId})` : ''} — {tr(s.labelCa, s.labelEs)}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="text-[11px] text-slate-600">
-                  {tr(cie11Data.prerequisites.if_not_met.label_ca, cie11Data.prerequisites.if_not_met.label_es)}
-                </p>
-              )}
-            </div>
-          </AccordionSection>
-
-          {/* Acordeón 5: Filtro 3 */}
-          <AccordionSection
-            index={5}
-            title={tr('Estratificació, Imatge i Prescripció (Filtre 3)', 'Estratificación, Imagen y Prescripción (Filtro 3)')}
-            subtitle={tr('Taula 3 CatSalut (6–19), Choosing Wisely, PDF Canal Salut S02–S07, submòduls i eCAP', 'Taula 3 CatSalut (6–19), Choosing Wisely, PDF Canal Salut S02–S07, submódulos y eCAP')}
-            badge={`Taula 3: ${ev.taula3.total}/19`}
-            isOpen={openAccordion === 5}
-            onToggle={() => handleToggle(5)}
-          >
-            {/* Taula 3 CatSalut */}
-            <div className="rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[#003B5C]">
-                  {tr('Taula 3 CatSalut (6–19 pts)', 'Taula 3 CatSalut (6–19 pts)')}
-                </span>
-                <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#0066A1]">
-                  {ev.taula3.total}/19 pts
-                </span>
-              </div>
-              <p className="mb-2 text-[10px] text-slate-600">
-                {tr(cervicalSchema.taula_3_catsalut.note_ca, cervicalSchema.taula_3_catsalut.note_es)}
-              </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-                {cervicalSchema.taula_3_catsalut.dimensions.map((dim) => {
-                  const key = dim.key as keyof Taula3Input;
-                  return (
-                    <label key={dim.key} className="block font-bold text-slate-700">
-                      {tr(dim.label_ca, dim.label_es)}
+                  subtitle={tr(
+                    'Codificació diagnòstica precisa per a eCAP i presa de decisions compartida.',
+                    'Codificación diagnóstica precisa para eCAP y toma de decisiones compartida.'
+                  )}
+                  isOpen={openSection === 'cerv_3b'}
+                  onToggle={() => toggleSection('cerv_3b')}
+                  status={s3bStatus}
+                  badges={[state.cim10, ...(ev.calCpActive ? ['CAL-CP'] : [])]}
+                  helpTip={help('section_3b')}
+                >
+                  <div className="space-y-3 text-xs">
+                    <label className="block font-semibold text-slate-700">
+                      {tr('Codi CIM-10 principal', 'Código CIM-10 principal')}
                       <select
-                        value={state.taula3[key]}
-                        onChange={(e) => updateTaula3(key, Number(e.target.value) as Taula3Input[typeof key])}
-                        className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-normal"
+                        value={state.cim10}
+                        onChange={(e) => {
+                          const code = e.target.value as CervicalCim10;
+                          setState((s) => ({ ...s, cim10: code, traumaS134: code === 'S13.4' ? true : s.traumaS134 }));
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
                       >
-                        {dim.options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
+                        {cervicalSchema.cim10_options.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
                             {tr(opt.label_ca, opt.label_es)}
                           </option>
                         ))}
                       </select>
                     </label>
-                  );
-                })}
-              </div>
-            </div>
 
-            <div className="flex flex-wrap gap-2 text-xs font-bold">
-              <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.groupCommitment} onChange={(e) => setState((p) => ({ ...p, groupCommitment: e.target.checked }))} />
-                <span>{tr('Compromís grupal', 'Compromiso grupal')}</span>
-              </label>
-              <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.priorGroupLast12m} onChange={(e) => setState((p) => ({ ...p, priorGroupLast12m: e.target.checked }))} />
-                <span>{tr('Grup <12m', 'Grupo <12m')}</span>
-              </label>
-              <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.failedFisioApicGroup} onChange={(e) => setState((p) => ({ ...p, failedFisioApicGroup: e.target.checked }))} />
-                <span>{tr('Fracàs FisioAPiC', 'Fracaso FisioAPiC')}</span>
-              </label>
-              <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                <input type="checkbox" checked={state.relapsePostSr3m} onChange={(e) => setState((p) => ({ ...p, relapsePostSr3m: e.target.checked }))} />
-                <span>{tr('Recaiguda ≥3m post-SR', 'Recaída ≥3m post-SR')}</span>
-              </label>
-            </div>
+                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
+                      <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                        <span>CIE-11 · CAL-CP ({cie11Data.source})</span>
+                        {help('cal_cp_cie11')}
+                      </div>
+                      {ev.calCpExcludedHeadache ? (
+                        <p className="text-amber-800">
+                          {tr(
+                            'Exclòs per cefalea/dolor orofacial primari → remetre a ICHD-3 / ICOP.',
+                            'Excluido por cefalea/dolor orofacial primario → remitir a ICHD-3 / ICOP.'
+                          )}
+                        </p>
+                      ) : !ev.calCpActive ? (
+                        <p className="text-slate-600">
+                          {tr(
+                            `No actiu: evolució de ${state.durationWeeks} setm. (cal > 12 setm. / 3 mesos).`,
+                            `No activo: evolución de ${state.durationWeeks} sem (requiere > 12 sem / 3 meses).`
+                          )}
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <label className="font-semibold">
+                              Distress (NRS 0–10): {state.calCpDistress}
+                              <input
+                                type="range"
+                                min={0}
+                                max={10}
+                                value={state.calCpDistress}
+                                onChange={(e) => setState((s) => ({ ...s, calCpDistress: Number(e.target.value) }))}
+                                className="clinical-slider mt-1.5 w-full"
+                              />
+                            </label>
+                            <label className="font-semibold">
+                              {tr('Interferència (NRS 0–10)', 'Interferencia (NRS 0–10)')}: {state.calCpInterference}
+                              <input
+                                type="range"
+                                min={0}
+                                max={10}
+                                value={state.calCpInterference}
+                                onChange={(e) => setState((s) => ({ ...s, calCpInterference: Number(e.target.value) }))}
+                                className="clinical-slider mt-1.5 w-full"
+                              />
+                            </label>
+                          </div>
+                          <div className="space-y-1.5">
+                            {ev.cie11Suggestions.map((sugg) => (
+                              <div key={sugg.code} className="rounded-lg border border-sky-200 bg-[#E6F2FA]/70 px-3 py-2">
+                                <div className="font-extrabold text-[#003B5C]">
+                                  {sugg.code} {sugg.foundationId ? `(ID ${sugg.foundationId})` : ''} — {tr(sugg.labelCa, sugg.labelEs)}
+                                </div>
+                                {(sugg.underlyingNoteCa || sugg.underlyingNoteEs) && (
+                                  <p className="mt-0.5 text-[11px] text-slate-700">
+                                    {tr(sugg.underlyingNoteCa ?? '', sugg.underlyingNoteEs ?? '')}
+                                  </p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
 
-            {/* Choosing Wisely + Guion nocebo-free */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className={`rounded-xl border p-3 text-xs ${ev.imagingAdvice.blockedRoutineImage ? 'border-emerald-300 bg-emerald-50/70' : 'border-amber-300 bg-amber-50/70'}`}>
-                <div className="font-extrabold text-slate-900">{tr(ev.imagingAdvice.labelCa, ev.imagingAdvice.labelEs)}</div>
-                <p className="mt-1 text-[11px] text-slate-700">{tr(ev.imagingAdvice.detailCa, ev.imagingAdvice.detailEs)}</p>
-              </div>
-              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-xs">
-                <div className="font-extrabold text-[#003B5C]">
-                  {tr(cervicalSchema.communication_script_nocebo_free.title_ca, cervicalSchema.communication_script_nocebo_free.title_es)}
+                    <label className="block font-semibold text-slate-700">
+                      {tr('Objectiu funcional pactat (SDM)', 'Objetivo funcional pactado (SDM)')}
+                      <input
+                        type="text"
+                        value={sdmGoal}
+                        onChange={(e) => setSdmGoal(e.target.value)}
+                        placeholder={tr(
+                          'Ex.: treballar 4 h davant pantalla o conduir 45 min sense dolor limitant.',
+                          'Ej.: trabajar 4 h frente a pantalla o conducir 45 min sin dolor limitante.'
+                        )}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                      />
+                    </label>
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_3c"
+                  code="3C"
+                  title={tr(
+                    'Matriu Funcional CIF Explicada (b · s · d · e)',
+                    'Matriz Funcional CIF Explicada (b · s · d · e)'
+                  )}
+                  subtitle={tr(
+                    'Cada domini desplegat per separat. Qualsevol Activitat d ≥ .3 trenca baixa complexitat.',
+                    'Cada dominio desplegado por separado. Cualquier Actividad d ≥ .3 rompe baja complejidad.'
+                  )}
+                  isOpen={openSection === 'cerv_3c'}
+                  onToggle={() => toggleSection('cerv_3c')}
+                  status={s3cStatus}
+                  badges={[`d máx. .${maxD}`]}
+                  helpTip={help('section_3c')}
+                >
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleAutoFillCif}
+                        className="rounded-lg border border-[#0066A1]/30 bg-[#E6F2FA] px-3 py-1.5 text-[11px] font-bold text-[#003B5C] hover:bg-[#d5e9f7]"
+                      >
+                        {tr('Autosuggerir CIF des d’anamnesi / NPQ', 'Autosugerir CIF desde anamnesis / NPQ')}
+                      </button>
+                    </div>
+
+                    <SubAccordion
+                      title={tr('Funcions Corporals (b280, b710, b134)', 'Funciones Corporales (b280, b710, b134)')}
+                      pill={`b.${Math.max(cifDomains.bPain, cifDomains.bMobility, cifDomains.bSleep)}`}
+                      isOpen={openSub === 'cif_b'}
+                      onToggle={() => toggleSub('cif_b')}
+                    >
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {(
+                          [
+                            ['bPain', tr('b280 · Dolor cervical', 'b280 · Dolor cervical')],
+                            ['bMobility', tr('b710 · Mobilitat', 'b710 · Movilidad')],
+                            ['bSleep', tr('b134 · Son', 'b134 · Sueño')],
+                          ] as const
+                        ).map(([k, lbl]) => (
+                          <label key={k} className="font-semibold">
+                            {lbl}
+                            <select
+                              value={cifDomains[k]}
+                              onChange={(e) => updateCifDomain(k, Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
+                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                            >
+                              {[0, 1, 2, 3, 4].map((v) => (
+                                <option key={v} value={v}>
+                                  {getCifLabel(v, isCa)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    </SubAccordion>
+
+                    <SubAccordion
+                      title={tr('Estructures Corporals (s710 / s7600)', 'Estructuras Corporales (s710 / s7600)')}
+                      pill={`s.${cifDomains.sCervical}`}
+                      isOpen={openSub === 'cif_s'}
+                      onToggle={() => toggleSub('cif_s')}
+                    >
+                      <label className="block font-semibold">
+                        {tr('s7600 · Columna cervical i teixits tous', 's7600 · Columna cervical y tejidos blandos')}
+                        <select
+                          value={cifDomains.sCervical}
+                          onChange={(e) => updateCifDomain('sCervical', Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
+                          className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                        >
+                          {[0, 1, 2, 3, 4].map((v) => (
+                            <option key={v} value={v}>
+                              {getCifLabel(v, isCa)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </SubAccordion>
+
+                    <SubAccordion
+                      title={tr('Activitats i Participació (d — Tall CatSalut ≥ .3)', 'Actividades y Participación (d — Corte CatSalut ≥ .3)')}
+                      pill={`d.${maxD}`}
+                      tone={maxD >= 3 ? 'warning' : 'default'}
+                      isOpen={openSub === 'cif_d'}
+                      onToggle={() => toggleSub('cif_d')}
+                    >
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {(
+                          [
+                            ['dWorkAvd', tr('d850/d540 · Feina / AVD', 'd850/d540 · Trabajo / AVD')],
+                            ['dCarryLift', tr('d430 · Carregar pes', 'd430 · Cargar peso')],
+                            ['dDrivingRead', tr('d475/d166 · Conduir / llegir', 'd475/d166 · Conducir / leer')],
+                          ] as const
+                        ).map(([k, lbl]) => (
+                          <label key={k} className="font-semibold">
+                            {lbl}
+                            <select
+                              value={cifDomains[k]}
+                              onChange={(e) => updateCifDomain(k, Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
+                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                            >
+                              {[0, 1, 2, 3, 4].map((v) => (
+                                <option key={v} value={v}>
+                                  {getCifLabel(v, isCa)}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    </SubAccordion>
+
+                    <SubAccordion
+                      title={tr('Factors Ambientals (e · -4 barrera a +4 facilitador)', 'Factores Ambientales (e · -4 barrera a +4 facilitador)')}
+                      pill={`e.${cifDomains.eEnvironment}`}
+                      isOpen={openSub === 'cif_e'}
+                      onToggle={() => toggleSub('cif_e')}
+                    >
+                      <label className="block font-semibold">
+                        {tr('Entorn laboral / ergonòmic / suport familiar', 'Entorno laboral / ergonómico / apoyo familiar')}: {cifDomains.eEnvironment}
+                        <input
+                          type="range"
+                          min={-4}
+                          max={4}
+                          value={cifDomains.eEnvironment}
+                          onChange={(e) =>
+                            updateCifDomain('eEnvironment', Number(e.target.value) as -4 | -3 | -2 | -1 | 0 | 1 | 2 | 3 | 4)
+                          }
+                          className="clinical-slider mt-1.5 w-full"
+                        />
+                      </label>
+                    </SubAccordion>
+                  </div>
+                </SectionAccordion>
+              </>
+            )}
+
+            {/* ================= NIVEL 4 ================= */}
+            {activeTier === 4 && (
+              <>
+                <SectionAccordion
+                  id="cerv_4a"
+                  code="4A"
+                  title={tr(
+                    'Taula 3 (6–19), Prescriptor PDF S02–S07 i Submòduls',
+                    'Taula 3 (6–19), Prescriptor PDF S02–S07 y Submódulos'
+                  )}
+                  subtitle={tr(
+                    'Portada ICS + pdf-lib + QR oficial, 3 pilars, Radiculopatia (Thoomes) i Mareig (VOR).',
+                    'Portada ICS + pdf-lib + QR oficial, 3 pilares, Radiculopatía (Thoomes) y Mareo (VOR).'
+                  )}
+                  isOpen={openSection === 'cerv_4a'}
+                  onToggle={() => toggleSection('cerv_4a')}
+                  status="info"
+                  badges={[activeSession.session_code, `T3 ${ev.taula3.total}/19`]}
+                  helpTip={help('section_4a')}
+                  guideIds={[
+                    { id: 'cerv_three_pillars', label: '3 Pilars' },
+                    { id: 'cerv_vor_dizziness', label: 'VOR x1/x2' },
+                  ]}
+                  onOpenGuide={openGuide}
+                >
+                  <div className="space-y-3 text-xs">
+                    {/* Selector Taula 3 */}
+                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-extrabold text-[#003B5C]">
+                          {tr('Taula 3 CatSalut (6–19 pts)', 'Taula 3 CatSalut (6–19 pts)')}: {ev.taula3.total}/19
+                        </span>
+                        <span className="rounded-full bg-[#E6F2FA] px-2.5 py-0.5 text-[10.5px] font-bold text-[#003B5C]">
+                          {ev.taula3.band === 'LOW' ? tr('7–10 Baixa', '7–10 Baja') : tr('11–19 Mitjana-Alta', '11–19 Media-Alta')}
+                        </span>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {cervicalSchema.taula_3_catsalut.dimensions.map((dim) => {
+                          const key = dim.key as keyof Taula3Input;
+                          return (
+                            <label key={dim.key} className="text-[11px] font-semibold text-slate-700">
+                              {tr(dim.label_ca, dim.label_es)}
+                              <select
+                                value={state.taula3[key]}
+                                onChange={(e) =>
+                                  setState((s) => ({
+                                    ...s,
+                                    taula3: { ...s.taula3, [key]: Number(e.target.value) as 1 | 2 | 3 | 4 },
+                                  }))
+                                }
+                                className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                              >
+                                {dim.options.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {tr(opt.label_ca, opt.label_es)}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Prescriptor PDF S02–S07 */}
+                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-extrabold text-[#003B5C]">
+                          {tr('Prescriptor PDF Canal Salut (S02–S07)', 'Prescriptor PDF Canal Salut (S02–S07)')}
+                        </span>
+                        <a
+                          href={CERVICAL_OFFICIAL_PORTAL_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0066A1] hover:underline"
+                        >
+                          <span>{tr('Portal oficial', 'Portal oficial')}</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {CANAL_SALUT_CERVICAL_CATALOG.sessions.map((sess) => {
+                          const selected = activeSessionId === sess.level_id;
+                          return (
+                            <button
+                              key={sess.level_id}
+                              type="button"
+                              onClick={() => setState((s) => ({ ...s, selectedSessionId: sess.level_id as CervicalSessionId }))}
+                              className={`rounded-xl border p-2.5 text-left transition ${
+                                selected
+                                  ? 'border-[#0066A1] bg-[#E6F2FA] text-[#003B5C] ring-1 ring-[#0066A1]/40'
+                                  : 'border-slate-200 bg-[#F8FBFE] hover:border-[#0066A1]/50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1 font-extrabold">
+                                <span>{sess.session_code}</span>
+                                <span className="rounded bg-white px-1.5 py-0.5 text-[10px] text-[#0066A1]">RPE {sess.rpe_target}</span>
+                              </div>
+                              <div className="mt-0.5 line-clamp-2 text-[10.5px] text-slate-600">
+                                {tr(sess.focus_ca, sess.focus_es)}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {sessionDiffersFromRecommended && (
+                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+                          {tr(
+                            `Nota: sessió seleccionada manualment (${activeSession.session_code}); la suggerida automàticament pel motor és ${recommendedSession.session_code}.`,
+                            `Nota: sesión seleccionada manualmente (${activeSession.session_code}); la sugerida automáticamente por el motor es ${recommendedSession.session_code}.`
+                          )}
+                        </div>
+                      )}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={pdfBusy}
+                          onClick={() => void handleGeneratePdf()}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#003B5C] disabled:opacity-60"
+                        >
+                          {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                          <span>
+                            {tr(
+                              `Generar PDF (Portada ICS + ${activeSession.session_code})`,
+                              `Generar PDF (Portada ICS + ${activeSession.session_code})`
+                            )}
+                          </span>
+                        </button>
+                        {pdfNotice && <span className="text-[11px] text-slate-700">{pdfNotice}</span>}
+                      </div>
+                    </div>
+
+                    {/* Modelo 3 pilares + crisis */}
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                      <div className="mb-1.5 font-extrabold text-emerald-900">
+                        {tr('Model Híbrid 3 Pilars + Pauta de crisi («botó de volum»)', 'Modelo Híbrido 3 Pilares + Pauta de crisis («botón de volumen»)')}
+                      </div>
+                      <ul className="space-y-1 text-[11px] text-emerald-950">
+                        {cervicalSchema.hybrid_model_3_pillars.pillars.map((p) => (
+                          <li key={p.id}>
+                            <strong>{tr(p.title_ca, p.title_es)}:</strong> {tr(p.detail_ca, p.detail_es)}
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="mt-2 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#003B5C]">
+                        {tr(
+                          cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca,
+                          cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Submódulo Radiculopatía Thoomes */}
+                    <SubAccordion
+                      title={tr(
+                        cervicalSchema.submodules.radiculopathy_thoomes.title_ca,
+                        cervicalSchema.submodules.radiculopathy_thoomes.title_es
+                      )}
+                      pill={ev.activeRadiculopathy ? tr('Actiu', 'Activo') : tr('Opcional', 'Opcional')}
+                      helpTip={help('thoomes_do_not_do')}
+                      isOpen={openSub === 'thoomes'}
+                      onToggle={() => toggleSub('thoomes')}
+                      tone={ev.activeRadiculopathy ? 'warning' : 'default'}
+                    >
+                      <p className="text-[11px] text-slate-700">
+                        {tr(
+                          cervicalSchema.submodules.radiculopathy_thoomes.acute_ca,
+                          cervicalSchema.submodules.radiculopathy_thoomes.acute_es
+                        )}
+                      </p>
+                      <p className="mt-1.5 text-[11px] text-slate-700">
+                        {tr(
+                          cervicalSchema.submodules.radiculopathy_thoomes.subacute_chronic_ca,
+                          cervicalSchema.submodules.radiculopathy_thoomes.subacute_chronic_es
+                        )}
+                      </p>
+                      <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-900">
+                        <div className="font-extrabold">{tr('Bloqueig «No Fer»:', 'Bloqueo «No Hacer»:')}</div>
+                        <ul className="mt-0.5 list-disc pl-4">
+                          {(isCa
+                            ? cervicalSchema.submodules.radiculopathy_thoomes.do_not_do_ca
+                            : cervicalSchema.submodules.radiculopathy_thoomes.do_not_do_es
+                          ).map((item) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </SubAccordion>
+
+                    {/* Submódulo Mareo Cervicogénico VOR */}
+                    <SubAccordion
+                      title={tr(
+                        cervicalSchema.submodules.cervicogenic_dizziness.title_ca,
+                        cervicalSchema.submodules.cervicogenic_dizziness.title_es
+                      )}
+                      pill={state.cervicogenicDizzinessActive ? 'VOR x1/x2' : tr('Opcional', 'Opcional')}
+                      helpTip={help('vor_stop_alert')}
+                      isOpen={openSub === 'vor'}
+                      onToggle={() => toggleSub('vor')}
+                      tone={state.cervicogenicDizzinessActive ? 'info' : 'default'}
+                    >
+                      <ul className="space-y-1 text-[11px] text-slate-700">
+                        {cervicalSchema.submodules.cervicogenic_dizziness.phases.map((ph) => (
+                          <li key={ph.phase}>{tr(ph.ca, ph.es)}</li>
+                        ))}
+                      </ul>
+                      <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-bold text-rose-900">
+                        {tr(
+                          cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_ca,
+                          cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_es
+                        )}
+                      </div>
+                    </SubAccordion>
+                  </div>
+                </SectionAccordion>
+
+                <SectionAccordion
+                  id="cerv_4b"
+                  code="4B"
+                  title={tr(
+                    'Choosing Wisely, Semàfor 24–48 h, Història Natural i Xarxa de Seguretat',
+                    'Choosing Wisely, Semáforo 24–48 h, Historia Natural y Red de Seguridad'
+                  )}
+                  subtitle={tr(
+                    'Gestió de càrregues, micropauses 30–45 min, alta SEFID i senyals d’alarma.',
+                    'Gestión de cargas, micropausas 30–45 min, alta SEFID y señales de alarma.'
+                  )}
+                  isOpen={openSection === 'cerv_4b'}
+                  onToggle={() => toggleSection('cerv_4b')}
+                  status="ok"
+                  badges={[ev.trafficLight.color]}
+                  helpTip={help('section_4b')}
+                >
+                  <div className="space-y-3 text-xs">
+                    {/* Choosing Wisely */}
+                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
+                      <div className="mb-1 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                        <span>{isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}</span>
+                        {help('choosing_wisely')}
+                      </div>
+                      <p className="text-[11px] text-slate-700">{isCa ? ev.imagingAdvice.detailCa : ev.imagingAdvice.detailEs}</p>
+                    </div>
+
+                    {/* Semáforo 24–48 h */}
+                    <div className="rounded-xl border border-slate-200 bg-white p-3">
+                      <div className="mb-2 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                        <span>{tr('Semàfor de càrrega 24–48 h', 'Semáforo de carga 24–48 h')}: {ev.trafficLight.color}</span>
+                        {help('traffic_light_24h')}
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <label className="font-semibold">
+                          EVA {tr('durant exercici', 'durante ejercicio')}: {state.trafficLightInput.evaDuring}/10
+                          <input
+                            type="range"
+                            min={0}
+                            max={10}
+                            value={state.trafficLightInput.evaDuring}
+                            onChange={(e) =>
+                              setState((s) => ({
+                                ...s,
+                                trafficLightInput: { ...s.trafficLightInput, evaDuring: Number(e.target.value) },
+                              }))
+                            }
+                            className="clinical-slider mt-1 w-full"
+                          />
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.trafficLightInput.returnedToBaselineWithin24h}
+                            onChange={(e) =>
+                              setState((s) => ({
+                                ...s,
+                                trafficLightInput: {
+                                  ...s.trafficLightInput,
+                                  returnedToBaselineWithin24h: e.target.checked,
+                                },
+                              }))
+                            }
+                          />
+                          <span>{tr('Torna al basal ≤ 24 h', 'Vuelve al basal ≤ 24 h')}</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.trafficLightInput.extraMorningStiffnessOrSwelling}
+                            onChange={(e) =>
+                              setState((s) => ({
+                                ...s,
+                                trafficLightInput: {
+                                  ...s.trafficLightInput,
+                                  extraMorningStiffnessOrSwelling: e.target.checked,
+                                },
+                              }))
+                            }
+                          />
+                          <span>{tr('Rigidesa extra l’endemà', 'Rigidez extra al día siguiente')}</span>
+                        </label>
+                      </div>
+                      <p className="mt-2 rounded-lg bg-[#F4F8FB] px-2.5 py-1.5 text-[11px] text-slate-700">
+                        {isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs}
+                      </p>
+                    </div>
+
+                    {/* Recomendaciones accionables */}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {cervicalEducation.actionableRecommendations.map((item) => (
+                        <div key={item.id} className="rounded-xl border border-sky-200 bg-white p-2.5">
+                          <div className="font-extrabold text-[#003B5C]">{tr(item.factor.ca, item.factor.es)}</div>
+                          <p className="mt-0.5 text-[11px] text-slate-700">
+                            {tr(item.recommendation.ca, item.recommendation.es)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Historia natural y alta SEFID */}
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950">
+                      <div className="font-extrabold text-[#15803D]">
+                        {tr(cervicalEducation.naturalHistory.title.ca, cervicalEducation.naturalHistory.title.es)}
+                      </div>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                        {cervicalEducation.naturalHistory.points.map((pt, i) => (
+                          <li key={i}>{tr(pt.ca, pt.es)}</li>
+                        ))}
+                      </ul>
+                      <p className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] font-semibold">
+                        {tr(cervicalSchema.discharge_criteria_sefid.ca, cervicalSchema.discharge_criteria_sefid.es)}
+                      </p>
+                    </div>
+                  </div>
+                </SectionAccordion>
+              </>
+            )}
+          </TierFlowBar>
+        </StratifiedLayout>
+      ) : (
+        /* ================= VISTA 2 — INFORME COMPLETO eCAP (5 SECCIONES ESTÁNDAR) ================= */
+        <ReportViewShell
+          title={tr('Informe Clínic eCAP — Columna Cervical v1.0.0', 'Informe Clínico eCAP — Columna Cervical v1.0.0')}
+          subtitle={`${tr(ev.titleCa, ev.titleEs)} · ${ev.ecapCode}`}
+          onBackToSheet={() => {
+            setViewMode('sheet');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          ecapText={fullEcapText}
+          onPrintClinicalReport={() => window.print()}
+          onPrintPatientSheet={() => void handleGeneratePdf()}
+        >
+          {pdfNotice && (
+            <div className="no-print rounded-xl border border-[#CBDCEB] bg-[#E6F2FA] px-3.5 py-2 text-xs text-[#003B5C]">
+              {pdfNotice}
+            </div>
+          )}
+
+          <div className="print-container space-y-4">
+            {/* 1. Dictamen de complejidad y auditoría */}
+            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
+                    {tr('1. Dictamen de complexitat (Taula 3 + Regla d’Or)', '1. Dictamen de complejidad (Taula 3 + Regla de Oro)')}
+                  </div>
+                  <h3 className="mt-0.5 text-base font-extrabold text-[#003B5C]">
+                    {tr(ev.titleCa, ev.titleEs)}
+                  </h3>
                 </div>
-                <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] text-slate-700">
-                  {(isCa
-                    ? cervicalSchema.communication_script_nocebo_free.points_ca
-                    : cervicalSchema.communication_script_nocebo_free.points_es
-                  ).map((pt) => (
-                    <li key={pt}>{pt}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* Semáforo 24–48 h */}
-            <div className={`rounded-xl border p-3 text-xs ${trafficColorClass}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-extrabold">
-                  {tr('Semàfor del Dolor 24–48 h', 'Semáforo del Dolor 24–48 h')}: {ev.trafficLight.color}
+                <span className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-white" style={{ backgroundColor: visuals.color }}>
+                  {ev.ecapCode} · T3 {ev.taula3.total}/19
                 </span>
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <label className="flex items-center gap-1">
-                    EVA:
-                    <input
-                      type="number"
-                      min={0}
-                      max={10}
-                      value={state.trafficLightInput.evaDuring}
-                      onChange={(e) =>
-                        setState((p) => ({
-                          ...p,
-                          trafficLightInput: { ...p.trafficLightInput, evaDuring: Math.max(0, Math.min(10, Number(e.target.value) || 0)) },
-                        }))
-                      }
-                      className="w-12 rounded border border-current/30 bg-white px-1 py-0.5 font-mono text-slate-900"
-                    />
-                  </label>
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={state.trafficLightInput.returnedToBaselineWithin24h}
-                      onChange={(e) =>
-                        setState((p) => ({
-                          ...p,
-                          trafficLightInput: { ...p.trafficLightInput, returnedToBaselineWithin24h: e.target.checked },
-                        }))
-                      }
-                    />
-                    <span>≤{ev.trafficLight.baselineWindowHours}h</span>
-                  </label>
-                  <label className="flex items-center gap-1">
-                    <input
-                      type="checkbox"
-                      checked={state.trafficLightInput.extraMorningStiffnessOrSwelling}
-                      onChange={(e) =>
-                        setState((p) => ({
-                          ...p,
-                          trafficLightInput: { ...p.trafficLightInput, extraMorningStiffnessOrSwelling: e.target.checked },
-                        }))
-                      }
-                    />
-                    <span>{tr('+rigidesa', '+rigidez')}</span>
-                  </label>
-                </div>
               </div>
-              <p className="mt-1 text-[11px]">{tr(ev.trafficLight.actionCa, ev.trafficLight.actionEs)}</p>
-            </div>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-700">
+                {(isCa ? ev.reasonsCa : ev.reasonsEs).map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+              {ev.manipulationContraindicated && (
+                <div className="mt-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-800">
+                  {tr(
+                    '⚠ Contraindicació absoluta de manipulació cervical (5D-3N / mielopatia / inestabilitat C0–C2).',
+                    '⚠ Contraindicación absoluta de manipulación cervical (5D-3N / mielopatía / inestabilidad C0–C2).'
+                  )}
+                </div>
+              )}
+              <details className="mt-3 rounded-xl border border-slate-200 bg-[#F8FBFE] p-3 text-xs">
+                <summary className="cursor-pointer font-bold text-[#003B5C]">
+                  {tr(`Auditoria de barems (${passCount}/${cutoffAudit.length} compleixen baixa complexitat)`, `Auditoría de baremos (${passCount}/${cutoffAudit.length} cumplen baja complejidad)`)}
+                </summary>
+                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {cutoffAudit.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 border border-slate-100">
+                      <span className="font-semibold text-slate-700">{item.dimension}</span>
+                      <span className={item.verdictState === 'FAIL_LOW' ? 'font-bold text-rose-700' : item.verdictState === 'PASS_LOW' ? 'font-bold text-emerald-700' : 'text-slate-500'}>
+                        {item.patientValue}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            </section>
 
-            {/* Prescriptor PDF Canal Salut S02–S07 */}
-            <div className="space-y-2.5 rounded-xl border-2 border-[#0066A1] bg-[#E6F2FA]/60 p-3.5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* 2. Resumen de datos, CIF y CAL-CP */}
+            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs text-xs">
+              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
+                {tr('2. Resum de dades registrades, perfil CIF i CIE-11 CAL-CP', '2. Resumen de datos registrados, perfil CIF y CIE-11 CAL-CP')}
+              </div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>CIM-10:</strong> {state.cim10}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPTF / {tr('Quadre', 'Cuadro')}:</strong> {ev.nptfGrade} / {ev.apPattern}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>EVA / {tr('Evolució', 'Evolución')}:</strong> {state.eva}/10 · {state.durationWeeks} {tr('setm.', 'sem')}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPQ ({state.npqDrives ? '/36' : '/32'}):</strong> {ev.npq.percent ?? '—'}% ({ev.npq.rawScore}/{ev.npq.maxScore})</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>Wainner / MRC:</strong> {ev.wainner.positiveCount}/4 · MRC {state.mrcMin}/5</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>painDETECT:</strong> {ev.painDetect.total}/38 ({ev.painDetect.category})</div>
+              </div>
+              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                <strong>{tr('Perfil CIF decodificat:', 'Perfil CIF decodificado:')}</strong>{' '}
+                b280.{cifDomains.bPain} · b710.{cifDomains.bMobility} · b134.{cifDomains.bSleep} · s7600.{cifDomains.sCervical} · d850.{cifDomains.dWorkAvd} · d430.{cifDomains.dCarryLift} · d475.{cifDomains.dDrivingRead} · e.{cifDomains.eEnvironment}
+              </div>
+              {ev.calCpActive && ev.cie11Suggestions.length > 0 && (
+                <div className="mt-2 rounded-xl border border-sky-200 bg-[#E6F2FA] p-3">
+                  <strong>CIE-11 CAL-CP (&gt; 3 mesos):</strong>{' '}
+                  {ev.cie11Suggestions.map((s) => `${s.code}${s.foundationId ? ` (ID ${s.foundationId})` : ''}`).join(' · ')}
+                </div>
+              )}
+              {sdmGoal.trim() && (
+                <div className="mt-2 text-slate-700">
+                  <strong>{tr('Objectiu SDM pactat:', 'Objetivo SDM pactado:')}</strong> {sdmGoal}
+                </div>
+              )}
+            </section>
+
+            {/* 3. Requisitos y pruebas obligatorias */}
+            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs text-xs">
+              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
+                {tr('3. Requisits i proves obligatòries (Choosing Wisely / eCAP)', '3. Requisitos y pruebas obligatorias (Choosing Wisely / eCAP)')}
+              </div>
+              <p className="mt-2 font-bold text-[#003B5C]">
+                {isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}
+              </p>
+              <p className="mt-0.5 text-slate-700">{isCa ? ev.imagingAdvice.detailCa : ev.imagingAdvice.detailEs}</p>
+              <div className="mt-3 rounded-xl border border-slate-200 bg-[#F8FBFE] p-3 text-slate-700">
+                {ev.destination === 'FISIOAPIC'
+                  ? tr(
+                      'Checklist 9E CONS / FIS01: CIM-10 (M54.2), EVA ≤ 6, EQ-5D, NPQ < 40%, prova de sòl autònoma, Barthel ≥ 80, grup MEA[P], sense imatge prèvia.',
+                      'Checklist 9E CONS / FIS01: CIM-10 (M54.2), EVA ≤ 6, EQ-5D, NPQ < 40%, prueba de suelo autónoma, Barthel ≥ 80, grupo MEA[P], sin imagen previa.'
+                    )
+                  : tr(
+                      'Checklist OC AD00001 / Destí AE: CIM-10, exclusió de red flags, cronologia + EVA, exploració neuro C5–T1 / via llarga, sòl/Barthel, desglossament CIF + NPQ + EQ-5D.',
+                      'Checklist OC AD00001 / Destino AE: CIM-10, exclusión de red flags, cronología + EVA, exploración neuro C5–T1 / vía larga, suelo/Barthel, desglose CIF + NPQ + EQ-5D.'
+                    )}
+              </div>
+            </section>
+
+            {/* 4. Plan de acción */}
+            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs text-xs space-y-2.5">
+              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
+                {tr('4. Pla d’acció, prescripció Canal Salut i xarxa de seguretat', '4. Plan de acción, prescripción Canal Salut y red de seguridad')}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
                 <div>
                   <div className="font-extrabold text-[#003B5C]">
-                    {tr('Prescriptor PDF Canal Salut Cervical (S02–S07)', 'Prescriptor PDF Canal Salut Cervical (S02–S07)')}
+                    {activeSession.session_code} — {tr(activeSession.title_ca, activeSession.title_es)} (RPE {activeSession.rpe_target})
                   </div>
-                  <div className="text-[11px] text-slate-600">
-                    {tr(`Suggerit: ${ev.recommendedSessionId} · Portada ICS + pdf-lib + QR fallback`, `Sugerido: ${ev.recommendedSessionId} · Portada ICS + pdf-lib + QR fallback`)}
-                  </div>
+                  <div className="text-[11px] text-slate-600">{tr(activeSession.focus_ca, activeSession.focus_es)}</div>
                 </div>
-                <select
-                  value={activeSessionId}
-                  onChange={(e) => setState((p) => ({ ...p, selectedSessionId: e.target.value as CervicalSessionId }))}
-                  className="rounded-lg border border-[#0066A1] bg-white px-2.5 py-1.5 font-bold text-[#003B5C]"
-                >
-                  {CANAL_SALUT_CERVICAL_CATALOG.sessions.map((s) => (
-                    <option key={s.level_id} value={s.level_id}>
-                      {s.session_code} · {tr(s.level_badge_ca, s.level_badge_es)} (RPE {s.rpe_target})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="text-[11px] text-slate-700">{tr(activeSession.focus_ca, activeSession.focus_es)}</p>
-              <input
-                type="text"
-                value={state.clinicianNote}
-                onChange={(e) => setState((p) => ({ ...p, clinicianNote: e.target.value }))}
-                placeholder={tr('Nota personalitzada a la portada PDF...', 'Nota personalizada en la portada PDF...')}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-              />
-              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={pdfBusy || ev.blockedImmediately}
-                  onClick={() => void handleBuildPdf()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#003B5C] disabled:opacity-50"
+                  disabled={pdfBusy}
+                  onClick={() => void handleGeneratePdf()}
+                  className="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3 py-2 text-[11px] font-extrabold text-white hover:bg-[#003B5C]"
                 >
-                  {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  <span>{tr('Generar Pack PDF Imprimible', 'Generar Pack PDF Imprimible')}</span>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>PDF {activeSession.session_code}</span>
                 </button>
-                <a
-                  href={activeSession.pdf_raw_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#0066A1] bg-white px-3 py-2 text-xs font-bold text-[#0066A1] hover:bg-[#F4F8FB]"
-                >
+              </div>
+              {ev.activeRadiculopathy && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
+                  <strong>{tr('Submòdul Radiculopatia (Thoomes):', 'Submódulo Radiculopatía (Thoomes):')}</strong>{' '}
+                  {tr(
+                    'Sliders suaus, descàrrega i analogia de les brases. Bloqueig: NO HVLA cervical, NO tracció axial mecànica, NO basar maneig en kinesiotape/punció seca.',
+                    'Sliders suaves, descarga y analogía de las brasas. Bloqueo: NO HVLA cervical, NO tracción axial mecánica, NO basar manejo en kinesiotape/punción seca.'
+                  )}
+                </div>
+              )}
+              {state.cervicogenicDizzinessActive && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-[#003B5C]">
+                  <strong>{tr('Submòdul Mareig Cervicogènic (VOR):', 'Submódulo Mareo Cervicogénico (VOR):')}</strong>{' '}
+                  {tr(
+                    cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_ca,
+                    cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_es
+                  )}
+                </div>
+              )}
+              <div className="text-[11px] text-slate-700">
+                <strong>{tr('Pauta de crisi:', 'Pauta de crisis:')}</strong>{' '}
+                {tr(cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca, cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es)}
+              </div>
+            </section>
+
+            {/* 5. Texto eCAP / SOAP */}
+            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
                   <FileText className="h-3.5 w-3.5" />
-                  <span>{activeSession.file}</span>
-                </a>
-                <a
-                  href={CERVICAL_OFFICIAL_PORTAL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  <span>Canal Salut</span>
-                </a>
-              </div>
-              {pdfStatus && <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800">{pdfStatus}</div>}
-              {pdfWarning && <div className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-950">{pdfWarning}</div>}
-            </div>
-
-            {/* Activadores de Submódulos */}
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOpenSubmodule((s) => (s === 'radic' ? null : 'radic'))}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${openSubmodule === 'radic' ? 'border-[#0066A1] bg-[#0066A1] text-white' : 'border-slate-300 bg-white text-slate-700'}`}
-                >
-                  {tr('Submòdul Radiculopatia (Thoomes)', 'Submódulo Radiculopatía (Thoomes)')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOpenSubmodule((s) => (s === 'dizziness' ? null : 'dizziness'))}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${openSubmodule === 'dizziness' ? 'border-[#0066A1] bg-[#0066A1] text-white' : 'border-slate-300 bg-white text-slate-700'}`}
-                >
-                  {tr('Submòdul Mareig Cervicogènic', 'Submódulo Mareo Cervicogénico')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOpenSubmodule((s) => (s === 'crisis' ? null : 'crisis'))}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-bold ${openSubmodule === 'crisis' ? 'border-[#0066A1] bg-[#0066A1] text-white' : 'border-slate-300 bg-white text-slate-700'}`}
-                >
-                  {tr('Pauta de crisi + Alta SEFID', 'Pauta de crisis + Alta SEFID')}
-                </button>
-              </div>
-              {openSubmodule === 'radic' && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3 text-[11px] space-y-1.5">
-                  <div className="font-extrabold text-[#003B5C]">{tr(cervicalSchema.submodules.radiculopathy_thoomes.title_ca, cervicalSchema.submodules.radiculopathy_thoomes.title_es)}</div>
-                  <p>{tr(cervicalSchema.submodules.radiculopathy_thoomes.acute_ca, cervicalSchema.submodules.radiculopathy_thoomes.acute_es)}</p>
-                  <p>{tr(cervicalSchema.submodules.radiculopathy_thoomes.subacute_chronic_ca, cervicalSchema.submodules.radiculopathy_thoomes.subacute_chronic_es)}</p>
-                  <div className="rounded-lg border border-red-300 bg-red-50 p-2 font-bold text-red-900">
-                    {tr('Bloqueig «No Fer»:', 'Bloqueo «No Hacer»:')}
-                    <ul className="mt-1 list-disc pl-4">
-                      {(isCa ? cervicalSchema.submodules.radiculopathy_thoomes.do_not_do_ca : cervicalSchema.submodules.radiculopathy_thoomes.do_not_do_es).map((d) => (
-                        <li key={d}>{d}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  <span>{tr('5. Text estructurat eCAP / SOAP', '5. Texto estructurado eCAP / SOAP')}</span>
                 </div>
-              )}
-              {openSubmodule === 'dizziness' && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 text-[11px] space-y-1.5">
-                  <div className="font-extrabold text-[#003B5C]">{tr(cervicalSchema.submodules.cervicogenic_dizziness.title_ca, cervicalSchema.submodules.cervicogenic_dizziness.title_es)}</div>
-                  <ul className="list-disc space-y-1 pl-4">
-                    {cervicalSchema.submodules.cervicogenic_dizziness.phases.map((ph) => (
-                      <li key={ph.phase}>{tr(ph.ca, ph.es)}</li>
+                <div className="no-print flex items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-[#CBDCEB] bg-[#F4F8FB] p-0.5 text-[10px] font-bold">
+                    {(['ca', 'es'] as const).map((l) => (
+                      <button
+                        key={l}
+                        type="button"
+                        onClick={() => setMeapOutputLang(l)}
+                        className={`rounded px-2 py-0.5 ${meapOutputLang === l ? 'bg-[#0066A1] text-white' : 'text-[#003B5C]'}`}
+                      >
+                        {l.toUpperCase()}
+                      </button>
                     ))}
-                  </ul>
-                  <p className="rounded-lg border border-amber-300 bg-amber-50 p-2 font-bold text-amber-950">
-                    {tr(cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_ca, cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_es)}
-                  </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyFullReport()}
+                    className="rounded-lg bg-[#0066A1] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#003B5C]"
+                  >
+                    {reportCopied ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" /> {tr('Copiat!', '¡Copiado!')}</span> : tr('Copiar', 'Copiar')}
+                  </button>
                 </div>
-              )}
-              {openSubmodule === 'crisis' && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-[11px] space-y-1.5">
-                  <p className="font-bold text-emerald-950">{tr(cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca, cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es)}</p>
-                  <p>{tr(cervicalSchema.discharge_criteria_sefid.ca, cervicalSchema.discharge_criteria_sefid.es)}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Exportación eCAP / SOAP */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[#003B5C]">
-                  {tr('Exportació eCAP / SOAP', 'Exportación eCAP / SOAP')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyEcap()}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0066A1] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#003B5C]"
-                >
-                  {copiedEcap ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  <span>{copiedEcap ? tr('Copiat', 'Copiado') : tr('Copiar', 'Copiar')}</span>
-                </button>
               </div>
-              <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[10px] leading-relaxed text-slate-800">
-                {ecapText}
+              <pre className="whitespace-pre-wrap rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3.5 font-mono text-[11px] leading-relaxed text-slate-800">
+                {fullEcapText}
               </pre>
-            </div>
-          </AccordionSection>
-        </div>
+            </section>
+          </div>
+        </ReportViewShell>
+      )}
 
-        {/* Panel derecho sticky: Dictamen en vivo */}
-        <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-          <div className={`rounded-2xl border-2 p-4 shadow-sm ${destStyle}`}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
-                {ev.blockedImmediately ? (
-                  <ShieldAlert className="h-4 w-4" />
-                ) : ev.destination === 'FISIOAPIC' ? (
-                  <ShieldCheck className="h-4 w-4" />
-                ) : (
-                  <AlertTriangle className="h-4 w-4" />
-                )}
-                {tr(`Filtre ${ev.filterReached}`, `Filtro ${ev.filterReached}`)}
-              </span>
-              <span className="rounded-md bg-white/80 px-2 py-0.5 font-mono text-[10px] font-extrabold">{ev.ecapCode}</span>
-            </div>
-            <div className="text-sm font-extrabold leading-snug">{tr(ev.titleCa, ev.titleEs)}</div>
-            <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px]">
-              {(isCa ? ev.reasonsCa : ev.reasonsEs).map((r) => (
-                <li key={r}>{r}</li>
+      {/* Cajón lateral de 12 esquemas SVG animados */}
+      <GuideDrawer
+        open={guidesOpen}
+        onClose={() => setGuidesOpen(false)}
+        guides={CERVICAL_GUIDES}
+        initialGuideId={initialGuideId}
+        regionLabel={tr(
+          `Columna Cervical v1.0.0 · ${CERVICAL_GUIDES.length} guies i esquemes animats`,
+          `Columna Cervical v1.0.0 · ${CERVICAL_GUIDES.length} guías y esquemas animados`
+        )}
+      />
+
+      {/* Modal: Metàfores */}
+      <ClinicalModal
+        isOpen={eduOpen}
+        onClose={() => setEduOpen(false)}
+        title={tr('Educació i Metàfores — Columna Cervical', 'Educación y Metáforas — Columna Cervical')}
+        subtitle={tr('Comunicació nocebo-free i eines d’autogestió (Dr. Erik Thoomes / Scott Dye)', 'Comunicación nocebo-free y herramientas de autogestión (Dr. Erik Thoomes / Scott Dye)')}
+        icon={<GlassWater className="h-5 w-5 text-white" />}
+        testId="cervical-modal-education"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-emerald-950">
+            <h3 className="font-extrabold text-[#15803D]">
+              {tr(cervicalEducation.naturalHistory.title.ca, cervicalEducation.naturalHistory.title.es)}
+            </h3>
+            <ul className="mt-1.5 list-disc space-y-1 pl-4">
+              {cervicalEducation.naturalHistory.points.map((pt, idx) => (
+                <li key={idx}>{tr(pt.ca, pt.es)}</li>
               ))}
             </ul>
-            {ev.manipulationContraindicated && (
-              <div className="mt-2.5 rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-extrabold text-white">
-                {tr('CONTRAINDICACIÓ ABSOLUTA DE MANIPULACIÓ CERVICAL', 'CONTRAINDICACIÓN ABSOLUTA DE MANIPULACIÓN CERVICAL')}
-              </div>
-            )}
           </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {cervicalEducation.metaphors.map((m) => (
+              <div key={m.id} className="rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3.5">
+                <span className="inline-block rounded-full bg-[#E6F2FA] px-2 py-0.5 text-[10px] font-bold text-[#0066A1]">
+                  {tr(m.badge.ca, m.badge.es)}
+                </span>
+                <h4 className="mt-1.5 flex items-center gap-1.5 text-sm font-extrabold text-[#003B5C]">
+                  <Flame className="h-4 w-4 text-[#0066A1]" />
+                  <span>{tr(m.title.ca, m.title.es)}</span>
+                </h4>
+                <p className="mt-1 text-[11px] text-slate-600">{tr(m.clinicalIdea.ca, m.clinicalIdea.es)}</p>
+                <blockquote className="mt-2 rounded-lg border-l-3 border-[#0066A1] bg-white p-2.5 italic text-slate-800">
+                  {tr(m.patientScript.ca, m.patientScript.es)}
+                </blockquote>
+                <p className="mt-2 text-[11px] font-semibold text-[#0F766E]">
+                  {tr(m.microAction.ca, m.microAction.es)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </ClinicalModal>
 
-          <div className="rounded-2xl border border-[#CBDCEB] bg-white p-4 shadow-2xs space-y-2.5 text-xs">
-            <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-              <Activity className="h-4 w-4 text-[#0066A1]" />
-              <span>{tr('Resum en viu', 'Resumen en vivo')}</span>
+      {/* Modal: Derivació AP-AE */}
+      <ClinicalModal
+        isOpen={refOpen}
+        onClose={() => setRefOpen(false)}
+        title={tr(cervicalReferralTable.title.ca, cervicalReferralTable.title.es)}
+        subtitle={tr(cervicalReferralTable.subtitle.ca, cervicalReferralTable.subtitle.es)}
+        icon={<Route className="h-5 w-5 text-white" />}
+        testId="cervical-modal-referral"
+      >
+        <div className="space-y-2.5 text-xs">
+          {cervicalReferralTable.rows.map((row) => {
+            const toneClass =
+              row.tone === 'red'
+                ? 'border-rose-200 bg-rose-50/70'
+                : row.tone === 'amber'
+                  ? 'border-amber-200 bg-amber-50/60'
+                  : row.tone === 'teal'
+                    ? 'border-emerald-200 bg-emerald-50/60'
+                    : 'border-[#CBDCEB] bg-[#F8FBFE]';
+            return (
+              <div key={row.destination} className={`rounded-xl border p-3.5 ${toneClass}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-extrabold text-[#003B5C]">{tr(row.label.ca, row.label.es)}</div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#0066A1] border border-slate-200">
+                      {tr(row.priorityBadge.ca, row.priorityBadge.es)}
+                    </span>
+                    <span className="rounded bg-[#003B5C] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                      {row.ecapCode}
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-1.5 text-slate-800">{tr(row.criteria.ca, row.criteria.es)}</p>
+                <p className="mt-1 text-[11px] font-semibold text-slate-600">
+                  {tr(row.imagingAndEcap.ca, row.imagingAndEcap.es)}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </ClinicalModal>
+
+      {/* Modal: Biblio */}
+      <ClinicalModal
+        isOpen={bibOpen}
+        onClose={() => setBibOpen(false)}
+        title={tr('Guies Clíniques i Bibliografia — Cervical', 'Guías Clínicas y Bibliografía — Cervical')}
+        subtitle={tr('Ordenades per any descendent · Sense DOIs/URLs no verificades', 'Ordenadas por año descendente · Sin DOIs/URLs no verificadas')}
+        icon={<BookOpen className="h-5 w-5 text-white" />}
+        testId="cervical-modal-biblio"
+      >
+        <div className="space-y-2.5 text-xs">
+          {cervicalBibliography.map((ref) => (
+            <div key={ref.id} className="rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded bg-[#003B5C] px-2 py-0.5 font-mono text-[10px] font-bold text-white">
+                  {ref.year}
+                </span>
+                <span className="text-[10.5px] font-semibold text-slate-500">{ref.source}</span>
+              </div>
+              <div className="mt-1 font-extrabold text-[#003B5C]">{ref.title}</div>
+              <div className="text-[11px] text-slate-600">{ref.authors}</div>
+              <p className="mt-1 text-[11px] text-slate-700">{tr(ref.summary.ca, ref.summary.es)}</p>
+              {ref.url && (
+                <a
+                  href={ref.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#0066A1] hover:underline"
+                >
+                  <span>{tr('Obrir portal oficial', 'Abrir portal oficial')}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </div>
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-lg bg-[#F4F8FB] p-2">
-                <span className="text-slate-500">NPQ</span>
-                <div className="font-mono font-extrabold text-[#003B5C]">
-                  {ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.cifQualifier})` : 'NR'}
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#F4F8FB] p-2">
-                <span className="text-slate-500">Wainner</span>
-                <div className="font-mono font-extrabold text-[#003B5C]">
-                  {ev.wainner.positiveCount}/4{ev.wainner.lrPlus ? ` · ${ev.wainner.lrPlus}` : ''}
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#F4F8FB] p-2">
-                <span className="text-slate-500">painDETECT</span>
-                <div className="font-mono font-extrabold text-[#003B5C]">{ev.painDetect.total} pts</div>
-              </div>
-              <div className="rounded-lg bg-[#F4F8FB] p-2">
-                <span className="text-slate-500">Taula 3</span>
-                <div className="font-mono font-extrabold text-[#003B5C]">{ev.taula3.total}/19 pts</div>
-              </div>
-              <div className="rounded-lg bg-[#F4F8FB] p-2">
-                <span className="text-slate-500">NPTF / AP</span>
-                <div className="font-mono font-extrabold text-[#003B5C]">
-                  {ev.nptfGrade} · {ev.apPattern}
-                </div>
-              </div>
-              <div className="rounded-lg bg-[#F4F8FB] p-2">
-                <span className="text-slate-500">{tr('Canal Salut', 'Canal Salut')}</span>
-                <div className="font-mono font-extrabold text-[#003B5C]">{activeSession.session_code}</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleCopyEcap()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0066A1] px-3 py-2 text-xs font-extrabold text-white transition hover:bg-[#003B5C]"
-            >
-              {copiedEcap ? <Check className="h-4 w-4" /> : <Sparkles className="h-4 w-4" />}
-              <span>{copiedEcap ? tr('eCAP / SOAP copiat', 'eCAP / SOAP copiado') : tr('Copiar eCAP / SOAP', 'Copiar eCAP / SOAP')}</span>
-            </button>
-          </div>
-        </aside>
-      </main>
+          ))}
+        </div>
+      </ClinicalModal>
     </div>
   );
 };
