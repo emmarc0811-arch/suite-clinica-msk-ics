@@ -128,21 +128,56 @@ const CervicalDetailedSilhouette: React.FC<{ side: BodyChartViewSide; rightLabel
   </g>
 );
 
-const EeiiLowerLimbSilhouette: React.FC<{ side: BodyChartViewSide }> = ({ side }) => (
-  <g stroke="#334155" strokeWidth="1.6" fill="#F8FAFC" strokeLinecap="round" strokeLinejoin="round">
-    {/* Pelvis y extremidades inferiores */}
-    <path d="M 52 24 C 52 16 128 16 128 24 L 134 62 L 124 120 L 120 186 L 128 200 L 106 200 L 102 186 L 98 118 L 90 76 L 82 118 L 78 186 L 74 200 L 52 200 L 60 186 L 56 120 L 46 62 Z" />
-    {side === 'posterior' ? (
-      <g stroke="#94A3B8" strokeWidth="1" strokeDasharray="3 3" fill="none">
-        <path d="M 54 58 Q 90 74 126 58" />
-        <path d="M 62 122 L 80 122 M 100 122 L 118 122" />
+const EeiiDetailedSilhouette: React.FC<{ side: BodyChartViewSide; rightLabel: string; leftLabel: string }> = ({
+  side,
+  rightLabel,
+  leftLabel,
+}) => (
+  <g stroke="#334155" strokeWidth="1.5" fill="#F8FAFC" strokeLinecap="round" strokeLinejoin="round">
+    {/* Pelvis, muslos, rodillas, piernas, tobillos y pies */}
+    <path d="M 55 24 C 55 17 125 17 125 24 C 132 38 135 55 133 72 C 131 87 126 104 123 119 C 122 127 123 136 121 148 C 119 162 116 175 115 186 L 122 195 C 125 198 123 202 118 202 L 105 202 C 102 202 101 198 102 193 L 103 185 C 101 171 98 156 97 142 L 96 122 C 95 104 93 84 90 72 C 87 84 85 104 84 122 L 83 142 C 82 156 79 171 77 185 L 78 193 C 79 198 78 202 75 202 L 62 202 C 57 202 55 198 58 195 L 65 186 C 64 175 61 162 59 148 C 57 136 58 127 57 119 C 54 104 49 87 47 72 C 45 55 48 38 55 24 Z" />
+    {side === 'anterior' ? (
+      <g stroke="#94A3B8" strokeWidth="1" fill="none">
+        {/* Crestas ilíacas y pliegue inguinal */}
+        <path d="M 56 34 Q 90 42 124 34" strokeDasharray="2 2" />
+        <path d="M 60 44 L 87 68 M 120 44 L 93 68" />
+        {/* Trocánter mayor (referencia lateral) */}
+        <circle cx="49" cy="60" r="2.2" fill="#CBDCEB" stroke="#64748B" />
+        <circle cx="131" cy="60" r="2.2" fill="#CBDCEB" stroke="#64748B" />
+        <text x="41" y="62" textAnchor="end" fontSize="6" fontWeight="700" fill="#64748B" stroke="none">TM</text>
+        <text x="139" y="62" textAnchor="start" fontSize="6" fontWeight="700" fill="#64748B" stroke="none">TM</text>
+        {/* Rótulas y línea interarticular */}
+        <ellipse cx="70" cy="121" rx="6.5" ry="7.5" fill="#F1F5F9" />
+        <ellipse cx="110" cy="121" rx="6.5" ry="7.5" fill="#F1F5F9" />
+        <path d="M 61 128 L 79 128 M 101 128 L 119 128" strokeDasharray="2 2" opacity="0.7" />
+        {/* Tibias y maléolos */}
+        <path d="M 70 131 L 70 182 M 110 131 L 110 182" opacity="0.45" />
+        <path d="M 64 185 L 77 185 M 103 185 L 116 185" />
       </g>
     ) : (
       <g stroke="#94A3B8" strokeWidth="1" fill="none">
-        <circle cx="69" cy="122" r="7" />
-        <circle cx="111" cy="122" r="7" />
+        {/* Columna lumbar baja / sacro / pliegue glúteo */}
+        <path d="M 90 19 L 90 60" strokeDasharray="3 2" />
+        <path d="M 79 34 Q 90 48 101 34" opacity="0.65" />
+        <path d="M 52 63 Q 71 74 88 66 M 128 63 Q 109 74 92 66" />
+        {/* Trocánter mayor */}
+        <circle cx="49" cy="60" r="2.2" fill="#CBDCEB" stroke="#64748B" />
+        <circle cx="131" cy="60" r="2.2" fill="#CBDCEB" stroke="#64748B" />
+        {/* Huecos poplíteos */}
+        <path d="M 59 120 Q 70 124 81 120 M 99 120 Q 110 124 121 120" strokeDasharray="2.5 2" />
+        {/* Gemelos / tríceps sural y tendón de Aquiles */}
+        <path d="M 62 142 Q 70 160 77 142 M 103 142 Q 110 160 118 142" opacity="0.55" />
+        <path d="M 70 162 L 70 186 M 110 162 L 110 186" strokeWidth="1.2" opacity="0.7" />
+        <path d="M 64 186 L 77 186 M 103 186 L 116 186" />
       </g>
     )}
+    {/* Lateralidad */}
+    <text x="16" y="20" fontSize="7.5" fontWeight="700" fill="#64748B" stroke="none">
+      {side === 'anterior' ? rightLabel : leftLabel}
+    </text>
+    <text x="164" y="20" textAnchor="end" fontSize="7.5" fontWeight="700" fill="#64748B" stroke="none">
+      {side === 'anterior' ? leftLabel : rightLabel}
+    </text>
     <text x="90" y="216" textAnchor="middle" fontSize="9" fontWeight="700" fill="#475569" stroke="none">
       {side === 'anterior' ? 'Anterior' : 'Posterior'}
     </text>
@@ -287,7 +322,11 @@ export const ClinicalBodyChart: React.FC<ClinicalBodyChartProps> = ({
                 className="mx-auto block h-56 w-auto cursor-crosshair touch-none select-none"
               >
                 {variant === 'eeii' ? (
-                  <EeiiLowerLimbSilhouette side={view} />
+                  <EeiiDetailedSilhouette
+                    side={view}
+                    rightLabel={tr('D', 'D')}
+                    leftLabel={tr('E', 'I')}
+                  />
                 ) : variant === 'cervical' ? (
                   <CervicalDetailedSilhouette
                     side={view}
