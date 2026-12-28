@@ -1,0 +1,393 @@
+{
+  "metadata": {
+    "id": "CRIBADO_CERVICAL_APIC_CATSALUT_V1",
+    "version": "1.0.0",
+    "region": "cervical",
+    "title_ca": "Full Clínic de Cribratge i Derivació en Dolor Cervical (ICS · APiC / CatSalut)",
+    "title_es": "Hoja Clínica de Cribado y Derivación en Dolor Cervical (ICS · APiC / CatSalut)",
+    "sources": [
+      "00_MASTER_ECOSYSTEM.md",
+      "01_Logica_Triaje_FisioAPiC.md",
+      "02_MODULE_CERVICAL.md",
+      "03_Clasificacion_Dolor_Cronico_CIE11.md",
+      "Neck Pain Task Force (NPTF)",
+      "JOSPT Neck Pain CPG",
+      "IFOMPT Cervical Framework",
+      "Dr. Erik Thoomes (Radiculopatía cervical)",
+      "Canal Salut FisioAPiC Cervical S02–S07 (2025)"
+    ]
+  },
+  "filter_0": {
+    "systemic_traumatic_red_flags": [
+      {
+        "id": "high_energy_trauma",
+        "severity": "urgent",
+        "label_ca": "Traumatisme major / alta energia o traumatisme menor recent en gent gran, osteoporosi o corticoteràpia",
+        "label_es": "Traumatismo mayor / alta energía o traumatismo menor reciente en ancianos, osteoporosis o corticoterapia"
+      },
+      {
+        "id": "infection_signs",
+        "severity": "urgent",
+        "label_ca": "Febre, calfreds, immunosupressió o ADVP (sospita d'espondilodiscitis / infecció)",
+        "label_es": "Fiebre, escalofríos, inmunosupresión o ADVP (sospecha de espondilodiscitis / infección)"
+      },
+      {
+        "id": "oncology_signs",
+        "severity": "urgent",
+        "label_ca": "Antecedent / sospita oncològica, pèrdua de pes inexplicada o dolor nocturn intens incontrolable",
+        "label_es": "Antecedente / sospecha oncológica, pérdida de peso inexplicada o dolor nocturno intenso e incontrolable"
+      }
+    ],
+    "trauma_exclusion": {
+      "code": "S13.4",
+      "label_ca": "Traumatisme directe o indirecte (contusió, esquinç, mal gest, fuetada cervical S13.4) en fase aguda o amb seqüela/inestabilitat persistent",
+      "label_es": "Traumatismo directo o indirecto (contusión, esguince, mal gesto, latigazo cervical S13.4) en fase aguda o con secuela/inestabilidad persistente",
+      "note_ca": "Exclusió estricta de cartera FisioAPiC: derivar a EAP/SR/COT segons gravetat.",
+      "note_es": "Exclusión estricta de cartera FisioAPiC: derivar a EAP/SR/COT según gravedad."
+    },
+    "myelopathy": {
+      "symptoms": [
+        { "id": "fine_motor_clumsiness", "label_ca": "Maldestresa manual fina (cordar botons, caiguda d'objectes)", "label_es": "Torpeza manual fina (abrochar botones, caída de objetos)" },
+        { "id": "bilateral_paresthesia", "label_ca": "Parestèsies bilaterals a mans o braços", "label_es": "Parestesias bilaterales en manos o brazos" },
+        { "id": "cotton_walking", "label_ca": "Sensació de «caminar sobre cotó»", "label_es": "Sensación de «caminar sobre algodón»" },
+        { "id": "gait_instability_falls", "label_ca": "Inestabilitat de la marxa o caigudes freqüents", "label_es": "Inestabilidad de la marcha o caídas frecuentes" },
+        { "id": "sphincter_dysfunction", "label_ca": "Trastorns esfinterians (urgència, incontinència o retenció)", "label_es": "Trastornos esfinterianos (urgencia, incontinencia o retención)" }
+      ],
+      "signs": [
+        { "id": "hoffman", "label_ca": "Signe de Hoffman (+)", "label_es": "Signo de Hoffman (+)" },
+        { "id": "babinski", "label_ca": "Signe de Babinski (+)", "label_es": "Signo de Babinski (+)" },
+        { "id": "ankle_clonus", "label_ca": "Clonus aquíl·lic (+)", "label_es": "Clonus aquíleo (+)" },
+        { "id": "lhermitte", "label_ca": "Signe de Lhermitte (descàrrega elèctrica en flexionar el coll)", "label_es": "Signo de Lhermitte (descarga eléctrica al flexionar el cuello)" },
+        { "id": "tandem_romberg", "label_ca": "Marxa en tàndem / Romberg alterat", "label_es": "Marcha en tándem / Romberg alterado" },
+        { "id": "intrinsic_hand_atrophy", "label_ca": "Atròfia intrínseca de la mà (1r interossi dorsal)", "label_es": "Atrofia intrínseca de la mano (1.er interóseo dorsal)" }
+      ],
+      "action_acute_ca": "Aparició o descompensació sobtada → Urgències Hospitalàries immediates.",
+      "action_acute_es": "Aparición o descompensación súbita → Urgencias Hospitalarias inmediatas.",
+      "action_subacute_ca": "Curs subagut / progressiu → COT / Cirurgia de Raquis Preferent.",
+      "action_subacute_es": "Curso subagudo / progresivo → COT / Cirugía de Raquis Preferente."
+    },
+    "vbi_5d_3n": {
+      "title_ca": "Cribratge Vascular / Insuficiència Vertebrobasilar (Regla 5D-3N)",
+      "title_es": "Cribado Vascular / Insuficiencia Vertebrobasilar (Regla 5D-3N)",
+      "items": [
+        { "id": "dizziness", "code": "D1", "label_ca": "Dizziness (mareig / vertigen central)", "label_es": "Dizziness (mareo / vértigo central)" },
+        { "id": "diplopia", "code": "D2", "label_ca": "Diplopia (visió doble)", "label_es": "Diplopia (visión doble)" },
+        { "id": "dysarthria", "code": "D3", "label_ca": "Dysarthria (alteració de la parla)", "label_es": "Dysarthria (alteración del habla)" },
+        { "id": "dysphagia", "code": "D4", "label_ca": "Dysphagia (dificultat per empassar)", "label_es": "Dysphagia (dificultad para tragar)" },
+        { "id": "drop_attacks", "code": "D5", "label_ca": "Drop attacks (caigudes sobtades sense pèrdua de consciència)", "label_es": "Drop attacks (caídas súbitas sin pérdida de conciencia)" },
+        { "id": "nausea", "code": "N1", "label_ca": "Nausea (nàusees / vòmits inexplicats)", "label_es": "Nausea (náuseas / vómitos inexplicados)" },
+        { "id": "nystagmus", "code": "N2", "label_ca": "Nystagmus (nistagme)", "label_es": "Nystagmus (nistagmo)" },
+        { "id": "numbness", "code": "N3", "label_ca": "Numbness facial / perioral (o cefalea occipital sobtada atípica)", "label_es": "Numbness facial / perioral (o cefalea occipital súbita atípica)" }
+      ],
+      "extension_rotation_test": {
+        "label_ca": "Test Extensió-Rotació cervical (Sn 0–57%, Sp 67–100%)",
+        "label_es": "Test Extensión-Rotación cervical (Sn 0–57%, Sp 67–100%)",
+        "note_ca": "Sensibilitat baixa; el cribratge principal és l'anamnesi i el reconeixement clínic. Positiu = contraindicació absoluta de manipulació i derivació urgent.",
+        "note_es": "Sensibilidad baja; el cribado principal es la anamnesis y el reconocimiento clínico. Positivo = contraindicación absoluta de manipulación y derivación urgente."
+      }
+    },
+    "upper_cervical_instability": {
+      "prevalence_note_ca": "Prevalença ~0,6%. Valorar risc en AR, EA, Down, Marfan o traumatisme previ.",
+      "prevalence_note_es": "Prevalencia ~0,6%. Valorar riesgo en AR, EA, Down, Marfan o traumatismo previo.",
+      "risk_factors": [
+        { "id": "ra", "label_ca": "Artritis reumatoide (AR)", "label_es": "Artritis reumatoide (AR)" },
+        { "id": "as", "label_ca": "Espondilitis anquilosant (EA)", "label_es": "Espondilitis anquilosante (EA)" },
+        { "id": "down_marfan", "label_ca": "Síndrome de Down / Marfan", "label_es": "Síndrome de Down / Marfan" },
+        { "id": "prior_trauma", "label_ca": "Traumatisme cervical previ rellevant", "label_es": "Traumatismo cervical previo relevante" }
+      ],
+      "tests": [
+        {
+          "id": "transverse_ligament_anterior_shear",
+          "label_ca": "Transverse Ligament Test / Anterior Shear (Sn 65%, Sp 99%; positiu si nus al coll o símptomes medul·lars)",
+          "label_es": "Transverse Ligament Test / Anterior Shear (Sn 65%, Sp 99%; positivo si nudo en garganta o síntomas medulares)"
+        },
+        {
+          "id": "sharp_purser_or_lateral_shear",
+          "label_ca": "Sharp-Purser / Upper Cervical Flexion / Lateral Shear (valor dèbil-moderat aïllat; interpretar amb història i risc)",
+          "label_es": "Sharp-Purser / Upper Cervical Flexion / Lateral Shear (valor débil-moderado aislado; interpretar con historia y riesgo)"
+        }
+      ]
+    }
+  },
+  "asas_braun_criteria": {
+    "threshold_min": 3,
+    "threshold_note_ca": "≥ 3–4 criteris ASAS/Braun (o VSG/PCR / HLA-B27+) → Reumatologia (OC AD00001).",
+    "threshold_note_es": "≥ 3–4 criterios ASAS/Braun (o VSG/PCR / HLA-B27+) → Reumatología (OC AD00001).",
+    "items": [
+      { "id": "age_lt_45", "label_ca": "Inici < 35–45 anys", "label_es": "Inicio < 35–45 años" },
+      { "id": "insidious_onset", "label_ca": "Inici insidiós", "label_es": "Inicio insidioso" },
+      { "id": "morning_stiffness_gt_30", "label_ca": "Rigidesa matinal > 30–60 min", "label_es": "Rigidez matinal > 30–60 min" },
+      { "id": "second_half_night_pain", "label_ca": "Despertar a la 2a meitat de la nit", "label_es": "Despertar en la 2.ª mitad de la noche" },
+      { "id": "improves_exercise_not_rest", "label_ca": "Millora amb exercici i no amb repòs", "label_es": "Mejora con ejercicio y no con reposo" },
+      { "id": "nsaid_response_48h", "label_ca": "Resposta clara a AINE en ≤ 48 h", "label_es": "Respuesta clara a AINE en ≤ 48 h" },
+      { "id": "extraarticular_or_hla", "label_ca": "Entesitis / artritis perifèrica / psoriasi / MII o HLA-B27+", "label_es": "Entesitis / artritis periférica / psoriasis / EII o HLA-B27+" }
+    ]
+  },
+  "classifications": {
+    "nptf_grades": [
+      { "grade": "I", "label_ca": "Grau I — Sense patologia greu, mínima interferència AVD", "label_es": "Grado I — Sin patología grave, mínima interferencia AVD" },
+      { "grade": "II", "label_ca": "Grau II — Sense signes neurològics, interferència funcional en AVD", "label_es": "Grado II — Sin signos neurológicos, interferencia funcional en AVD" },
+      { "grade": "III", "label_ca": "Grau III — Radiculopatia (dolor irradiat + ≥1 signe neurològic coherent)", "label_es": "Grado III — Radiculopatía (dolor irradiado + ≥1 signo neurológico coherente)" },
+      { "grade": "IV", "label_ca": "Grau IV — Sospita estructural greu (fractura, tumor, infecció, mielopatia)", "label_es": "Grado IV — Sospecha estructural grave (fractura, tumor, infección, mielopatía)" }
+    ],
+    "jospt_subgroups": [
+      { "id": "mobility_deficits", "label_ca": "1. Dèficits de mobilitat", "label_es": "1. Déficits de movilidad" },
+      { "id": "movement_coordination", "label_ca": "2. Dèficits de coordinació motora", "label_es": "2. Déficits de coordinación motora" },
+      { "id": "cervicogenic_headache", "label_ca": "3. Dolor cervical amb cefalea cervicogènica", "label_es": "3. Dolor cervical con cefalea cervicogénica" },
+      { "id": "radiating_pain", "label_ca": "4. Dolor cervical amb dolor irradiat", "label_es": "4. Dolor cervical con dolor irradiado" }
+    ],
+    "ap_clinical_patterns": [
+      { "pattern": "A", "label_ca": "Quadre A — Mecànic axial inespecífic", "label_es": "Cuadro A — Mecánico axial inespecífico" },
+      { "pattern": "B", "label_ca": "Quadre B — Dolor radicular sense radiculopatia", "label_es": "Cuadro B — Dolor radicular sin radiculopatía" },
+      { "pattern": "C", "label_ca": "Quadre C — Radiculopatia establerta", "label_es": "Cuadro C — Radiculopatía establecida" },
+      { "pattern": "D", "label_ca": "Quadre D — Dolor sensibilitzat / mecanosensibilitat neural (Cervical Slump)", "label_es": "Cuadro D — Dolor sensibilizado / mecanosensibilidad neural (Cervical Slump)" }
+    ]
+  },
+  "clinical_tests": {
+    "wainner_cluster": {
+      "title_ca": "Clúster de Wainner (Síndrome Radicular Cervical)",
+      "title_es": "Clúster de Wainner (Síndrome Radicular Cervical)",
+      "warning_ca": "Avís UI: IC ampli en 4/4 i estudi validat en entorn hospitalari. Evitar Spurling/ULTT agressius en fase hiperaguda o alta irritabilitat.",
+      "warning_es": "Aviso UI: IC amplio en 4/4 y estudio validado en entorno hospitalario. Evitar Spurling/ULTT agresivos en fase hiperaguda o alta irritabilidad.",
+      "lr_3_of_4": 6.1,
+      "lr_4_of_4": 30.3,
+      "items": [
+        { "id": "ultt1", "label_ca": "ULTT1 (medià)", "label_es": "ULTT1 (mediano)", "metrics": "Sn 97% · Sp 22% (descarte; diferenciar amb inclinació contralateral)" },
+        { "id": "rot_ipsi_lt_60", "label_ca": "Rotació cervical ipsilateral < 60° (normal ~80°)", "label_es": "Rotación cervical ipsilateral < 60° (normal ~80°)", "metrics": "Sn 89% · Sp 49%" },
+        { "id": "distraction", "label_ca": "Distracció cervical (alleuja dolor al braç)", "label_es": "Distracción cervical (alivia dolor en brazo)", "metrics": "Sn 44% · Sp 90–97%" },
+        { "id": "spurling_stepped", "label_ca": "Spurling escalonat (extensió + inclinació ipsilateral; compressió axial només si no reprodueix dolor distal)", "label_es": "Spurling escalonado (extensión + inclinación ipsilateral; compresión axial solo si no reproduce dolor distal)", "metrics": "Sn 30–50% · Sp 86–93%" }
+      ]
+    },
+    "complementary": [
+      { "id": "arm_squeeze", "label_ca": "Arm Squeeze Test (Gumina 2013)", "label_es": "Arm Squeeze Test (Gumina 2013)", "metrics": "Sn 96% · Sp 91–100% (positiu si ≥3 pts més d'EVA al terç mitjà del braç vs AC/subacromial)" },
+      { "id": "shoulder_abduction_relief", "label_ca": "Shoulder Abduction Relief (Davidson)", "label_es": "Shoulder Abduction Relief (Davidson)", "metrics": "Sn 17% · Sp 75–92%" },
+      { "id": "valsalva", "label_ca": "Maniobra de Valsalva", "label_es": "Maniobra de Valsalva", "metrics": "Sn 22% · alta especificitat" }
+    ],
+    "neuro_c5_t1": {
+      "dermatome_warning_ca": "Avís UI: alta variabilitat interindividual en mapes dermatomèrics clàssics (només orienten de forma aproximada). Referència periescapular: supraescapular C5–C6, interescapular C7, infraescapular C8.",
+      "dermatome_warning_es": "Aviso UI: alta variabilidad interindividual en mapas dermatoméricos clásicos (solo orientan de forma aproximada). Referencia periescapular: supraescapular C5–C6, interescapular C7, infraescapular C8.",
+      "roots": [
+        { "root": "C5", "myotome_ca": "Deltoide", "myotome_es": "Deltoides", "reflex": "Bicipital", "scapular_ref": "Supraescapular (C5–C6)" },
+        { "root": "C6", "myotome_ca": "Bíceps / extensors canell", "myotome_es": "Bíceps / extensores muñeca", "reflex": "Braquiorradial", "scapular_ref": "Supraescapular (C5–C6)" },
+        { "root": "C7", "myotome_ca": "Tríceps / flexors canell", "myotome_es": "Tríceps / flexores muñeca", "reflex": "Tricipital", "scapular_ref": "Interescapular (C7)" },
+        { "root": "C8", "myotome_ca": "Abductor curt polze / flexors dits", "myotome_es": "Abductor corto pulgar / flexores dedos", "reflex": "—", "scapular_ref": "Infraescapular (C8)" },
+        { "root": "T1", "myotome_ca": "1r interossi dorsal", "myotome_es": "1.er interóseo dorsal", "reflex": "—", "scapular_ref": "Axil·lar / medial braç" }
+      ]
+    }
+  },
+  "differential_diagnosis": [
+    { "id": "myelopathy", "entity_ca": "Mielopatia cervical", "entity_es": "Mielopatía cervical", "key_clue_ca": "Bilateral, via llarga (Hoffman/Babinski/clonus/Lhermitte), marxa i motricitat fina.", "key_clue_es": "Bilateral, vía larga (Hoffman/Babinski/clonus/Lhermitte), marcha y motricidad fina." },
+    { "id": "tos", "entity_ca": "Síndrome de l'Opercle Toràcic (SDT)", "entity_es": "Síndrome del Opérculo Torácico (SDT)", "key_clue_ca": "90–95% neurogènic C7–T1, 3–5% vascular; tests Roos, Wright, Eden.", "key_clue_es": "90–95% neurogénico C7–T1, 3–5% vascular; tests Roos, Wright, Eden." },
+    { "id": "rotator_cuff_c5", "entity_ca": "Maneguet dels rotadors vs. C5", "entity_es": "Manguito rotador vs. C5", "key_clue_ca": "En C5 la mobilitat passiva GH és indolora i Arm Squeeze (+).", "key_clue_es": "En C5 la movilidad pasiva GH es indolora y Arm Squeeze (+)." },
+    { "id": "cts_c6", "entity_ca": "Túnel carpià vs. C6 (possible Double Crush)", "entity_es": "Túnel carpiano vs. C6 (posible Double Crush)", "key_clue_ca": "Meitat radial 3r dit, atròfia tenar, Tinel/Phalen/Durkan (+).", "key_clue_es": "Mitad radial 3.er dedo, atrofia tenar, Tinel/Phalen/Durkan (+)." },
+    { "id": "pin_c7", "entity_ca": "Nervi interossi posterior vs. C7", "entity_es": "Nervio interóseo posterior vs. C7", "key_clue_ca": "Purament motor, sense dèficit sensitiu i tríceps intacte.", "key_clue_es": "Puramente motor, sin déficit sensitivo y tríceps intacto." },
+    { "id": "ulnar_c8_t1", "entity_ca": "Neuropatia cubital vs. C8–T1", "entity_es": "Neuropatía cubital vs. C8–T1", "key_clue_ca": "Adductor del polze afectat en cubital, preservat en C8.", "key_clue_es": "Aductor del pulgar afectado en cubital, preservado en C8." },
+    { "id": "parsonage_turner", "entity_ca": "Síndrome de Parsonage-Turner", "entity_es": "Síndrome de Parsonage-Turner", "key_clue_ca": "Neuràlgia amiotròfica inflamatòria sense compressió.", "key_clue_es": "Neuralgia amiotrófica inflamatoria sin compresión." },
+    { "id": "cervicogenic_headache_vs_migraine", "entity_ca": "Cefalea cervicogènica vs. Migranya", "entity_es": "Cefalea cervicogénica vs. Migraña", "key_clue_ca": "Unilateral C2–C3, sense aura visual ni alteració sensori. (Nota: cefalea crònica → ICHD-3).", "key_clue_es": "Unilateral C2–C3, sin aura visual ni alteración sensorio. (Nota: cefalea crónica → ICHD-3)." },
+    { "id": "visceral_referred", "entity_ca": "Dolor visceral referit", "entity_es": "Dolor visceral referido", "key_clue_ca": "Descartar clínica cardiopulmonar o vascular.", "key_clue_es": "Descartar clínica cardiopulmonar o vascular." }
+  ],
+  "psychosocial_flags": {
+    "yellow": [
+      { "id": "fear_avoidance", "label_ca": "Por-evitació / kinesiofòbia (TSK-11 > 27)", "label_es": "Miedo-evitación / kinesiofobia (TSK-11 > 27)" },
+      { "id": "catastrophizing", "label_ca": "Catastrofisme o creença dolor = dany irreversible", "label_es": "Catastrofismo o creencia dolor = daño irreversible" },
+      { "id": "imaging_demand", "label_ca": "Demanda de RM per tranquil·litzar-se", "label_es": "Demanda de RM para tranquilizarse" },
+      { "id": "insomnia_mood", "label_ca": "Insomni, baix ànim o estrès (PHQ-9 / HADS)", "label_es": "Insomnio, bajo ánimo o estrés (PHQ-9 / HADS)" }
+    ],
+    "blue": [
+      { "id": "harmful_work", "label_ca": "Percepció de feina nociva o incompatible", "label_es": "Percepción de trabajo dañino o incompatible" },
+      { "id": "low_rtw_expectation", "label_ca": "Baixa expectativa de retorn laboral", "label_es": "Baja expectativa de retorno laboral" },
+      { "id": "high_demand_low_control", "label_ca": "Alta demanda / baix control laboral", "label_es": "Alta demanda / bajo control laboral" }
+    ],
+    "black": [
+      { "id": "prolonged_it", "label_ca": "IT activa / prolongada", "label_es": "IT activa / prolongada" },
+      { "id": "conflicts_compensation", "label_ca": "Conflictes o compensacions legals/laborals", "label_es": "Conflictos o compensaciones legales/laborales" },
+      { "id": "care_burden", "label_ca": "Manca de temps o càrregues de cura", "label_es": "Falta de tiempo o cargas de cuidado" }
+    ]
+  },
+  "npq_questionnaire": {
+    "id": "NPQ_9_ITEMS",
+    "note_ca": "9 ítems puntuats de 0 a 4. Si condueix: (Suma / 36) × 100. Si NO condueix (s'exclou ítem 9): (Suma / 32) × 100.",
+    "note_es": "9 ítems puntuados de 0 a 4. Si conduce: (Suma / 36) × 100. Si NO conduce (se excluye ítem 9): (Suma / 32) × 100.",
+    "scale_labels": [
+      { "value": 0, "ca": "0 · Sense limitació", "es": "0 · Sin limitación" },
+      { "value": 1, "ca": "1 · Lleu", "es": "1 · Leve" },
+      { "value": 2, "ca": "2 · Moderat", "es": "2 · Moderado" },
+      { "value": 3, "ca": "3 · Greu", "es": "3 · Grave" },
+      { "value": 4, "ca": "4 · Màxim / Incapaç", "es": "4 · Máximo / Incapaz" }
+    ],
+    "items": [
+      { "id": 1, "ca": "1. Intensitat del dolor cervical", "es": "1. Intensidad del dolor cervical" },
+      { "id": 2, "ca": "2. Dolor cervical i son", "es": "2. Dolor cervical y sueño" },
+      { "id": 3, "ca": "3. Formigueig o adormiment nocturn als braços", "es": "3. Hormigueo o adormecimiento nocturno en brazos" },
+      { "id": 4, "ca": "4. Durada dels símptomes", "es": "4. Duración de los síntomas" },
+      { "id": 5, "ca": "5. Carregar pes", "es": "5. Cargar peso" },
+      { "id": 6, "ca": "6. Llegir o veure la televisió", "es": "6. Leer o ver la televisión" },
+      { "id": 7, "ca": "7. Treball / tasques habituals", "es": "7. Trabajo / tareas habituales" },
+      { "id": 8, "ca": "8. Activitats socials", "es": "8. Actividades sociales" },
+      { "id": 9, "ca": "9. Conducció (excloure si no condueix)", "es": "9. Conducción (excluir si no conduce)", "optional_driving": true }
+    ]
+  },
+  "cim10_options": [
+    { "code": "M54.2", "fisioapic_basic": true, "label_ca": "M54.2 · Cervicàlgia (cartera bàsica FisioAPiC)", "label_es": "M54.2 · Cervicalgia (cartera básica FisioAPiC)" },
+    { "code": "M50", "fisioapic_basic": false, "label_ca": "M50 · Trastorns del disc cervical (trenca baixa complexitat)", "label_es": "M50 · Trastornos del disco cervical (rompe baja complejidad)" },
+    { "code": "M54.1", "fisioapic_basic": false, "label_ca": "M54.1 · Radiculopatia (trenca baixa complexitat)", "label_es": "M54.1 · Radiculopatía (rompe baja complejidad)" },
+    { "code": "S13.4", "fisioapic_basic": false, "label_ca": "S13.4 · Esquinç / fuetada cervical (exclòs de FisioAPiC)", "label_es": "S13.4 · Esguince / latigazo cervical (excluido de FisioAPiC)" }
+  ],
+  "taula_3_catsalut": {
+    "note_ca": "Taula 3 CatSalut (6–19 pts) + Regla d'Or de Lumbar/Espatlla: superar UN sol llindar força Complexitat Mitjana-Alta (SR OC AD00001). Ex. ref. 00_MASTER_ECOSYSTEM: Perícia 1 + 1 perfil 1 + equip general 1 + presencial 3 + ≤15 h (6–8 ses.) 1 + grupal 1 = 8 pts.",
+    "note_es": "Taula 3 CatSalut (6–19 pts) + Regla de Oro de Lumbar/Hombro: superar UN único umbral fuerza Complejidad Media-Alta (SR OC AD00001). Ej. ref. 00_MASTER_ECOSYSTEM: Pericia 1 + 1 perfil 1 + equipo general 1 + presencial 3 + ≤15 h (6–8 ses.) 1 + grupal 1 = 8 pts.",
+    "dimensions": [
+      {
+        "key": "expertise",
+        "label_ca": "Perícia / especialització",
+        "label_es": "Pericia / especialización",
+        "options": [
+          { "value": 1, "label_ca": "1 · Bàsica / general AP", "label_es": "1 · Básica / general AP" },
+          { "value": 2, "label_ca": "2 · Específica", "label_es": "2 · Específica" },
+          { "value": 3, "label_ca": "3 · Alta especialització / multidisciplinària", "label_es": "3 · Alta especialización / multidisciplinar" }
+        ]
+      },
+      {
+        "key": "profiles",
+        "label_ca": "Nombre de perfils professionals",
+        "label_es": "Número de perfiles profesionales",
+        "options": [
+          { "value": 1, "label_ca": "1 · 1 perfil (fisioterapeuta)", "label_es": "1 · 1 perfil (fisioterapeuta)" },
+          { "value": 2, "label_ca": "2 · 2 perfils", "label_es": "2 · 2 perfiles" },
+          { "value": 3, "label_ca": "3 · ≥3 perfils / equip multidisciplinari", "label_es": "3 · ≥3 perfiles / equipo multidisciplinar" }
+        ]
+      },
+      {
+        "key": "equipment",
+        "label_ca": "Equipament / infraestructura",
+        "label_es": "Equipamiento / infraestructura",
+        "options": [
+          { "value": 1, "label_ca": "1 · Equip general / bàsic", "label_es": "1 · Equipo general / básico" },
+          { "value": 2, "label_ca": "2 · Equipament específic", "label_es": "2 · Equipamiento específico" },
+          { "value": 3, "label_ca": "3 · Alta tecnologia / entorn hospitalari", "label_es": "3 · Alta tecnología / entorno hospitalario" }
+        ]
+      },
+      {
+        "key": "modality",
+        "label_ca": "Modalitat d'atenció",
+        "label_es": "Modalidad de atención",
+        "options": [
+          { "value": 1, "label_ca": "1 · No presencial / telemàtica", "label_es": "1 · No presencial / telemática" },
+          { "value": 2, "label_ca": "2 · Mixta", "label_es": "2 · Mixta" },
+          { "value": 3, "label_ca": "3 · Presencial al centre", "label_es": "3 · Presencial en centro" }
+        ]
+      },
+      {
+        "key": "intensityHours",
+        "label_ca": "Intensitat / hores o sessions",
+        "label_es": "Intensidad / horas o sesiones",
+        "options": [
+          { "value": 1, "label_ca": "1 · ≤15 h (6–8 sessions)", "label_es": "1 · ≤15 h (6–8 sesiones)" },
+          { "value": 2, "label_ca": "2 · 16–30 h", "label_es": "2 · 16–30 h" },
+          { "value": 3, "label_ca": "3 · 31–45 h", "label_es": "3 · 31–45 h" },
+          { "value": 4, "label_ca": "4 · >45 h / intensiu", "label_es": "4 · >45 h / intensivo" }
+        ]
+      },
+      {
+        "key": "format",
+        "label_ca": "Format terapèutic",
+        "label_es": "Formato terapéutico",
+        "options": [
+          { "value": 1, "label_ca": "1 · Grupal", "label_es": "1 · Grupal" },
+          { "value": 2, "label_ca": "2 · Mixt (grupal + individual)", "label_es": "2 · Mixto (grupal + individual)" },
+          { "value": 3, "label_ca": "3 · Individual exclusiu", "label_es": "3 · Individual exclusivo" }
+        ]
+      }
+    ]
+  },
+  "communication_script_nocebo_free": {
+    "title_ca": "Guió de Comunicació Mèdica (nocebo-free)",
+    "title_es": "Guion de Comunicación Médica (nocebo-free)",
+    "points_ca": [
+      "Explicar quadre mecànic benigne sense signes de radiculopatia ni mielopatia; la RX/RM no és necessària per confirmar un dolor mecànic.",
+      "En radiculopatia: pronòstic favorable en 4–6 mesos (la cirurgia generalment no és necessària) + analogia de les brases (evitar afegir llenya nova mentre s'apaga la irritació).",
+      "Permís actiu per al moviment amb molèstia tolerable (≤ 3/10) que torni al basal en ≤ 24 h, evitant llenguatge alarmista."
+    ],
+    "points_es": [
+      "Explicar cuadro mecánico benigno sin signos de radiculopatía ni mielopatía; la RX/RM no es necesaria para confirmar dolor mecánico.",
+      "En radiculopatía: pronóstico favorable en 4–6 meses (cirugía generalmente no necesaria) + analogía de las brasas (evitar echar leña nueva mientras se apaga la irritación).",
+      "Permiso activo para el movimiento con molestia tolerable (≤ 3/10) que retorne al basal en ≤ 24 h, evitando lenguaje alarmista."
+    ]
+  },
+  "choosing_wisely_imaging": {
+    "no_image_ca": "Sense imatge inicial: cervicàlgia atraumàtica sense banderes vermelles ni dèficit neurològic.",
+    "no_image_es": "Sin imagen inicial: cervicalgia atraumática sin red flags ni déficit neurológico.",
+    "rx_ca": "RX simple: valorar només si dolor crònic > 3 mesos o sospita degenerativa significativa.",
+    "rx_es": "RX simple: valorar solo si dolor crónico > 3 meses o sospecha degenerativa significativa.",
+    "rm_tc_ca": "RM / TC indicada: banderes vermelles, sospita de mielopatia, radiculopatia progressiva o persistent > 6 setm. refractària, o dolor no radicular > 3 mesos refractari.",
+    "rm_tc_es": "RM / TC indicada: red flags, sospecha de mielopatía, radiculopatía progresiva o persistente > 6 sem refractaria, o dolor no radicular > 3 meses refractario.",
+    "emg_ca": "EMG: només si discordança clínica-imatge o sospita de double crush (falsos negatius les primeres 3 setmanes).",
+    "emg_es": "EMG: solo discordancia clínica-imagen o sospecha de double crush (falsos negativos en primeras 3 semanas)."
+  },
+  "hybrid_model_3_pillars": {
+    "pillars": [
+      {
+        "id": "pilar_1",
+        "title_ca": "Pilar 1 · ROM suau i preferència direccional",
+        "title_es": "Pilar 1 · ROM suave y preferencia direccional",
+        "detail_ca": "Flexió-extensió, rotacions i retracció (chin tuck). Testar sempre; si centralitza/redueix símptomes → 10–15 reps cada 2–3 h.",
+        "detail_es": "Flexión-extensión, rotaciones y retracción (chin tuck). Testar siempre; si centraliza/reduce síntomas → 10–15 reps cada 2–3 h."
+      },
+      {
+        "id": "pilar_2",
+        "title_ca": "Pilar 2 · Flexors profunds (DNF / «core del coll»)",
+        "title_es": "Pilar 2 · Flexores profundos (DNF / «core del cuello»)",
+        "detail_ca": "Fase 1 supí (22–26 → 26–30 mmHg si CCFT, 10×10 s, descans 10 s, 1–2/dia); Fase 2 sedestació funcional (5–10 s → 15–20 s o 3×20–30 s).",
+        "detail_es": "Fase 1 supino (22–26 → 26–30 mmHg si CCFT, 10×10 s, descanso 10 s, 1–2/día); Fase 2 sedestación funcional (5–10 s → 15–20 s o 3×20–30 s)."
+      },
+      {
+        "id": "pilar_3",
+        "title_ca": "Pilar 3 · Estabilitat escapulotoràcica",
+        "title_es": "Pilar 3 · Estabilidad escapulotorácica",
+        "detail_ca": "Autocorrecció escapular activa (3×20 s, modulador immediat); força estructural (≥6 setm., 3–4 d/setm., 2–3×8–12/15 reps: serrat anterior, trapezi mitjà/inferior, mobilitat toràcica).",
+        "detail_es": "Autocorrección escapular activa (3×20 s, modulador inmediato); fuerza estructural (≥6 sem, 3–4 d/sem, 2–3×8–12/15 reps: serrato anterior, trapecio medio/inferior, movilidad torácica)."
+      }
+    ],
+    "crisis_protocol_ca": "Pauta de crisi («botó de volum»): 10 retraccions assegut + 10 chin tucks suaus + 3×20 s autocorrecció escapular.",
+    "crisis_protocol_es": "Pauta de crisis («botón de volumen»): 10 retracciones sentado + 10 chin tucks suaves + 3×20 s autocorrección escapular.",
+    "load_management_ca": "Micro-pauses actives de 2–3 min cada 30–45 min de pantalla o conducció.",
+    "load_management_es": "Micro-pausas activas de 2–3 min cada 30–45 min de pantalla o conducción.",
+    "aerobic_ics_ca": "Aeròbic (ICS): progressar 15–20 min RPE 2–3/10 (5–7 d/setm.) → 20–30 min RPE 4–5/10 → 30–45 min extensiu o intervals curts (30–60 s) cap a ≥150 min/setm.",
+    "aerobic_ics_es": "Aeróbico (ICS): progresar 15–20 min RPE 2–3/10 (5–7 d/sem) → 20–30 min RPE 4–5/10 → 30–45 min extensivo o intervalos cortos (30–60 s) hacia ≥150 min/sem."
+  },
+  "submodules": {
+    "radiculopathy_thoomes": {
+      "title_ca": "Submòdul Radiculopatia Cervical (Dr. Erik Thoomes)",
+      "title_es": "Submódulo Radiculopatía Cervical (Dr. Erik Thoomes)",
+      "acute_ca": "Aguda: posicions de descàrrega (lleugera flexió contralateral), educació/brases, collarí tou màxim 3–6 setm. si irritabilitat molt alta, mobilització toràcica suau, contralateral cervical lateral glide, neurodinàmia sliders (MAI tensioners).",
+      "acute_es": "Aguda: posiciones de descarga (ligera flexión contralateral), educación/brasas, collarín blando máximo 3–6 sem si irritabilidad muy alta, movilización torácica suave, contralateral cervical lateral glide, neurodinamia sliders (NUNCA tensioners).",
+      "subacute_chronic_ca": "Subaguda/crònica: manipulació toràcica segura, control motor DNF (només si dèficit avaluat), força de miotomes debilitats, aeròbic.",
+      "subacute_chronic_es": "Subaguda/crónica: manipulación torácica segura, control motor DNF (solo si hay déficit evaluado), fuerza de miotomas debilitados, aeróbico.",
+      "do_not_do_ca": [
+        "NO manipulació HVLA cervical.",
+        "NO tracció axial mecànica (equivalent a placebo, Colombo 2020).",
+        "NO basar el tractament en kinesiotape ni punció seca."
+      ],
+      "do_not_do_es": [
+        "NO HVLA cervical.",
+        "NO tracción axial mecánica (equivalente a placebo, Colombo 2020).",
+        "NO basar el tratamiento en kinesiotape ni punción seca."
+      ]
+    },
+    "cervicogenic_dizziness": {
+      "title_ca": "Submòdul Mareig Cervicogènic / Control del Vertigen",
+      "title_es": "Submódulo Mareo Cervicogénico / Control del Vértigo",
+      "phases": [
+        { "phase": 1, "ca": "Fase 1: oculomotors amb cap fix (20 reps lentes).", "es": "Fase 1: oculomotores cabeza fija (20 reps lentas)." },
+        { "phase": 2, "ca": "Fase 2: VOR x1 (lletra a 1–2 m, «no-no»/«sí-sí» 1–2 min per pla, 2–3/dia, assegut → bipedestació → fons complex) + marxa tècnica.", "es": "Fase 2: VOR x1 (letra a 1–2 m, «no-no»/«sí-sí» 1–2 min por plano, 2–3/día, sentado → bipedestación → fondo complejo) + marcha técnica." },
+        { "phase": 3, "ca": "Fase 3: VOR x2, ulls tancats/plataformes baixes (només si VOR x1 estable sense visió borrosa), marxa enrere i punter làser (JPE).", "es": "Fase 3: VOR x2, ojos cerrados/plataformas bajas (solo si VOR x1 estable sin visión borrosa), marcha atrás y puntero láser (JPE)." }
+      ],
+      "stop_alert_ca": "Alerta de parada: aturar i consultar si debilitat, adormiment o canvis visuals diferents al mareig habitual.",
+      "stop_alert_es": "Alerta de parada: detener y consultar si debilidad, adormecimiento o cambios visuales distintos al mareo habitual."
+    }
+  },
+  "discharge_criteria_sefid": {
+    "ca": "Alta funcional (SEFID): ROM confortable, resistència DNF consolidada (≥6–8 setm.), retorn a pantalla/feina amb pauses actives cada 30–45 min, millora ≥MCID en NPQ/PSFS i manteniment 2 d/setm.",
+    "es": "Alta funcional (SEFID): ROM confortable, resistencia DNF consolidada (≥6–8 sem), retorno a pantalla/trabajo con pausas activas cada 30–45 min, mejora ≥MCID en NPQ/PSFS y mantenimiento 2 d/sem."
+  }
+}
