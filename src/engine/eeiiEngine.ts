@@ -376,18 +376,37 @@ function buildEeiiCie11(state: EeiiState, painDetect: PainDetectResult): Cie11Su
     });
   }
 
-  if (state.exclusions.inflammatoryArthropathy || state.microcrystallineOrAutoimmune || state.asasCount >= 4) {
+  const hasInflammatoryPattern =
+    state.exclusions.inflammatoryArthropathy ||
+    state.microcrystallineOrAutoimmune ||
+    state.asasCount >= 4;
+
+  if (state.redFlags.septicArthritis) {
     suggestions.push({
       code: 'MG30.30',
-      foundationId: state.microcrystallineOrAutoimmune ? '2083458732' : '1288724318',
-      labelCa: 'Dolor crònic MSK per inflamació persistent (infecció 1288724318 / cristalls 1763508894 / autoimmune 2083458732)',
-      labelEs: 'Dolor crónico MSK por inflamación persistente (infección 1288724318 / cristales 1763508894 / autoinmune 2083458732)',
+      foundationId: '1288724318',
+      labelCa: 'Dolor crònic MSK per inflamació persistent — infecció confirmada',
+      labelEs: 'Dolor crónico MSK por inflamación persistente — infección confirmada',
       category: 'secondary',
       requiresUnderlyingCode: true,
     });
   }
 
-  if (state.hasOsteoarthritis || state.cim10 === 'M17' || state.cim10 === 'M16') {
+  if (hasInflammatoryPattern) {
+    suggestions.push({
+      code: 'MG30.30',
+      foundationId: '2083458732',
+      labelCa: 'Dolor crònic MSK per inflamació persistent autoimmune / autoinflamatòria (valorar 1763508894 si dipòsit de cristalls)',
+      labelEs: 'Dolor crónico MSK por inflamación persistente autoinmune / autoinflamatoria (valorar 1763508894 si depósito de cristales)',
+      category: 'secondary',
+      requiresUnderlyingCode: true,
+    });
+  }
+
+  if (
+    state.hasOsteoarthritis ||
+    (!hasInflammatoryPattern && (state.cim10 === 'M17' || state.cim10 === 'M16'))
+  ) {
     suggestions.push({
       code: 'MG30.31',
       foundationId: '1613844891',
@@ -846,7 +865,7 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   }
   if (taula3.total >= 11) {
     breaksCa.push(`Taula 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
-    breaksEs.push(`Taula 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
+    breaksEs.push(`Tabla 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
   }
 
   if (breaksCa.length > 0) {
@@ -858,7 +877,7 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
       filterReached: 3,
       blockedImmediately: false,
       titleCa: `Servei de Rehabilitació — SR (OC AD00001 · 11–19 pts / Taula 3: ${taula3.total})`,
-      titleEs: `Servicio de Rehabilitación — SR (OC AD00001 · 11–19 pts / Taula 3: ${taula3.total})`,
+      titleEs: `Servicio de Rehabilitación — SR (OC AD00001 · 11–19 pts / Tabla 3: ${taula3.total})`,
       reasonsCa: breaksCa,
       reasonsEs: breaksEs,
       goldenRuleBreaksCa: breaksCa,
@@ -876,7 +895,7 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     filterReached: 3,
     blockedImmediately: false,
     titleCa: `FisioAPiC — Baixa Complexitat (7–10 pts · Taula 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
-    titleEs: `FisioAPiC — Baja Complejidad (7–10 pts · Taula 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
+    titleEs: `FisioAPiC — Baja Complejidad (7–10 pts · Tabla 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
     reasonsCa: [
       `${state.cim10} > 6 setmanes (${state.durationWeeks} setm.), EVA ${state.eva}/10 (≤6), WOMAC ${womac.rawScore}/96 (≤35).`,
       'Sense vessament/calor/trauma, MRC 5/5, rang funcional, sòl autònom, Barthel ≥80, EQ-5D 1–2 (VAS ≥60) i compromís grupal.',
@@ -918,17 +937,21 @@ export function buildEeiiEcapText(
           ? 'Mixt (cribratge creuat)'
           : 'Mixto (cribado cruzado)';
 
+  const ecapCodeLocalized = isCa
+    ? ev.ecapCode
+    : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente');
+
   const lines: string[] = [
     isCa
       ? `=== CRIBRATGE CLÍNIC EXTREM. INFERIOR (EEII v1.0.0 · ICS · APiC / CatSalut) ===`
       : `=== CRIBADO CLÍNICO EXTREM. INFERIOR (EEII v1.0.0 · ICS · APiC / CatSalut) ===`,
-    `${isCa ? 'DESTÍ' : 'DESTINO'}: ${isCa ? ev.titleCa : ev.titleEs} [${ev.ecapCode}]`,
+    `${isCa ? 'DESTÍ' : 'DESTINO'}: ${isCa ? ev.titleCa : ev.titleEs} [${ecapCodeLocalized}]`,
     `${isCa ? 'Articulació' : 'Articulación'}: ${jointLabel} | CIM-10: ${state.cim10} | ${isCa ? 'Edat' : 'Edad'}: ${state.age}`,
     `${isCa ? 'Cronologia' : 'Cronología'}: ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} | EVA: ${state.eva}/10 | ${isCa ? 'Rigidesa' : 'Rigidez'}: ${state.morningStiffnessMin} min`,
-    `WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}% · Dolor ${ev.womac.painScore}/20, Rig. ${ev.womac.stiffnessScore}/8, Funció ${ev.womac.functionScore}/68 · CIF ${ev.womac.cifQualifier ?? 'NR'})`,
-    `NICE NG226: ${ev.niceNg226Met ? '+' : '-'} | Modificat: ${ev.niceModifiedMet ? '+' : '-'} | Ottawa: ${ev.ottawaPositive ? '+' : '-'} | Wells: ${ev.wellsPositive ? '+' : '-'}`,
+    `WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}% · Dolor ${ev.womac.painScore}/20, Rig. ${ev.womac.stiffnessScore}/8, ${isCa ? 'Funció' : 'Función'} ${ev.womac.functionScore}/68 · CIF ${ev.womac.cifQualifier ?? 'NR'})`,
+    `NICE NG226: ${ev.niceNg226Met ? '+' : '-'} | ${isCa ? 'Modificat' : 'Modificado'}: ${ev.niceModifiedMet ? '+' : '-'} | Ottawa: ${ev.ottawaPositive ? '+' : '-'} | Wells: ${ev.wellsPositive ? '+' : '-'}`,
     `MRC mín.: ${state.mrcMin}/5 | ${isCa ? 'Flexió genoll' : 'Flexión rodilla'}: ${state.kneeFlexionDeg}° | ${isCa ? 'Flexió maluc' : 'Flexión cadera'}: ${state.hipFlexionDeg}° | EQ-5D máx.: ${state.eq5dMaxLevel} | EQ-VAS: ${state.eq5dVas}/100 | Barthel: ${state.barthel}`,
-    `Taula 3 CatSalut: ${ev.taula3.total}/19 pts | painDETECT: ${ev.painDetect.total} (${ev.painDetect.category}) | Canal Salut: ${session.session_code} (${session.file})`,
+    `${isCa ? 'Taula 3 CatSalut' : 'Tabla 3 CatSalut'}: ${ev.taula3.total}/19 pts | painDETECT: ${ev.painDetect.total} (${ev.painDetect.category}) | Canal Salut: ${session.session_code} (${session.file})`,
     `[SOAP - S] ${state.healthSeekingQuestion.trim() ? `HSQ: ${state.healthSeekingQuestion.trim()} | ` : ''}${isCa ? 'Dolor activitat' : 'Dolor actividad'}: ${state.activityRelatedJointPain ? 'Sí' : 'No'}.`,
     `[SOAP - O] ${ev.crossScreenHipForKnee ? (isCa ? 'Cribratge creuat maluc indicat. ' : 'Cribado cruzado cadera indicado. ') : ''}${ev.crossScreenLumbarLaslettForHip ? (isCa ? 'Cribratge creuat lumbar/Laslett indicat. ' : 'Cribado cruzado lumbar/Laslett indicado. ') : ''}${isCa ? 'Sòl autònom' : 'Suelo autónomo'}: ${state.floorTestAutonomous ? 'Sí' : 'No'}.`,
     `[SOAP - A] ${(isCa ? ev.reasonsCa : ev.reasonsEs).join(' ')}`,

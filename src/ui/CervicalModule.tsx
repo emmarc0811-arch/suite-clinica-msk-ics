@@ -962,7 +962,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
           sidebar={
             <LiveSummarySidebar
               priorityBadge={visuals.badge}
-              ecapCode={ev.ecapCode}
+              ecapCode={isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente')}
               verdictTitle={tr(ev.titleCa, ev.titleEs)}
               verdictColor={visuals.color}
               resolvedDestination={tr(ev.imagingAdvice.labelCa, ev.imagingAdvice.labelEs)}

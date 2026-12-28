@@ -912,9 +912,9 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     },
     {
       tier: 2,
-      title: tr('Clústers', 'Clústeres'),
+      title: 'Clústers',
       subtitle: tr('2A–2D · Genoll, Maluc, DDx', '2A–2D · Rodilla, Cadera, DDx'),
-      badgeText: concomitantEnabled ? 'G+M' : primaryJoint === 'knee' ? tr('Gen.', 'Rod.') : tr('Mal.', 'Cad.'),
+      badgeText: concomitantEnabled ? 'G+M' : primaryJoint === 'knee' ? tr('Gen', 'Rod') : tr('Mal', 'Cad'),
       suggestedDot: state.asasCount >= 4 || ev.crossScreenHipForKnee || ev.crossScreenLumbarLaslettForHip,
     },
     {
@@ -986,7 +986,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
           sidebar={
             <LiveSummarySidebar
               priorityBadge={visuals.badge}
-              ecapCode={ev.ecapCode}
+              ecapCode={isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente')}
               verdictTitle={tr(ev.titleCa, ev.titleEs)}
               verdictColor={visuals.color}
               resolvedDestination={

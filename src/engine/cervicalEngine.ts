@@ -411,7 +411,8 @@ function buildCie11Suggestions(
   state: CervicalState,
   painDetect: PainDetectResult,
   hasMyelopathy: boolean,
-  activeRadiculopathy: boolean
+  activeRadiculopathy: boolean,
+  hasInflammatoryPattern: boolean
 ): Cie11Suggestion[] {
   if (!needsChronicPainCalCp(state.durationWeeks) || state.headacheOrOrofacialPrimary) {
     return [];
@@ -419,7 +420,26 @@ function buildCie11Suggestions(
 
   const suggestions: Cie11Suggestion[] = [];
   const hasSecondaryCause =
-    state.traumaS134 || state.cim10 === 'S13.4' || state.hasSpondylosis || hasMyelopathy || activeRadiculopathy || painDetect.category === 'likely';
+    hasInflammatoryPattern ||
+    state.traumaS134 ||
+    state.cim10 === 'S13.4' ||
+    state.hasSpondylosis ||
+    hasMyelopathy ||
+    activeRadiculopathy ||
+    painDetect.category === 'likely';
+
+  if (hasInflammatoryPattern) {
+    suggestions.push({
+      code: 'MG30.30',
+      foundationId: '2083458732',
+      labelCa: 'Dolor crònic MSK per inflamació persistent autoimmune / autoinflamatòria (ASAS/Braun)',
+      labelEs: 'Dolor crónico MSK por inflamación persistente autoinmune / autoinflamatoria (ASAS/Braun)',
+      category: 'secondary',
+      requiresUnderlyingCode: true,
+      underlyingNoteCa: 'Valorar espondiloartritis axial / malaltia inflamatòria subjacent (Reumatologia).',
+      underlyingNoteEs: 'Valorar espondiloartritis axial / enfermedad inflamatoria subyacente (Reumatología).',
+    });
+  }
 
   if (state.traumaS134 || state.cim10 === 'S13.4') {
     suggestions.push({
@@ -574,8 +594,16 @@ export function evaluateCervical(state: CervicalState): CervicalEvaluation {
             ? 'nociceptive_moderate_high_irritability'
             : 'nociceptive_low_irritability';
 
+  const hasInflammatoryPattern =
+    asasCount >= 3 || (asasCount >= 2 && (state.vsgPcrElevated || state.hlaB27Positive));
   const calCpActive = needsChronicPainCalCp(state.durationWeeks) && !state.headacheOrOrofacialPrimary;
-  const cie11Suggestions = buildCie11Suggestions(state, painDetect, hasMyelopathy, activeRadiculopathy);
+  const cie11Suggestions = buildCie11Suggestions(
+    state,
+    painDetect,
+    hasMyelopathy,
+    activeRadiculopathy,
+    hasInflammatoryPattern
+  );
   const recommendedSessionId = chooseRecommendedSession(state, npq.percent);
 
   // Choosing Wisely imaging logic
@@ -945,7 +973,7 @@ export function evaluateCervical(state: CervicalState): CervicalEvaluation {
   }
   if (taula3.total >= 11) {
     breaksCa.push(`Taula 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
-    breaksEs.push(`Taula 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
+    breaksEs.push(`Tabla 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
   }
 
   if (breaksCa.length > 0) {
@@ -956,7 +984,7 @@ export function evaluateCervical(state: CervicalState): CervicalEvaluation {
       blockedImmediately: false,
       manipulationContraindicated: false,
       titleCa: `Servei de Rehabilitació — SR (OC AD00001 · 11–19 pts / Taula 3: ${taula3.total})`,
-      titleEs: `Servicio de Rehabilitación — SR (OC AD00001 · 11–19 pts / Taula 3: ${taula3.total})`,
+      titleEs: `Servicio de Rehabilitación — SR (OC AD00001 · 11–19 pts / Tabla 3: ${taula3.total})`,
       reasonsCa: breaksCa,
       reasonsEs: breaksEs,
       asasCount,
@@ -986,7 +1014,7 @@ export function evaluateCervical(state: CervicalState): CervicalEvaluation {
     blockedImmediately: false,
     manipulationContraindicated: false,
     titleCa: `FisioAPiC — Baixa Complexitat (7–10 pts · Taula 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
-    titleEs: `FisioAPiC — Baja Complejidad (7–10 pts · Taula 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
+    titleEs: `FisioAPiC — Baja Complejidad (7–10 pts · Tabla 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
     reasonsCa: [
       `M54.2 > 6 setmanes (${state.durationWeeks} setm.), EVA ${state.eva}/10 (≤ 6), NPQ ${npq.percent ?? '—'}% (< 40%).`,
       'Sense banderes vermelles, 5D-3N (-), mielopatia (-), radiculopatia activa (-), sòl autònom, Barthel ≥ 80 i compromís grupal.',
@@ -1028,17 +1056,21 @@ export function buildCervicalEcapText(
       (s) => s.level_id === (state.selectedSessionId ?? ev.recommendedSessionId)
     ) ?? CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
 
+  const ecapCodeLocalized = isCa
+    ? ev.ecapCode
+    : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente');
+
   const lines: string[] = [
     isCa
       ? `=== CRIBRATGE CLÍNIC CERVICAL v1.0.0 (ICS · APiC / CatSalut) ===`
       : `=== CRIBADO CLÍNICO CERVICAL v1.0.0 (ICS · APiC / CatSalut) ===`,
-    `${isCa ? 'DESTÍ' : 'DESTINO'}: ${isCa ? ev.titleCa : ev.titleEs} [${ev.ecapCode}]`,
+    `${isCa ? 'DESTÍ' : 'DESTINO'}: ${isCa ? ev.titleCa : ev.titleEs} [${ecapCodeLocalized}]`,
     `CIM-10: ${state.cim10} | NPTF: ${isCa ? 'Grau' : 'Grado'} ${ev.nptfGrade} | ${isCa ? 'Quadre AP' : 'Cuadro AP'}: ${ev.apPattern}`,
     `${isCa ? 'Cronologia' : 'Cronología'}: ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} | EVA: ${state.eva}/10 | ASAS/Braun: ${ev.asasCount}/7`,
     `Wainner: ${ev.wainner.positiveCount}/4${ev.wainner.lrPlus ? ` (LR+ ${ev.wainner.lrPlus})` : ''} | ${isCa ? 'Rotació ipsi' : 'Rotación ipsi'}: ${state.aromRotationIpsiDeg ?? 'NR'}° | MRC mín.: ${state.mrcMin}/5`,
     `NPQ: ${ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore}, CIF ${ev.npq.cifQualifier})` : isCa ? 'incomplet' : 'incompleto'} | painDETECT: ${ev.painDetect.total} (${ev.painDetect.category})`,
     `EQ-5D-5L máx.: ${state.eq5dMaxLevel} | EQ-VAS: ${state.eq5dVas}/100 | Barthel: ${state.barthel} | ${isCa ? 'Sòl autònom' : 'Suelo autónomo'}: ${state.floorTestAutonomous ? (isCa ? 'Sí' : 'Sí') : 'No'}`,
-    `Taula 3 CatSalut: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? (isCa ? 'Baixa' : 'Baja') : isCa ? 'Mitjana-Alta' : 'Media-Alta'})`,
+    `${isCa ? 'Taula 3 CatSalut' : 'Tabla 3 CatSalut'}: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? (isCa ? 'Baixa' : 'Baja') : isCa ? 'Mitjana-Alta' : 'Media-Alta'})`,
     `[SOAP - S] ${isCa ? 'Dolor' : 'Dolor'} ${state.painLocation}, ${isCa ? 'irritabilitat' : 'irritabilidad'} ${state.highIrritability ? (isCa ? 'alta' : 'alta') : isCa ? 'baixa-moderada' : 'baja-moderada'}, ${isCa ? 'traumatisme S13.4' : 'trauma S13.4'}: ${state.traumaS134 ? 'Sí' : 'No'}.`,
     `[SOAP - O] ${isCa ? 'Seguretat' : 'Seguridad'}: 5D-3N=${ev.manipulationContraindicated ? '+' : '-'}, ${isCa ? 'mielopatia' : 'mielopatía'}=${state.myelopathy.acuteOnsetOrSphincter || state.myelopathy.subacuteSymptomsOrSigns ? '+' : '-'}, ${isCa ? 'banderes vermelles' : 'red flags'}=${ev.filterReached === 0 ? '+' : '-'}.`,
     `[SOAP - A] ${(isCa ? ev.reasonsCa : ev.reasonsEs).join(' ')}`,

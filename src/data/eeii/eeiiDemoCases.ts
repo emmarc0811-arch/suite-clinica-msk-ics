@@ -304,8 +304,8 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
     },
     expectedDestination: 'REUMATOLOGIA',
     expectedNotes: {
-      ca: 'OC AD00001 · CAL-CP MG30.30 si > 12 setm.',
-      es: 'OC AD00001 · CAL-CP MG30.30 si > 12 sem.',
+      ca: 'OC AD00001 · CAL-CP MG30.30 (ID 2083458732) sense MG30.31.',
+      es: 'OC AD00001 · CAL-CP MG30.30 (ID 2083458732) sin MG30.31.',
     },
     patch: {
       jointMode: 'knee',
