@@ -1,0 +1,249 @@
+{
+  "metadata": {
+    "id": "CRIBADO_EEII_SHARED_APIC_CATSALUT_V1",
+    "version": "1.0.0",
+    "region": "eeii",
+    "title_ca": "Full Clínic de Cribratge i Derivació en Extremitat Inferior — Genoll i Maluc (ICS · APiC / CatSalut)",
+    "title_es": "Hoja Clínica de Cribado y Derivación en Extremidad Inferior — Rodilla y Cadera (ICS · APiC / CatSalut)",
+    "sources": [
+      "00_MASTER_ECOSYSTEM.md",
+      "01_Logica_Triaje_FisioAPiC.md",
+      "03_MODULE_EEII.md",
+      "03_Clasificacion_Dolor_Cronico_CIE11.md",
+      "PEAK Guide (Knee OA) / GLA:D / OARSI",
+      "NICE NG226 / Décary",
+      "Warwick 2016 / Doha / ESSKA 2024–2025",
+      "Protocol BSA 2026",
+      "Canal Salut FisioAPiC Extremitat Inferior S02–S07 (2025)"
+    ]
+  },
+  "filter_0": {
+    "red_flags": [
+      {
+        "id": "septic_arthritis",
+        "destination": "URGENCIES",
+        "label_ca": "Infecció / Artritis sèptica (calor, eritema, vessament agut tens, febre >38 °C, calfreds, incapacitat total càrrega/flexió, immunosupressió, infiltració/cirurgia recent)",
+        "label_es": "Infección / Artritis séptica (calor, eritema, derrame agudo tenso, fiebre >38 °C, escalofríos, incapacidad total carga/flexión, inmunosupresión, infiltración/cirugía reciente)"
+      },
+      {
+        "id": "ottawa_fracture",
+        "destination": "URGENCIES",
+        "label_ca": "Fractura aguda / Ottawa Knee Rules (+) (trauma/caiguda + ≥55 anys, dolor aïllat ròtula, cap peroné, incapacitat flexió 90° o 4 passos; Sn ~98–100%)",
+        "label_es": "Fractura aguda / Ottawa Knee Rules (+) (trauma/caída + ≥55 años, dolor aislado rótula, cabeza peroné, incapacidad flexión 90° o 4 pasos; Sn ~98–100%)"
+      },
+      {
+        "id": "vascular_dvt_ischemia",
+        "destination": "URGENCIES",
+        "label_ca": "Vascular — TVP / Isquèmia (edema unilateral pantorrilla >3 cm, calor, eritema, dolor gemel·lar profund, factors Wells; fredor distal o absència polsos)",
+        "label_es": "Vascular — TVP / Isquemia (edema unilateral pantorrilla >3 cm, calor, eritema, dolor gemelar profundo, factores Wells; frialdad distal o ausencia pulsos)"
+      },
+      {
+        "id": "neuro_cauda_equina",
+        "destination": "URGENCIES",
+        "label_ca": "Neurològic / Cauda equina (anestèsia en sella de muntar, disfunció esfinteriana, dèficit motor progressiu, peu caigut, pèrdua ROT rotulià / L2–S1)",
+        "label_es": "Neurológico / Cauda equina (anestesia silla de montar, disfunción esfinteriana, déficit motor progresivo, pie caído, pérdida ROT rotuliano / L2–S1)"
+      },
+      {
+        "id": "sonk_sifk_avascular_stress",
+        "destination": "COT_PREFERENT",
+        "label_ca": "SONK / SIFK / Necrosi avascular / Fractura d'estrès (dolor medial sobtat >55–60 anys, osteoporosi/corticoides o dolor inguinal/branca isquiàtica persistent; dolor repòs/nocturn desproporcionat → RM + descàrrega)",
+        "label_es": "SONK / SIFK / Necrosis avascular / Fractura de estrés (dolor medial súbito >55–60 años, osteoporosis/corticoides o dolor inguinal/rama isquiática persistente; dolor reposo/nocturno desproporcionado → RM + descarga)"
+      },
+      {
+        "id": "neoplasia_bone_tumor",
+        "destination": "COT_PREFERENT",
+        "label_ca": "Neoplàsia / Tumor ossi (antecedent oncològic, dolor ossi profund no mecànic, nocturn invariable, pèrdua pes >5–10% en 3–6 mesos, massa adherida)",
+        "label_es": "Neoplasia / Tumor óseo (antecedente oncológico, dolor óseo profundo no mecánico, nocturno invariable, pérdida peso >5–10% en 3–6 meses, masa adherida)"
+      }
+    ],
+    "ottawa_knee_rules": [
+      { "id": "age_55", "label_ca": "Edat ≥ 55 anys (amb trauma/caiguda)", "label_es": "Edad ≥ 55 años (con trauma/caída)" },
+      { "id": "isolated_patella", "label_ca": "Dolor aïllat a la ròtula", "label_es": "Dolor aislado en rótula" },
+      { "id": "fibular_head", "label_ca": "Dolor al cap del peroné", "label_es": "Dolor en cabeza de peroné" },
+      { "id": "cannot_flex_90", "label_ca": "Incapacitat per flexionar el genoll a 90°", "label_es": "Incapacidad para flexionar la rodilla a 90°" },
+      { "id": "cannot_walk_4_steps", "label_ca": "Incapacitat de fer 4 passos (càrrega immediata)", "label_es": "Incapacidad de dar 4 pasos (carga inmediata)" }
+    ],
+    "wells_dvt_triggers": [
+      { "id": "calf_swelling_3cm", "label_ca": "Edema unilateral pantorrilla > 3 cm", "label_es": "Edema unilateral pantorrilla > 3 cm" },
+      { "id": "warmth_erythema_deep_pain", "label_ca": "Calor, eritema i dolor gemel·lar profund", "label_es": "Calor, eritema y dolor gemelar profundo" },
+      { "id": "immobilization_surgery_cancer", "label_ca": "Immobilització / viatge / cirurgia / neoplàsia", "label_es": "Inmovilización / viaje / cirugía / neoplasia" },
+      { "id": "distal_cold_no_pulse", "label_ca": "Fredor distal o absència de polsos (isquèmia)", "label_es": "Frialdad distal o ausencia de pulsos (isquemia)" }
+    ],
+    "fisioapic_exclusions": [
+      { "id": "trauma_acute_or_sequelae", "label_ca": "Traumatisme directe/indirecte agut o amb seqüela/inestabilitat persistent", "label_es": "Traumatismo directo/indirecto agudo o con secuela/inestabilidad persistente" },
+      { "id": "active_effusion_warmth", "label_ca": "Vessament actiu o calor local", "label_es": "Derrame activo o calor local" },
+      { "id": "true_meniscal_lock", "label_ca": "Bloqueig mecànic meniscal veritable", "label_es": "Bloqueo mecánico meniscal verdadero" },
+      { "id": "acute_prepatellar_bursitis", "label_ca": "Bursitis prepatel·lar aguda", "label_es": "Bursitis prepatelar aguda" },
+      { "id": "recent_prosthesis", "label_ca": "Pròtesi recent (Z96.64/65)", "label_es": "Prótesis reciente (Z96.64/65)" },
+      { "id": "mri_bone_edema_condro4", "label_ca": "Edema ossi subcondral o condropatia IV a la RMN", "label_es": "Edema óseo subcondral o condropatía IV en RMN" },
+      { "id": "inflammatory_arthropathy", "label_ca": "Artropatia inflamatòria (rigidesa matinal >45–60 min / ASAS)", "label_es": "Artropatía inflamatoria (rigidez matinal >45–60 min / ASAS)" }
+    ]
+  },
+  "womac_questionnaire": {
+    "id": "WOMAC_24_RAW_96",
+    "max_score": 96,
+    "note_ca": "24 ítems (0–4): Dolor (5: 0–20) + Rigidesa (2: 0–8) + Funció (17: 0–68). Bruts: ≤23 (.1 òptim), 24–35 (.2 baix assumible), 36–47 (.2 alt SR), ≥48 (.3 exclusió directa APiC).",
+    "note_es": "24 ítems (0–4): Dolor (5: 0–20) + Rigidez (2: 0–8) + Función (17: 0–68). Brutos: ≤23 (.1 óptimo), 24–35 (.2 bajo asumible), 36–47 (.2 alto SR), ≥48 (.3 exclusión directa APiC).",
+    "scale_labels": [
+      { "value": 0, "ca": "0 · Cap", "es": "0 · Ninguno" },
+      { "value": 1, "ca": "1 · Poc", "es": "1 · Poco" },
+      { "value": 2, "ca": "2 · Bastant", "es": "2 · Bastante" },
+      { "value": 3, "ca": "3 · Molt", "es": "3 · Mucho" },
+      { "value": 4, "ca": "4 · Moltíssim", "es": "4 · Muchísimo" }
+    ],
+    "items": [
+      { "id": 1, "subscale": "pain", "ca": "Dolor 1. Caminant en terreny pla", "es": "Dolor 1. Al andar por terreno llano" },
+      { "id": 2, "subscale": "pain", "ca": "Dolor 2. Pujant o baixant escales", "es": "Dolor 2. Al subir o bajar escaleras" },
+      { "id": 3, "subscale": "pain", "ca": "Dolor 3. A la nit al llit", "es": "Dolor 3. Por la noche en la cama" },
+      { "id": 4, "subscale": "pain", "ca": "Dolor 4. Assegut o estirat", "es": "Dolor 4. Al estar sentado o tumbado" },
+      { "id": 5, "subscale": "pain", "ca": "Dolor 5. Dempeus", "es": "Dolor 5. Al estar de pie" },
+      { "id": 6, "subscale": "stiffness", "ca": "Rigidesa 6. Al despertar al matí", "es": "Rigidez 6. Al despertarse por la mañana" },
+      { "id": 7, "subscale": "stiffness", "ca": "Rigidesa 7. Després d'estar assegut, estirat o descansar durant el dia", "es": "Rigidez 7. Tras estar sentado, tumbado o descansar durante el día" },
+      { "id": 8, "subscale": "function", "ca": "Funció 8. Baixar escales", "es": "Función 8. Bajar escaleras" },
+      { "id": 9, "subscale": "function", "ca": "Funció 9. Pujar escales", "es": "Función 9. Subir escaleras" },
+      { "id": 10, "subscale": "function", "ca": "Funció 10. Aixecar-se després d'estar assegut", "es": "Función 10. Levantarse después de estar sentado" },
+      { "id": 11, "subscale": "function", "ca": "Funció 11. Estar dempeus", "es": "Función 11. Estar de pie" },
+      { "id": 12, "subscale": "function", "ca": "Funció 12. Ajupir-se cap a terra", "es": "Función 12. Agacharse para coger algo del suelo" },
+      { "id": 13, "subscale": "function", "ca": "Funció 13. Caminar per terreny pla", "es": "Función 13. Andar por terreno llano" },
+      { "id": 14, "subscale": "function", "ca": "Funció 14. Entrar o sortir d'un cotxe", "es": "Función 14. Entrar o salir de un coche" },
+      { "id": 15, "subscale": "function", "ca": "Funció 15. Anar a comprar", "es": "Función 15. Ir de compras" },
+      { "id": 16, "subscale": "function", "ca": "Funció 16. Posar-se els mitjons o les mitges", "es": "Función 16. Ponerse las medias o calcetines" },
+      { "id": 17, "subscale": "function", "ca": "Funció 17. Aixecar-se del llit", "es": "Función 17. Levantarse de la cama" },
+      { "id": 18, "subscale": "function", "ca": "Funció 18. Treure's els mitjons o les mitges", "es": "Función 18. Quitarse las medias o calcetines" },
+      { "id": 19, "subscale": "function", "ca": "Funció 19. Estar estirat al llit", "es": "Función 19. Estar tumbado en la cama" },
+      { "id": 20, "subscale": "function", "ca": "Funció 20. Entrar o sortir de la dutxa/banyera", "es": "Función 20. Entrar o salir de la ducha/bañera" },
+      { "id": 21, "subscale": "function", "ca": "Funció 21. Estar assegut", "es": "Función 21. Estar sentado" },
+      { "id": 22, "subscale": "function", "ca": "Funció 22. Asseure's i aixecar-se del vàter", "es": "Función 22. Sentarse y levantarse del retrete" },
+      { "id": 23, "subscale": "function", "ca": "Funció 23. Tasques domèstiques pesades", "es": "Función 23. Tareas domésticas pesadas" },
+      { "id": 24, "subscale": "function", "ca": "Funció 24. Tasques domèstiques lleugeres", "es": "Función 24. Tareas domésticas ligeras" }
+    ]
+  },
+  "flags": {
+    "yellow_myths": [
+      { "id": "bone_on_bone", "label_ca": "Mite «os amb os» / desgast irreversible", "label_es": "Mito «hueso con hueso» / desgaste irreversible" },
+      { "id": "exercise_wears_cartilage", "label_ca": "Por que l'exercici desgasti el cartílag", "label_es": "Miedo a que el ejercicio desgaste el cartílago" },
+      { "id": "boom_and_bust", "label_ca": "Patró boom-and-bust o catastrofisme", "label_es": "Patrón boom-and-bust o catastrofismo" }
+    ],
+    "pink_flags": [
+      { "id": "preserved_capacity", "label_ca": "Capacitat funcional conservada i confiança en el moviment", "label_es": "Capacidad funcional conservada y confianza en el movimiento" },
+      { "id": "active_social_support", "label_ca": "Suport social i adherència a l'exercici", "label_es": "Apoyo social y adherencia al ejercicio" }
+    ]
+  },
+  "choosing_wisely_and_bsa": {
+    "three_harms_ca": [
+      "1. Medicalització / etiquetatge nocebo per troballes incidentals.",
+      "2. Cascada diagnòstica i procediments innecessaris (p. ex. artroscòpia en OA/LMD sense bloqueig).",
+      "3. Costos i retard del tractament actiu."
+    ],
+    "three_harms_es": [
+      "1. Medicalización / etiquetado nocebo por hallazgos incidentales.",
+      "2. Cascada diagnóstica y procedimientos innecesarios (p. ej. artroscopia en OA/LMD sin bloqueo).",
+      "3. Costes y retraso del tratamiento activo."
+    ],
+    "no_routine_image_ca": "No demanar RX/RM rutinària en OA típica (NICE), DFP ni dolor atraumàtic sense banderes vermelles.",
+    "no_routine_image_es": "No pedir RX/RM rutinaria en OA típica (NICE), DFP ni dolor atraumático sin red flags.",
+    "bsa_2026_hip_cot": {
+      "label_ca": "Protocol BSA 2026 previ a COT maluc (OC AD00001)",
+      "label_es": "Protocolo BSA 2026 previo a COT cadera (OC AD00001)",
+      "requirements_ca": [
+        "RX pelvis en càrrega.",
+        "RX axial de maluc.",
+        "Maneig farmacològic i rehabilitador previ."
+      ],
+      "requirements_es": [
+        "RX pelvis en carga.",
+        "RX axial de cadera.",
+        "Manejo farmacológico y rehabilitador previo."
+      ]
+    }
+  },
+  "cim10_options": [
+    { "code": "M17", "fisioapic_basic": true, "joint": "knee", "label_ca": "M17 · Gonartrosi (cartera bàsica FisioAPiC)", "label_es": "M17 · Gonartrosis (cartera básica FisioAPiC)" },
+    { "code": "M16", "fisioapic_basic": true, "joint": "hip", "label_ca": "M16 · Coxartrosi (cartera bàsica FisioAPiC)", "label_es": "M16 · Coxartrosis (cartera básica FisioAPiC)" },
+    { "code": "M22", "fisioapic_basic": true, "joint": "knee", "label_ca": "M22 · Trastorn femoropatel·lar / DFP (cartera bàsica FisioAPiC)", "label_es": "M22 · Trastorno femoropatelar / DFP (cartera básica FisioAPiC)" },
+    { "code": "M70.6", "fisioapic_basic": true, "joint": "hip", "label_ca": "M70.6 · Bursitis trocantèria / GTPS (cartera bàsica FisioAPiC)", "label_es": "M70.6 · Bursitis trocantérea / GTPS (cartera básica FisioAPiC)" },
+    { "code": "M23.2", "fisioapic_basic": false, "joint": "knee", "label_ca": "M23.2 · Lesió meniscal (fora de FisioAPiC)", "label_es": "M23.2 · Lesión meniscal (fuera de FisioAPiC)" },
+    { "code": "M76.5", "fisioapic_basic": false, "joint": "knee", "label_ca": "M76.5 · Tendinopatia rotuliana (fora de FisioAPiC)", "label_es": "M76.5 · Tendinopatía rotuliana (fuera de FisioAPiC)" },
+    { "code": "M76.3", "fisioapic_basic": false, "joint": "knee", "label_ca": "M76.3 · Síndrome banda iliotibial (fora de FisioAPiC)", "label_es": "M76.3 · Síndrome banda iliotibial (fuera de FisioAPiC)" },
+    { "code": "Z96.64/65", "fisioapic_basic": false, "joint": "mixed", "label_ca": "Z96.64/65 · Pròtesi de maluc/genoll (fora de FisioAPiC → SR)", "label_es": "Z96.64/65 · Prótesis de cadera/rodilla (fuera de FisioAPiC → SR)" }
+  ],
+  "taula_3_catsalut": {
+    "note_ca": "Mateixa Taula 3 CatSalut (6–19 pts) + Regla d'Or que Lumbar/Espatlla/Cervical.",
+    "note_es": "Misma Taula 3 CatSalut (6–19 pts) + Regla de Oro que Lumbar/Hombro/Cervical.",
+    "dimensions": [
+      {
+        "key": "expertise",
+        "label_ca": "Perícia / especialització",
+        "label_es": "Pericia / especialización",
+        "options": [
+          { "value": 1, "label_ca": "1 · Bàsica / general AP", "label_es": "1 · Básica / general AP" },
+          { "value": 2, "label_ca": "2 · Específica", "label_es": "2 · Específica" },
+          { "value": 3, "label_ca": "3 · Alta especialització", "label_es": "3 · Alta especialización" }
+        ]
+      },
+      {
+        "key": "profiles",
+        "label_ca": "Perfils professionals",
+        "label_es": "Perfiles profesionales",
+        "options": [
+          { "value": 1, "label_ca": "1 · 1 perfil", "label_es": "1 · 1 perfil" },
+          { "value": 2, "label_ca": "2 · 2 perfils", "label_es": "2 · 2 perfiles" },
+          { "value": 3, "label_ca": "3 · ≥3 perfils", "label_es": "3 · ≥3 perfiles" }
+        ]
+      },
+      {
+        "key": "equipment",
+        "label_ca": "Equipament",
+        "label_es": "Equipamiento",
+        "options": [
+          { "value": 1, "label_ca": "1 · Equip general", "label_es": "1 · Equipo general" },
+          { "value": 2, "label_ca": "2 · Específic", "label_es": "2 · Específico" },
+          { "value": 3, "label_ca": "3 · Alta tecnologia", "label_es": "3 · Alta tecnología" }
+        ]
+      },
+      {
+        "key": "modality",
+        "label_ca": "Modalitat",
+        "label_es": "Modalidad",
+        "options": [
+          { "value": 1, "label_ca": "1 · No presencial", "label_es": "1 · No presencial" },
+          { "value": 2, "label_ca": "2 · Mixta", "label_es": "2 · Mixta" },
+          { "value": 3, "label_ca": "3 · Presencial", "label_es": "3 · Presencial" }
+        ]
+      },
+      {
+        "key": "intensityHours",
+        "label_ca": "Intensitat / hores",
+        "label_es": "Intensidad / horas",
+        "options": [
+          { "value": 1, "label_ca": "1 · ≤15 h (6–8 ses.)", "label_es": "1 · ≤15 h (6–8 ses.)" },
+          { "value": 2, "label_ca": "2 · 16–30 h", "label_es": "2 · 16–30 h" },
+          { "value": 3, "label_ca": "3 · 31–45 h", "label_es": "3 · 31–45 h" },
+          { "value": 4, "label_ca": "4 · >45 h", "label_es": "4 · >45 h" }
+        ]
+      },
+      {
+        "key": "format",
+        "label_ca": "Format",
+        "label_es": "Formato",
+        "options": [
+          { "value": 1, "label_ca": "1 · Grupal", "label_es": "1 · Grupal" },
+          { "value": 2, "label_ca": "2 · Mixt", "label_es": "2 · Mixto" },
+          { "value": 3, "label_ca": "3 · Individual", "label_es": "3 · Individual" }
+        ]
+      }
+    ]
+  },
+  "communication_scripts_nocebo_free": {
+    "cartilage_sponge_ca": "Desactivar mite «os amb os / desgast irreversible». El cartílag actua com una esponja que necessita moviment i càrrega gradual per nodrir-se.",
+    "cartilage_sponge_es": "Desactivar mito «hueso con hueso / desgaste irreversible». El cartílago actúa como una esponja que necesita movimiento y carga gradual para nutrirse.",
+    "walk_fractioning_ca": "Fraccionar caminades per apagar el brot nocturn i evitar patrons boom-and-bust.",
+    "walk_fractioning_es": "Fraccionar caminatas para apagar el brote nocturno y evitar patrones boom-and-bust.",
+    "peace_and_love_ca": "En quadre agut/subagut (<6 setm.) sense banderes vermelles ni criteris COT: maneig actiu EAP seguint PEACE & LOVE.",
+    "peace_and_love_es": "En cuadro agudo/subagudo (<6 sem) sin red flags ni criterios COT: manejo activo EAP siguiendo PEACE & LOVE."
+  },
+  "discharge_criteria_sefid": {
+    "ca": "Alta funcional (SEFID): funció demostrable (no només dolor/temps), estabilitat 24 h sense vessament, LSI ≥90% (DFP/esport), millora ≥MCID (WOMAC/KOOS/AKPS/PSFS), alta autoeficàcia (PSEQ) i manteniment 1–2 d/setm.",
+    "es": "Alta funcional (SEFID): función demostrable (no solo dolor/tiempo), estabilidad 24 h sin derrame, LSI ≥90% (DFP/deporte), mejora ≥MCID (WOMAC/KOOS/AKPS/PSFS), alta autoeficacia (PSEQ) y mantenimiento 1–2 d/sem."
+  }
+}

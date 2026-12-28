@@ -1,0 +1,227 @@
+{
+  "id": "EEII_KNEE_SCHEMA_V1",
+  "region": "knee",
+  "layering_concept": [
+    { "layer": 1, "ca": "Capa 1 — Dinàmica i proximal: marxa, alineació, Single-Leg Squat / Step-down, frontissa maluc, lumbar i sacroilíaca (Laslett si dolor posterior/gluti).", "es": "Capa 1 — Dinámica y proximal: marcha, alineación, Single-Leg Squat / Step-down, bisagra cadera, lumbar y sacroilíaca (Laslett si dolor posterior/glúteo)." },
+    { "layer": 2, "ca": "Capa 2 — Extraarticular i tendinosa: palpació selectiva, força (MRC / HHD LSI), dorsiflexió turmell (WBLT), càrrega tendinosa progressiva.", "es": "Capa 2 — Extraarticular y tendinosa: palpación selectiva, fuerza (MRC / HHD LSI), dorsiflexión tobillo (WBLT), carga tendinosa progresiva." },
+    { "layer": 3, "ca": "Capa 3 — Articular / capsular / lligamentosa / meniscal: Sweep test (vessament), goniometria bilateral (extensió terminal 0° i flexió), joc articular i proves específiques.", "es": "Capa 3 — Articular / capsular / ligamentosa / meniscal: Sweep test (derrame), goniometría bilateral (extensión terminal 0° y flexión), juego articular y pruebas específicas." },
+    { "layer": 4, "ca": "Capa 4 — Alta provocació al final: ometre estrès lligamentós/meniscal agressiu si fase aguda o bloqueig.", "es": "Capa 4 — Alta provocación al final: omitir estrés ligamentoso/meniscal agresivo si fase aguda o bloqueo." }
+  ],
+  "tests_and_clusters": [
+    {
+      "id": "nice_ng226",
+      "entity": "OA rodilla (M17)",
+      "name_ca": "NICE NG226 (≥45 anys + dolor activitat + rigidesa ≤30 min)",
+      "name_es": "NICE NG226 (≥45 años + dolor actividad + rigidez ≤30 min)",
+      "metrics": "Sn 0.84 · Sp 0.85 · LR+ 5.60 · LR- 0.19 (AUC 0.85)",
+      "badge_tone": "high",
+      "badge_ca": "Alta · Diagnòstic clínic sense RX rutinària",
+      "badge_es": "Alta · Diagnóstico clínico sin RX rutinaria"
+    },
+    {
+      "id": "nice_modified",
+      "entity": "OA rodilla (M17)",
+      "name_ca": "NICE Modificat",
+      "name_es": "NICE Modificado",
+      "metrics": "Sn 0.89 · Sp 0.85 · LR+ 5.93 · LR- 0.13 (AUC 0.87)",
+      "badge_tone": "high",
+      "badge_ca": "Alta",
+      "badge_es": "Alta"
+    },
+    {
+      "id": "decary_cluster",
+      "entity": "OA rodilla (M17)",
+      "name_ca": "Clúster de Décary (edat + IMC + malalineació + crepitació + falta extensió passiva)",
+      "name_es": "Clúster de Décary (edad + IMC + malalineación + crepitación + falta extensión pasiva)",
+      "metrics": "LR+ 13.6 (6.5–28.4) · LR- 0.11 (0.06–0.20)",
+      "badge_tone": "high",
+      "badge_ca": "Alta (Referència)",
+      "badge_es": "Alta (Referencia)"
+    },
+    {
+      "id": "squat_dfp",
+      "entity": "DFP (M22)",
+      "name_ca": "Test de Sentadilla (Squat) + Step-down + checklist Herrington (0–10)",
+      "name_es": "Test de Sentadilla (Squat) + Step-down + checklist Herrington (0–10)",
+      "metrics": "Sn 91–94% · Sp 46–50% · LR- ~0.15–0.20",
+      "badge_tone": "high",
+      "badge_ca": "Alta sensibilitat",
+      "badge_es": "Alta sensibilidad"
+    },
+    {
+      "id": "akpp_test",
+      "entity": "DFP (M22)",
+      "name_ca": "Anterior Knee Pain Provocation Test (unipodal 60°, 45 s; tall ≥1.25/10)",
+      "name_es": "Anterior Knee Pain Provocation Test (unipodal 60°, 45 s; corte ≥1.25/10)",
+      "metrics": "Sn 82% · Sp 89% · LR+ 7.6",
+      "badge_tone": "moderate",
+      "badge_ca": "Monitor funcional (no discrimina DFP/TR/Osgood)",
+      "badge_es": "Monitor funcional (no discrimina DFP/TR/Osgood)"
+    },
+    {
+      "id": "clarke_sign",
+      "entity": "DFP (M22)",
+      "name_ca": "Signe de Clarke (Patellar Grind)",
+      "name_es": "Signo de Clarke (Patellar Grind)",
+      "metrics": "Sn 28–48% · Sp 67–75% · LR+ ~1.5",
+      "badge_tone": "red",
+      "badge_ca": "Desaconsellat aïllat (falsos positius)",
+      "badge_es": "Desaconsejado aislado (falsos positivos)"
+    },
+    {
+      "id": "royal_london_hospital",
+      "entity": "TR (M76.5)",
+      "name_ca": "Royal London Hospital (+ palpació pol inf. + SLDS 25° + Hoefus Hoffa)",
+      "name_es": "Royal London Hospital (+ palpación polo inf. + SLDS 25° + Hoefus Hoffa)",
+      "metrics": "Sn 88% · Sp 98% (n=30)",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat (diferencia TR de Hoffa)",
+      "badge_es": "Moderado (diferencia TR de Hoffa)"
+    },
+    {
+      "id": "moving_patellar_apprehension",
+      "entity": "Inestabilidad rotuliana",
+      "name_ca": "Moving Patellar Apprehension Test",
+      "name_es": "Moving Patellar Apprehension Test",
+      "metrics": "Sn 100% · Sp 88.4% (estudi únic)",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat (sense validació externa)",
+      "badge_es": "Moderado (sin validación externa)"
+    },
+    {
+      "id": "joint_line_palpation",
+      "entity": "Menisco (M23.2)",
+      "name_ca": "Palpació interlínea (Smith 2015)",
+      "name_es": "Palpación interlínea (Smith 2015)",
+      "metrics": "Sn 83% · Sp 83%",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat (millor prova aïllada)",
+      "badge_es": "Moderado (mejor prueba aislada)"
+    },
+    {
+      "id": "thessaly_20",
+      "entity": "Menisco (M23.2)",
+      "name_ca": "Thessaly 20° (revisió 2015)",
+      "name_es": "Thessaly 20° (revisión 2015)",
+      "metrics": "Sn 64% · Sp 53%",
+      "badge_tone": "limited",
+      "badge_ca": "Limitat aïllat",
+      "badge_es": "Limitado aislado"
+    },
+    {
+      "id": "lowery_cluster",
+      "entity": "Menisco (M23.2)",
+      "name_ca": "Clúster Lowery / combinat (McMurray + Thessaly + interlínea + hiperflexió)",
+      "name_es": "Clúster Lowery / combinado (McMurray + Thessaly + interlínea + hiperflexión)",
+      "metrics": "Sn 70–85% · Sp 75–90% · LR+ >3–5 (≥3+)",
+      "badge_tone": "moderate",
+      "badge_ca": "Preferir clúster (Finochietto sense validació)",
+      "badge_es": "Preferir clúster (Finochietto sin validación)"
+    },
+    {
+      "id": "kastelein_lcm",
+      "entity": "LCM",
+      "name_ca": "Clúster Kastelein 2008 (dolor/laxitud valg 30°)",
+      "name_es": "Clúster Kastelein 2008 (dolor/laxitud valgo 30°)",
+      "metrics": "Dolor: Sn 78%, Sp 67%, LR+ 4.8 · Laxitud: Sn 91%, Sp 49% (+ LR+ 6.4)",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat (útil per descartar)",
+      "badge_es": "Moderado (útil para descartar)"
+    },
+    {
+      "id": "varus_stress_lcl",
+      "entity": "LCL",
+      "name_ca": "Estrès en var",
+      "name_es": "Estrés en varo",
+      "metrics": "Sn 25% · Sp no reportada",
+      "badge_tone": "limited",
+      "badge_ca": "Dèbil",
+      "badge_es": "Débil"
+    },
+    {
+      "id": "pivot_shift_lca",
+      "entity": "LCA",
+      "name_ca": "Pivot-Shift (Benjaminse 2006)",
+      "name_es": "Pivot-Shift (Benjaminse 2006)",
+      "metrics": "Sn 24% · Sp 98%",
+      "badge_tone": "moderate",
+      "badge_ca": "Alta especificitat",
+      "badge_es": "Alta especificidad"
+    },
+    {
+      "id": "lever_sign_lelli",
+      "entity": "LCA",
+      "name_ca": "Lever Sign (Lelli)",
+      "name_es": "Lever Sign (Lelli)",
+      "metrics": "Sn 94% despert / 98% anestesiat (estudi fundador esbiaixat)",
+      "badge_tone": "limited",
+      "badge_ca": "Biaix reportat",
+      "badge_es": "Sesgo reportado"
+    },
+    {
+      "id": "quadriceps_active_lcp",
+      "entity": "LCP / PLC",
+      "name_ca": "Quadriceps Active / Reverse Pivot-Shift / Dial Test",
+      "name_es": "Quadriceps Active / Reverse Pivot-Shift / Dial Test",
+      "metrics": "Quad Active Sn 53%, Sp 98% · Rev. Pivot Sn 26%, Sp 95% · Dial intra 0.83–0.89 / inter 0.74–0.83 (validesa desconeguda)",
+      "badge_tone": "moderate",
+      "badge_ca": "Confirmació LCP (Dial validesa desconeguda)",
+      "badge_es": "Confirmación LCP (Dial validez desconocida)"
+    },
+    {
+      "id": "noble_compression_sbit",
+      "entity": "SBIT (M76.3)",
+      "name_ca": "Compressió de Noble + història clínica (2–3 cm proximal epicòndil lat. a ~30°)",
+      "name_es": "Compresión de Noble + historia clínica (2–3 cm proximal epicóndilo lat. a ~30°)",
+      "metrics": "Precisió limitada (per exclusió)",
+      "badge_tone": "limited",
+      "badge_ca": "Limitat (model compressiu)",
+      "badge_es": "Limitado (modelo compresivo)"
+    }
+  ],
+  "differential_diagnosis": [
+    { "id": "hoffa", "ca": "Greix de Hoffa (dolor empitjora en extensió; Hoefus)", "es": "Grasa de Hoffa (dolor empeora en extensión; Hoefus)" },
+    { "id": "plica", "ca": "Plica suprapatel·lar", "es": "Plica suprapatelar" },
+    { "id": "pes_anserinus", "ca": "Pes anserinus (3–5 cm distal interlínea medial)", "es": "Pes anserinus (3–5 cm distal interlínea medial)" },
+    { "id": "apophysitis", "ca": "Osgood-Schlatter / Sinding-Larsen-Johansson", "es": "Osgood-Schlatter / Sinding-Larsen-Johansson" },
+    { "id": "hip_referred", "ca": "Dolor referit de maluc (cribratge creuat FADIR/FABER)", "es": "Dolor referido de cadera (cribado cruzado FADIR/FABER)" },
+    { "id": "radiculopathy_l3_l4", "ca": "Radiculopatia L3–L4 (Prone Knee Bend, ROT rotulià)", "es": "Radiculopatía L3–L4 (Prone Knee Bend, ROT rotuliano)" }
+  ],
+  "phenotype_protocols": [
+    {
+      "id": "OA_KNEE",
+      "title_ca": "OA genoll (GLA:D / OARSI / PEAK)",
+      "title_es": "OA rodilla (GLA:D / OARSI / PEAK)",
+      "detail_ca": "Bandes vermell→verd→blau→negre. Força 2–3 d/setm., 60–80% 1RM, RPE 7–8/10, 3–4×8–12 + 150 min/setm. aeròbic (≥8–12 setm. → manteniment 1–2 d/setm.). NO artroscòpia de neteja en OA/LMD sense bloqueig.",
+      "detail_es": "Bandas rojo→verde→azul→negro. Fuerza 2–3 d/sem, 60–80% 1RM, RPE 7–8/10, 3–4×8–12 + 150 min/sem aeróbico (≥8–12 sem → mantenimiento 1–2 d/sem). NO artroscopia de limpieza en OA/LMD sin bloqueo."
+    },
+    {
+      "id": "DFP",
+      "title_ca": "DFP (JOSPT / frontissa genoll)",
+      "title_es": "DFP (JOSPT / bisagra de rodilla)",
+      "detail_ca": "Força combinada maluc + genoll 3 d/setm. (RPE 7–8/10), trencar signe del cinema cada 45–60 min, WBLT si rigidesa turmell, evitar boom-and-bust.",
+      "detail_es": "Fuerza combinada cadera + rodilla 3 d/sem (RPE 7–8/10), romper signo del cine cada 45–60 min, WBLT si rigidez tobillo, evitar boom-and-bust."
+    },
+    {
+      "id": "TR_PTLE",
+      "title_ca": "Tendinopatia rotuliana (PTLE, Breda 2021 / Malliaras)",
+      "title_es": "Tendinopatía rotuliana (PTLE, Breda 2021 / Malliaras)",
+      "detail_ca": "4 etapes: (1) Isomètrics 70% MVC (5×45 s) → (2) Isotònics HSR cada 48 h (15RM→6RM, 3-0-3) → (3) Emmagatzematge energia (màx. 3/setm.) → (4) Retorn esportiu (SLDS 25° diari monitor 24 h).",
+      "detail_es": "4 etapas: (1) Isométricos 70% MVC (5×45 s) → (2) Isotónicos HSR cada 48 h (15RM→6RM, 3-0-3) → (3) Almacenamiento energía (máx. 3/sem) → (4) Retorno deportivo (SLDS 25° diario monitor 24 h)."
+    },
+    {
+      "id": "LMD",
+      "title_ca": "LMD (ESSKA 2024/2025)",
+      "title_es": "LMD (ESSKA 2024/2025)",
+      "detail_ca": "2–3 d/setm., 8–12 setmanes (ROM, força i control unipodal).",
+      "detail_es": "2–3 d/sem, 8–12 semanas (ROM, fuerza y control unipodal)."
+    },
+    {
+      "id": "SBIT",
+      "title_ca": "SBIT (M76.3)",
+      "title_es": "SBIT (M76.3)",
+      "detail_ca": "Força gluti mitjà/major i quàdriceps 3 d/setm., cadència cursa (+5–10%), pla abans de baixades. Evitar estirament agressiu BIT.",
+      "detail_es": "Fuerza glúteo medio/mayor y cuádriceps 3 d/sem, cadencia carrera (+5–10%), llano antes de descensos. Evitar estiramiento agresivo BIT."
+    }
+  ]
+}

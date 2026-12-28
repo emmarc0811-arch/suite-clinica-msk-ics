@@ -1,0 +1,114 @@
+{
+  "id": "EEII_HIP_SCHEMA_V1",
+  "region": "hip",
+  "layering_concept": [
+    { "layer": 1, "ca": "Capa 1 — Dinàmica i proximal: marxa, Trendelenburg, frontissa maluc, cribratge creuat lumbar L4–S1 i sacroilíaca (clúster Laslett).", "es": "Capa 1 — Dinámica y proximal: marcha, Trendelenburg, bisagra cadera, cribado cruzado lumbar L4–S1 y sacroilíaca (clúster Laslett)." },
+    { "layer": 2, "ca": "Capa 2 — Extraarticular i tendinosa: palpació trocànter major (rellotge Falvey), força abductors/aductors (Copenhagen Squeeze / HHD).", "es": "Capa 2 — Extraarticular y tendinosa: palpación trocánter mayor (reloj Falvey), fuerza abductores/aductores (Copenhagen Squeeze / HHD)." },
+    { "layer": 3, "ca": "Capa 3 — Articular / capsular: goniometria bilateral (flexió ≥95° i rotació interna), FADDIR/FABER, FPAW.", "es": "Capa 3 — Articular / capsular: goniometría bilateral (flexión ≥95° y rotación interna), FADDIR/FABER, FPAW." },
+    { "layer": 4, "ca": "Capa 4 — Alta provocació / càrrega al final: evitar provocació intensa en sospita fractura d'estrès o avulsió.", "es": "Capa 4 — Alta provocación / carga al final: evitar provocación intensa en sospecha de fractura de estrés o avulsión." }
+  ],
+  "tests_and_clusters": [
+    {
+      "id": "coxarthrosis_capsular",
+      "entity": "Coxartrosis (M16)",
+      "name_ca": "Patró capsular (dolor engonal/anterior, dificultat calçar-se / sortir cotxe, pèrdua RI/flexió)",
+      "name_es": "Patrón capsular (dolor ingle/anterior, dificultad calzarse / salir coche, pérdida RI/flexión)",
+      "metrics": "En GTPS calçar-se no acostuma a fer mal",
+      "badge_tone": "high",
+      "badge_ca": "Clínic (diferencial amb GTPS)",
+      "badge_es": "Clínico (diferencial con GTPS)"
+    },
+    {
+      "id": "faddir_fai",
+      "entity": "FAI (Warwick 2016)",
+      "name_ca": "Tríada Warwick (símptomes signe en C + signes + imatge cam/pincer/mixt) · FADDIR (Reiman 2015)",
+      "name_es": "Tríada Warwick (síntomas signo en C + signos + imagen cam/pincer/mixto) · FADDIR (Reiman 2015)",
+      "metrics": "FADDIR: Sn 99% · Sp 5% (McCarthy sense validació)",
+      "badge_tone": "limited",
+      "badge_ca": "Només descarta, no confirma",
+      "badge_es": "Solo descarta, no confirma"
+    },
+    {
+      "id": "fpaw_fai_instab",
+      "entity": "FAI / Inestabilitat",
+      "name_ca": "FPAW (Ranawat 2017)",
+      "name_es": "FPAW (Ranawat 2017)",
+      "metrics": "FAI: Sn 61%, Sp 56% · Inestabilitat: Sn 67%, Sp 70%",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat",
+      "badge_es": "Moderado"
+    },
+    {
+      "id": "heer_ab_heer",
+      "entity": "Displasia / Microinestabilidad",
+      "name_ca": "Beighton + HEER / AB-HEER (2017)",
+      "name_es": "Beighton + HEER / AB-HEER (2017)",
+      "metrics": "HEER: Sn 71%, Sp 85.1% · AB-HEER: Sn 80.6%, Sp 89.4%",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat (estudis únics; descartar displàsia en dones joves)",
+      "badge_es": "Moderado (estudios únicos; descartar displasia en mujeres jóvenes)"
+    },
+    {
+      "id": "gtps_cluster",
+      "entity": "GTPS (M70.6)",
+      "name_ca": "Palpació trocànter major (rellotge Falvey: med. 12 h, mín. 1 h) + SLS 30 s (≥2/10) + ADD / ADD-R (Grimaldi 2016)",
+      "name_es": "Palpación trocánter mayor (reloj Falvey: med. 12 h, mín. 1 h) + SLS 30 s (≥2/10) + ADD / ADD-R (Grimaldi 2016)",
+      "metrics": "Palpació Sn 80%, Sp 46.7%, LR- 0.43 · ADD Sn 20%, Sp 68.7% · ADD-R Sn 38%, Sp 93.3%",
+      "badge_tone": "high",
+      "badge_ca": "Palpació + ≥1 provocatiu (SLS + confirma)",
+      "badge_es": "Palpación + ≥1 provocativo (SLS + confirma)"
+    },
+    {
+      "id": "copenhagen_squeeze_doha",
+      "entity": "Ingle / Aductores (Doha)",
+      "name_ca": "Classificació Doha + Copenhagen Squeeze Test (Thorborg)",
+      "name_es": "Clasificación Doha + Copenhagen Squeeze Test (Thorborg)",
+      "metrics": "Semàfor: 0–2 verd · 3–5 ambre · >6 vermell",
+      "badge_tone": "moderate",
+      "badge_ca": "Monitor de càrrega/dolor",
+      "badge_es": "Monitor de carga/dolor"
+    },
+    {
+      "id": "hclk_dgs",
+      "entity": "Síndrome glúteo profundo",
+      "name_ca": "HCLK (per exclusió després de lumbar L4–S1 i Laslett SIJ)",
+      "name_es": "HCLK (por exclusión tras lumbar L4–S1 y Laslett SIJ)",
+      "metrics": "Sn 100% · Sp 60% (gold standard poc clar)",
+      "badge_tone": "red",
+      "badge_ca": "Qüestionable (combinar amb Slump/neurodinàmia)",
+      "badge_es": "Cuestionable (combinar con Slump/neurodinamia)"
+    },
+    {
+      "id": "fulcrum_test",
+      "entity": "Fractura estrés fémur",
+      "name_ca": "Fulcrum Test (Reiman 2015)",
+      "name_es": "Fulcrum Test (Reiman 2015)",
+      "metrics": "Sn 88–93% · Sp 13–75%",
+      "badge_tone": "moderate",
+      "badge_ca": "Moderat per excloure (imatge confirma)",
+      "badge_es": "Moderado para excluir (imagen confirma)"
+    }
+  ],
+  "hamstring_tendinopathy": {
+    "progression_ca": "Tendinopatia proximal isquiosural: pont bipodal → unipodal → palanca llarga → pes mort (RDL). Escalfament + dolor 24 h després d'esprint/sedestació/estirament.",
+    "progression_es": "Tendinopatía proximal isquiosural: puente bipodal → unipodal → palanca larga → peso muerto (RDL). Calentamiento + dolor 24 h tras sprint/sedestación/estiramiento.",
+    "ddx_ca": "Avulsió/ruptura aguda (pop), fractura estrès branca isquiàtica, apofisitis, pinçament isquiofemoral.",
+    "ddx_es": "Avulsión/rotura aguda (pop), fractura estrés rama isquiática, apofisitis, pinzamiento isquiofemoral."
+  },
+  "phenotype_protocols": [
+    {
+      "id": "GTPS",
+      "title_ca": "GTPS (M70.6)",
+      "title_es": "GTPS (M70.6)",
+      "detail_ca": "Evitar compressió/adducció (no recolzar-se en un maluc, no creuar cames, coixí entre genolls en dormir de costat) + càrrega progressiva glútia.",
+      "detail_es": "Evitar compresión/aducción (no apoyarse en una cadera, no cruzar piernas, almohada entre rodillas al dormir de lado) + carga progresiva glútea."
+    },
+    {
+      "id": "FAI_EPIC",
+      "title_ca": "FAI (Warwick / EPIC / frontissa de maluc)",
+      "title_es": "FAI (Warwick / EPIC / bisagra de cadera)",
+      "detail_ca": "Educació + EPIC + control pelvià i força glútia/core (p. ex. planxa lateral). Decisions compartides (metaanàlisi M. Reiman, ~35 estudis): ~74% torna a l'esport després de cirurgia, ~57% al mateix nivell i ~17% satisfet al mateix nivell.",
+      "detail_es": "Educación + EPIC + control pélvico y fuerza glútea/core (p. ej. plancha lateral). Decisiones compartidas (metaanálisis M. Reiman, ~35 estudios): ~74% vuelve al deporte tras cirugía, ~57% al mismo nivel y ~17% satisfecho al mismo nivel."
+    }
+  ]
+}
