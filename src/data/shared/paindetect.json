@@ -1,0 +1,187 @@
+{
+  "id": "PAINDETECT_FREYNHAGEN_2006",
+  "version": "1.0.0",
+  "reference": {
+    "authors": "Freynhagen R, Baron R, Gockel U, Tölle TR",
+    "year": 2006,
+    "title": "painDETECT: a new screening questionnaire to identify neuropathic components in patients with back pain",
+    "journal": "Curr Med Res Opin. 2006;22(10):1911-1920",
+    "validation_paper": {
+      "sensitivity": 0.85,
+      "specificity": 0.80,
+      "ppv": 0.83
+    },
+    "validation_digital_logistic": {
+      "sensitivity": 0.84,
+      "specificity": 0.84,
+      "ppv": 0.84,
+      "auc": 0.91
+    }
+  },
+  "scoring": {
+    "min_total": -1,
+    "max_total": 38,
+    "integer_only": true,
+    "components": {
+      "intensity_items_1_to_3": {
+        "scored": false,
+        "range": [0, 10],
+        "note_ca": "Els ítems 1–3 d'intensitat del dolor (actual, màxim, mitjà) són descriptius i NO puntuen.",
+        "note_es": "Los ítems 1–3 de intensidad del dolor (actual, máximo, medio) son descriptivos y NO puntúan."
+      },
+      "sensory_items_7": {
+        "count": 7,
+        "item_min": 0,
+        "item_max": 5,
+        "subtotal_min": 0,
+        "subtotal_max": 35
+      },
+      "course_pattern": {
+        "allowed_scores": [-1, 0, 1],
+        "min": -1,
+        "max": 1
+      },
+      "radiation": {
+        "no": 0,
+        "yes": 2
+      }
+    },
+    "cutoffs": [
+      {
+        "category": "unlikely",
+        "min": -1,
+        "max": 12,
+        "probability_note": "<15%",
+        "label_ca": "Component neuropàtic poc probable (<15%)",
+        "label_es": "Componente neuropático poco probable (<15%)"
+      },
+      {
+        "category": "uncertain",
+        "min": 13,
+        "max": 18,
+        "probability_note": "ambiguo / incierto",
+        "label_ca": "Resultat ambigu / incert (valorar exploració neurològica)",
+        "label_es": "Resultado ambiguo / incierto (valorar exploración neurológica)"
+      },
+      {
+        "category": "likely",
+        "min": 19,
+        "max": 38,
+        "probability_note": ">90%",
+        "label_ca": "Component neuropàtic probable (>90%)",
+        "label_es": "Componente neuropático probable (>90%)"
+      }
+    ]
+  },
+  "intensity_items": [
+    {
+      "id": 1,
+      "scored": false,
+      "min": 0,
+      "max": 10,
+      "text_ca": "Com és d'intens el dolor en aquest moment? (0 = cap dolor, 10 = màxim dolor)",
+      "text_es": "¿Cómo de intenso es el dolor en este momento? (0 = sin dolor, 10 = máximo dolor)"
+    },
+    {
+      "id": 2,
+      "scored": false,
+      "min": 0,
+      "max": 10,
+      "text_ca": "Quina ha estat la màxima intensitat del dolor en les darreres 4 setmanes?",
+      "text_es": "¿Cuál ha sido la máxima intensidad del dolor en las últimas 4 semanas?"
+    },
+    {
+      "id": 3,
+      "scored": false,
+      "min": 0,
+      "max": 10,
+      "text_ca": "Quina ha estat la intensitat mitjana del dolor en les darreres 4 setmanes?",
+      "text_es": "¿Cuál ha sido la intensidad media del dolor en las últimas 4 semanas?"
+    }
+  ],
+  "course_options": [
+    {
+      "id": "persistent_fluctuations",
+      "score": 0,
+      "label_ca": "Dolor persistent amb lleugeres fluctuacions (0 pts)",
+      "label_es": "Dolor persistente con ligeras fluctuaciones (0 pts)"
+    },
+    {
+      "id": "persistent_with_attacks",
+      "score": -1,
+      "label_ca": "Dolor persistent amb atacs de dolor (-1 pt)",
+      "label_es": "Dolor persistente con ataques de dolor (-1 pt)"
+    },
+    {
+      "id": "attacks_without_pain_between",
+      "score": 1,
+      "label_ca": "Atacs de dolor sense dolor entre ells (+1 pt)",
+      "label_es": "Ataques de dolor sin dolor entre ellos (+1 pt)"
+    },
+    {
+      "id": "attacks_with_pain_between",
+      "score": 1,
+      "label_ca": "Atacs de dolor amb dolor entre ells (+1 pt)",
+      "label_es": "Ataques de dolor con dolor entre ellos (+1 pt)"
+    }
+  ],
+  "radiation_options": [
+    {
+      "radiates": false,
+      "score": 0,
+      "label_ca": "No s'irradia a altres zones del cos (0 pts)",
+      "label_es": "No se irradia a otras zonas del cuerpo (0 pts)"
+    },
+    {
+      "radiates": true,
+      "score": 2,
+      "label_ca": "Sí, s'irradia a altres zones del cos (+2 pts)",
+      "label_es": "Sí, se irradia a otras zonas del cuerpo (+2 pts)"
+    }
+  ],
+  "sensory_scale_options": [
+    { "value": 0, "label_ca": "Mai (0)", "label_es": "Nunca (0)" },
+    { "value": 1, "label_ca": "Gairebé mai (1)", "label_es": "Casi nunca (1)" },
+    { "value": 2, "label_ca": "Lleugerament (2)", "label_es": "Ligeramente (2)" },
+    { "value": 3, "label_ca": "Moderadament (3)", "label_es": "Moderadamente (3)" },
+    { "value": 4, "label_ca": "Fortament (4)", "label_es": "Fuertemente (4)" },
+    { "value": 5, "label_ca": "Molt fortament (5)", "label_es": "Muy fuertemente (5)" }
+  ],
+  "sensory_items": [
+    {
+      "id": 1,
+      "text_ca": "Sensació de cremor (p. ex. com ortigues) a la zona del dolor?",
+      "text_es": "¿Sensación de quemazón (p. ej. como ortigas) en la zona del dolor?"
+    },
+    {
+      "id": 2,
+      "text_ca": "Sensació de formigueig o punxades (com agulles o corrent suau)?",
+      "text_es": "¿Sensación de hormigueo o pinchazos (como agujas o corriente suave)?"
+    },
+    {
+      "id": 3,
+      "text_ca": "El frec suau (roba, llençols) a la zona és dolorós (al·lodínia)?",
+      "text_es": "¿El roce ligero (ropa, sábanas) en la zona resulta doloroso (alodinia)?"
+    },
+    {
+      "id": 4,
+      "text_ca": "Té atacs sobtats de dolor com descàrregues elèctriques?",
+      "text_es": "¿Tiene ataques súbitos de dolor como descargas eléctricas?"
+    },
+    {
+      "id": 5,
+      "text_ca": "El fred o la calor (aigua de la dutxa) a la zona desencadenen dolor?",
+      "text_es": "¿El frío o el calor (agua de la ducha) en la zona desencadenan dolor?"
+    },
+    {
+      "id": 6,
+      "text_ca": "Nota sensació d’adormiment o entumiment a la zona dolorosa?",
+      "text_es": "¿Nota sensación de adormecimiento o acorchamiento en la zona dolorosa?"
+    },
+    {
+      "id": 7,
+      "text_ca": "Una pressió lleugera amb el dit desencadena dolor a la zona?",
+      "text_es": "¿Una ligera presión con el dedo desencadena dolor en la zona?"
+    }
+  ]
+}

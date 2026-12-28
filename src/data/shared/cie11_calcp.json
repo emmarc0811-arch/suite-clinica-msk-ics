@@ -1,0 +1,443 @@
+{
+  "id": "CIE11_CAL_CP_KORWISI_2021",
+  "version": "1.0.0",
+  "source": "Korwisi et al., PAIN 2021 — Classification Algorithm for Chronic Pain (CAL-CP) · WHO ICD-11 MMS / Foundation",
+  "prerequisites": {
+    "min_duration_months": 3,
+    "min_duration_weeks_exclusive": 12,
+    "if_not_met": {
+      "code": null,
+      "label_ca": "Dolor no crònic (≤ 3 mesos / ≤ 12 setmanes): no aplicar CAL-CP.",
+      "label_es": "Dolor no crónico (≤ 3 meses / ≤ 12 semanas): no aplicar CAL-CP."
+    },
+    "exclusions": {
+      "headache_or_orofacial": {
+        "excluded": true,
+        "redirect_systems": ["ICHD-3", "ICOP", "ICD-11 Coding Tool"],
+        "note_ca": "CAL-CP no és aplicable a cefalea crònica ni dolor orofacial crònic (primari o secundari). Remetre a ICHD-3 (cefalees) o ICOP (orofacial) i cercar a l'ICD-11 Coding Tool.",
+        "note_es": "CAL-CP no es aplicable a cefalea crónica ni dolor orofacial crónico (primario o secundario). Remitir a ICHD-3 (cefaleas) o ICOP (orofacial) y buscar en el ICD-11 Coding Tool."
+      }
+    },
+    "rules": {
+      "multi_condition_ca": "Revisar el mapa corporal després de cada diagnòstic assignat: si resta dolor crònic sense explicar, tornar al tronc inicial per codificar condicions addicionals.",
+      "multi_condition_es": "Revisar el mapa corporal tras cada diagnóstico asignado: si queda dolor crónico sin explicar, volver al tronco inicial para codificar condiciones adicionales.",
+      "secondary_underlying_code_ca": "En tot dolor crònic secundari (MG30.1–MG30.5) cal afegir també el codi CIE-11 de la malaltia subjacent.",
+      "secondary_underlying_code_es": "En todo dolor crónico secundario (MG30.1–MG30.5) se debe añadir también el código CIE-11 de la enfermedad subyacente.",
+      "double_parenting_ca": "Algunes entitats de Nivell 3 tenen doble parentiu (p. ex. SDCR 8D8A.0 a MG30.0 i MG30.2; lesió medul·lar a MG30.50 i MG30.20), però porten un únic codi diagnòstic.",
+      "double_parenting_es": "Algunas entidades de Nivel 3 tienen doble parentesco (p. ej. SDCR 8D8A.0 en MG30.0 y MG30.2; lesión medular en MG30.50 y MG30.20), pero llevan un único código diagnóstico.",
+      "diagnostic_shoreline_ca": "Els diagnòstics es codifiquen fins a 6 dígits (Nivell 2); les entitats més específiques (Nivell 3–4) comparteixen codi de Nivell 2 i es distingeixen mitjançant el seu Foundation ID.",
+      "diagnostic_shoreline_es": "Los diagnósticos se codifican hasta 6 dígitos (Nivel 2); las entidades más específicas (Nivel 3–4) comparten código de Nivel 2 y se distinguen mediante su Foundation ID."
+    }
+  },
+  "who_specifiers": {
+    "timeframe": "last_week",
+    "scale_type": "NRS_0_10",
+    "intensity": {
+      "key": "mean_pain_intensity",
+      "min": 0,
+      "max": 10,
+      "label_ca": "Intensitat mitjana del dolor (darrera setmana, NRS 0–10)",
+      "label_es": "Intensidad media del dolor (última semana, NRS 0–10)"
+    },
+    "temporal_pattern": {
+      "key": "temporal_pattern",
+      "label_ca": "Patró temporal",
+      "label_es": "Patrón temporal",
+      "options": [
+        {
+          "value": "persistent",
+          "label_ca": "Persistent",
+          "label_es": "Persistente"
+        },
+        {
+          "value": "recurrent_pain_free_intervals",
+          "label_ca": "Recurrent amb intervals lliures de dolor",
+          "label_es": "Recurrente con intervalos libres de dolor"
+        },
+        {
+          "value": "persistent_with_superimposed_attacks",
+          "label_ca": "Persistent amb crisis/atacs superposats",
+          "label_es": "Persistente con crisis/ataques superpuestos"
+        }
+      ]
+    },
+    "distress": {
+      "key": "pain_related_distress",
+      "min": 0,
+      "max": 10,
+      "mg30_0_threshold": 3,
+      "label_ca": "Malestar emocional relacionat amb el dolor (distress, NRS 0–10)",
+      "label_es": "Malestar emocional relacionado con el dolor (distress, NRS 0–10)"
+    },
+    "interference": {
+      "key": "pain_related_interference",
+      "min": 0,
+      "max": 10,
+      "mg30_0_threshold": 3,
+      "label_ca": "Interferència funcional relacionada amb el dolor (discapacitat, NRS 0–10)",
+      "label_es": "Interferencia funcional relacionada con el dolor (discapacidad, NRS 0–10)"
+    },
+    "mg30_0_diagnostic_rule": {
+      "operator": "OR",
+      "distress_min": 3,
+      "interference_min": 3,
+      "fallback_codes": ["MG30.Y", "MG30.Z"],
+      "description_ca": "Per classificar com a Dolor Crònic Primari (MG30.0) és obligatori distress ≥ 3 O interferència funcional ≥ 3 (NRS 0–10), a més de no explicar-se millor per un dolor secundari.",
+      "description_es": "Para clasificar como Dolor Crónico Primario (MG30.0) es obligatorio distress ≥ 3 O interferencia funcional ≥ 3 (NRS 0–10), además de no explicarse mejor por un dolor secundario."
+    }
+  },
+  "decision_trunk_level_1": [
+    {
+      "order": 1,
+      "code": "MG30.1",
+      "type": "secondary",
+      "label_ca": "Dolor crònic relacionat amb el càncer",
+      "label_es": "Dolor crónico relacionado con el cáncer",
+      "criteria_ca": "Causat per tumor actiu o tractament oncològic diferent de cirurgia (si postquirúrgic → MG30.2).",
+      "criteria_es": "Causado por tumor activo o tratamiento oncológico distinto de cirugía (si posquirúrgico → MG30.2)."
+    },
+    {
+      "order": 2,
+      "code": "MG30.2",
+      "type": "secondary",
+      "label_ca": "Dolor crònic postquirúrgic o postraumàtic",
+      "label_es": "Dolor crónico posquirúrgico o postraumático",
+      "criteria_ca": "Inici o intensificació després de cirurgia o trauma tissular i localitzat/referit a l'àrea afectada.",
+      "criteria_es": "Inicio o intensificación tras cirugía o trauma tisular y localizado/referido al área afectada."
+    },
+    {
+      "order": 3,
+      "code": "MG30.5",
+      "type": "secondary",
+      "label_ca": "Dolor crònic neuropàtic",
+      "label_es": "Dolor crónico neuropático",
+      "criteria_ca": "Lesió o malaltia rellevant del sistema nerviós somatosensorial (central o perifèric) i distribució neuroanatòmicament plausible.",
+      "criteria_es": "Lesión o enfermedad relevante del sistema nervioso somatosensorial (central o periférico) y distribución neuroanatómicamente plausible."
+    },
+    {
+      "order": 4,
+      "code": "MG30.4",
+      "type": "secondary",
+      "label_ca": "Dolor crònic visceral secundari",
+      "label_es": "Dolor crónico visceral secundario",
+      "criteria_ca": "Disfunció/malaltia d'òrgan intern demostrada mitjançant prova i patró de dolor referit compatible.",
+      "criteria_es": "Disfunción/enfermedad de órgano interno demostrada mediante prueba y patrón de dolor referido compatible."
+    },
+    {
+      "order": 5,
+      "code": "MG30.3",
+      "type": "secondary",
+      "label_ca": "Dolor crònic musculoesquelètic secundari",
+      "label_es": "Dolor crónico musculoesquelético secundario",
+      "criteria_ca": "Dolor articular, ossi, muscular, vertebral o tendinós + malaltia MSK o neurològica amb implicació MSK demostrada.",
+      "criteria_es": "Dolor articular, óseo, muscular, vertebral o tendinoso + enfermedad MSK o neurológica con implicación MSK demostrada."
+    },
+    {
+      "order": 6,
+      "code": "MG30.0",
+      "type": "primary",
+      "requires_who_threshold": true,
+      "label_ca": "Dolor crònic primari",
+      "label_es": "Dolor crónico primario",
+      "criteria_ca": "No s'explica millor per un dolor secundari i compleix distress ≥ 3 O interferència funcional ≥ 3 (sinó valorar MG30.Y / MG30.Z).",
+      "criteria_es": "No se explica mejor por un dolor secundario y cumple distress ≥ 3 O interferencia funcional ≥ 3 (si no, valorar MG30.Y / MG30.Z)."
+    }
+  ],
+  "branches": {
+    "MG30.0": {
+      "code": "MG30.0",
+      "type": "primary",
+      "requires_who_threshold": true,
+      "label_ca": "Dolor crònic primari",
+      "label_es": "Dolor crónico primario",
+      "subtypes": [
+        {
+          "code": "MG30.01",
+          "label_ca": "Dolor crònic generalitzat (Chronic widespread pain)",
+          "label_es": "Dolor crónico generalizado (Chronic widespread pain)",
+          "criteria_ca": "≥ 4 regions corporals (≥ 3 quadrants + esquelet axial).",
+          "criteria_es": "≥ 4 regiones corporales (≥ 3 cuadrantes + esqueleto axial).",
+          "entities": [
+            {
+              "code": "MG30.01",
+              "foundation_id": "236601102",
+              "label_ca": "Síndrome de fibromiàlgia",
+              "label_es": "Síndrome de fibromialgia",
+              "criteria_ca": "Associat a trastorns del son + disfunció cognitiva + símptomes somàtics.",
+              "criteria_es": "Asociado a trastornos del sueño + disfunción cognitiva + síntomas somáticos."
+            }
+          ]
+        },
+        {
+          "code": "MG30.02",
+          "label_ca": "Dolor crònic musculoesquelètic primari",
+          "label_es": "Dolor crónico musculoesquelético primario",
+          "entities": [
+            {
+              "code": "MG30.02",
+              "foundation_id": "1291385632",
+              "region": "lumbar",
+              "label_ca": "Dolor lumbar crònic primari",
+              "label_es": "Dolor lumbar crónico primario"
+            },
+            {
+              "code": "MG30.02",
+              "foundation_id": "2014134682",
+              "region": "cervical",
+              "label_ca": "Dolor cervical crònic primari",
+              "label_es": "Dolor cervical crónico primario"
+            },
+            {
+              "code": "MG30.02",
+              "foundation_id": "642165115",
+              "region": "thoracic",
+              "label_ca": "Dolor toràcic crònic primari",
+              "label_es": "Dolor torácico crónico primario"
+            },
+            {
+              "code": "MG30.02",
+              "foundation_id": "413174579",
+              "region": "extremities",
+              "label_ca": "Dolor crònic primari en extremitats",
+              "label_es": "Dolor crónico primario en extremidades"
+            }
+          ],
+          "other_note_ca": "MG30.02 altre especificat per a altres localitzacions MSK.",
+          "other_note_es": "MG30.02 otro especificado para otras localizaciones MSK."
+        }
+      ],
+      "special_entities": [
+        {
+          "code": "8D8A.0",
+          "label_ca": "Síndrome de Dolor Regional Complex (SDCR / CRPS)",
+          "label_es": "Síndrome de Dolor Regional Complejo (SDCR / CRPS)",
+          "double_parenting": ["MG30.0", "MG30.2"],
+          "diagnostic_criteria": {
+            "name": "Budapest",
+            "min_symptom_categories": 3,
+            "min_sign_categories": 2,
+            "categories": [
+              {
+                "id": "sensory",
+                "label_ca": "Sensorial (hiperalgèsia / al·lodínia)",
+                "label_es": "Sensorial (hiperalgesia / alodinia)"
+              },
+              {
+                "id": "vasomotor",
+                "label_ca": "Vasomotor (asimetria tèrmica / coloració)",
+                "label_es": "Vasomotor (asimetría térmica / coloración)"
+              },
+              {
+                "id": "sudomotor_edema",
+                "label_ca": "Sudomotor / edema",
+                "label_es": "Sudomotor / edema"
+              },
+              {
+                "id": "motor_trophic",
+                "label_ca": "Motor / tròfic (debilitat, tremolor, distonia, canvis pell/ungles/pèl)",
+                "label_es": "Motor / trófico (debilidad, temblor, distonía, cambios piel/uñas/pelo)"
+              }
+            ],
+            "rule_ca": "≥ 1 símptoma en ≥ 3 categories I ≥ 1 signe en exploració en ≥ 2 categories.",
+            "rule_es": "≥ 1 síntoma en ≥ 3 categorías Y ≥ 1 signo en evaluación en ≥ 2 categorías."
+          },
+          "subtypes": [
+            {
+              "code": "8D8A.00",
+              "foundation_id": "2067142665",
+              "label_ca": "SDCR Tipus I (sense lesió nerviosa perifèrica demostrada)",
+              "label_es": "SDCR Tipo I (sin lesión nerviosa periférica demostrada)"
+            },
+            {
+              "code": "8D8A.01",
+              "foundation_id": "1415867395",
+              "label_ca": "SDCR Tipus II (amb dany nerviós perifèric discret demostrat; si no excedeix el territori nerviós → MG30.5)",
+              "label_es": "SDCR Tipo II (con daño nervioso periférico discreto demostrado; si no excede el territorio nervioso → MG30.5)"
+            }
+          ]
+        }
+      ],
+      "other_codes": ["MG30.00", "MG30.0Y", "MG30.0Z"]
+    },
+    "MG30.2": {
+      "code": "MG30.2",
+      "type": "secondary",
+      "requires_underlying_code": true,
+      "label_ca": "Dolor crònic postquirúrgic o postraumàtic",
+      "label_es": "Dolor crónico posquirúrgico o postraumático",
+      "subtypes": [
+        {
+          "code": "MG30.20",
+          "label_ca": "Dolor crònic postraumàtic",
+          "label_es": "Dolor crónico postraumático",
+          "entities": [
+            {
+              "code": "MG30.20",
+              "foundation_id": "1627253733",
+              "label_ca": "Després de lesió musculoesquelètica (fractura, fuetada cervical S13.4, lesió muscular/articular)",
+              "label_es": "Tras lesión musculoesquelética (fractura, latigazo cervical S13.4, lesión muscular/articular)"
+            }
+          ],
+          "notes_ca": "Comprovar sempre SDCR (8D8A.0) en extremitats o branca neuropàtica (MG30.5) si lesió nerviosa. En cefalea/orofacial postraumàtica, derivar a ICHD-3/ICOP.",
+          "notes_es": "Comprobar siempre SDCR (8D8A.0) en extremidades o rama neuropática (MG30.5) si hay lesión nerviosa. En cefalea/orofacial postraumática, derivar a ICHD-3/ICOP."
+        },
+        {
+          "code": "MG30.21",
+          "label_ca": "Dolor crònic postquirúrgic",
+          "label_es": "Dolor crónico posquirúrgico",
+          "entities": [
+            {
+              "code": "MG30.21",
+              "foundation_id": "500225460",
+              "label_ca": "Després d'artroplàstia",
+              "label_es": "Tras artroplastia"
+            },
+            {
+              "code": "MG30.21",
+              "foundation_id": "10263346",
+              "label_ca": "Després d'herniotomia",
+              "label_es": "Tras herniotomía"
+            },
+            {
+              "code": "MG30.21",
+              "foundation_id": "1591178195",
+              "label_ca": "Després d'histerectomia",
+              "label_es": "Tras histerectomía"
+            }
+          ],
+          "notes_ca": "Comprovar criteris de Budapest per a SDCR (8D8A.0) si afecta una extremitat.",
+          "notes_es": "Comprobar criterios de Budapest para SDCR (8D8A.0) si afecta a una extremidad."
+        }
+      ]
+    },
+    "MG30.3": {
+      "code": "MG30.3",
+      "type": "secondary",
+      "requires_underlying_code": true,
+      "label_ca": "Dolor crònic musculoesquelètic secundari",
+      "label_es": "Dolor crónico musculoesquelético secundario",
+      "subtypes": [
+        {
+          "code": "MG30.30",
+          "label_ca": "Per inflamació persistent",
+          "label_es": "Por inflamación persistente",
+          "entities": [
+            {
+              "code": "MG30.30",
+              "foundation_id": "1288724318",
+              "label_ca": "Per infecció confirmada (≥ 1 test)",
+              "label_es": "Por infección confirmada (≥ 1 test)"
+            },
+            {
+              "code": "MG30.30",
+              "foundation_id": "1763508894",
+              "label_ca": "Per dipòsit de cristalls confirmat (≥ 1 test, p. ex. àcid úric)",
+              "label_es": "Por depósito de cristales confirmado (≥ 1 test, p. ej. ácido úrico)"
+            },
+            {
+              "code": "MG30.30",
+              "foundation_id": "2083458732",
+              "label_ca": "Per malaltia autoimmune / autoinflamatòria confirmada (≥ 1 test)",
+              "label_es": "Por enfermedad autoinmune / autoinflamatoria confirmada (≥ 1 test)"
+            }
+          ]
+        },
+        {
+          "code": "MG30.31",
+          "label_ca": "Associat a canvis estructurals",
+          "label_es": "Asociado a cambios estructurales",
+          "criteria_ca": "Canvi estructural inferit per exploració o imatge + tumefacció o al·lodínia local (si antecedent traumàtic → valorar MG30.20).",
+          "criteria_es": "Cambio estructural inferido por exploración o imagen + tumefacción o alodinia local (si antecedente traumático → valorar MG30.20).",
+          "entities": [
+            {
+              "code": "MG30.31",
+              "foundation_id": "1613844891",
+              "condition": "osteoarthritis",
+              "label_ca": "Associat a artrosi (clínica o imatge)",
+              "label_es": "Asociado a artrosis (clínica o imagen)"
+            },
+            {
+              "code": "MG30.31",
+              "foundation_id": "1138151236",
+              "condition": "spondylosis",
+              "label_ca": "Associat a espondilosi (radiologia o clínica + restricció segmentària o al·lodínia)",
+              "label_es": "Asociado a espondilosis (radiología o clínica + restricción segmentaria o alodinia)"
+            }
+          ]
+        },
+        {
+          "code": "MG30.32",
+          "label_ca": "Degut a malaltia del sistema nerviós",
+          "label_es": "Debido a enfermedad del sistema nervioso",
+          "criteria_ca": "Trets clínics de malaltia neurològica + alteració biomecànica secundària que activa nociceptors MSK.",
+          "criteria_es": "Rasgos clínicos de enfermedad neurológica + alteración biomecánica secundaria que activa nociceptores MSK.",
+          "entities": [
+            {
+              "code": "MG30.32",
+              "foundation_id": "1793929447",
+              "label_ca": "Malaltia de Parkinson",
+              "label_es": "Enfermedad de Parkinson"
+            },
+            {
+              "code": "MG30.32",
+              "foundation_id": "536610020",
+              "label_ca": "Esclerosi múltiple",
+              "label_es": "Esclerosis múltiple"
+            },
+            {
+              "code": "MG30.32",
+              "foundation_id": "904982940",
+              "label_ca": "Malaltia neurològica perifèrica (p. ex. artropatia de Charcot)",
+              "label_es": "Enfermedad neurológica periférica (p. ej. artropatía de Charcot)"
+            }
+          ]
+        }
+      ],
+      "other_codes": ["MG30.3Y", "MG30.3Z"]
+    },
+    "MG30.5": {
+      "code": "MG30.5",
+      "type": "secondary",
+      "requires_underlying_code": true,
+      "label_ca": "Dolor crònic neuropàtic",
+      "label_es": "Dolor crónico neuropático",
+      "subtypes": [
+        {
+          "code": "MG30.50",
+          "label_ca": "Dolor crònic neuropàtic central",
+          "label_es": "Dolor crónico neuropático central",
+          "entities": [
+            {
+              "code": "MG30.50",
+              "foundation_id": "869493945",
+              "double_parenting": ["MG30.50", "MG30.20"],
+              "label_ca": "Associat a lesió medul·lar",
+              "label_es": "Asociado a lesión medular"
+            },
+            {
+              "code": "MG30.50",
+              "foundation_id": "2044099972",
+              "label_ca": "Associat a esclerosi múltiple",
+              "label_es": "Asociado a esclerosis múltiple"
+            }
+          ]
+        },
+        {
+          "code": "MG30.51",
+          "label_ca": "Dolor crònic neuropàtic perifèric",
+          "label_es": "Dolor crónico neuropático periférico",
+          "entities": [
+            {
+              "code": "MG30.51",
+              "foundation_id": "375159195",
+              "label_ca": "Polineuropatia dolorosa",
+              "label_es": "Polineuropatía dolorosa"
+            }
+          ],
+          "notes_ca": "Inclou radiculopatia perifèrica, neuropaties per atrapament (túnel carpià, neuroma de Morton, pudend) i dolor post-lesió nerviosa perifèrica (doble parentiu amb MG30.20).",
+          "notes_es": "Incluye radiculopatía periférica, neuropatías por atrapamiento (túnel carpiano, neuroma de Morton, pudendo) y dolor post-lesión nerviosa periférica (doble parentesco con MG30.20)."
+        }
+      ]
+    }
+  }
+}
