@@ -66,3 +66,14 @@ export {
   type BodyChartLegendItem,
   type ClinicalBodyChartProps,
 } from './ClinicalBodyChart';
+
+export {
+  ExpressCifFilter1D,
+  calcPeg3Summary,
+  formatPeg3Short,
+  type ExpressCifPathology,
+  type Peg3Values,
+  type Peg3Summary,
+  type ExpressCifFilter1DProps,
+} from './ExpressCifFilter1D';
+

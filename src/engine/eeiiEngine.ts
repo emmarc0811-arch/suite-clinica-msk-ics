@@ -174,6 +174,14 @@ export interface EeiiState {
   };
   selectedSessionId: EeiiSessionId | null;
   clinicianNote: string;
+
+  // Registro informativo de Filtre CIF exprés (1D · H1 — no altera destinos del motor)
+  peg3?: { p: number | null; e: number | null; g: number | null };
+  peg3PManual?: boolean;
+  priorTreatments?: string[];
+  diagnosticTests?: string[];
+  diagnosticNote?: string;
+  trajectoryOverride?: '' | 'A' | 'B' | 'C' | 'D';
 }
 
 export interface Bsa2026Status {
@@ -334,6 +342,12 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
     },
     selectedSessionId: null,
     clinicianNote: '',
+    peg3: { p: null, e: null, g: null },
+    peg3PManual: false,
+    priorTreatments: [],
+    diagnosticTests: [],
+    diagnosticNote: '',
+    trajectoryOverride: '',
   };
 }
 
@@ -994,6 +1008,38 @@ export function buildEeiiEcapText(
 
   if (state.clinicianNote.trim()) {
     lines.push(`${isCa ? 'Notes' : 'Notas'}: ${state.clinicianNote.trim()}`);
+  }
+
+  const pegVals = state.peg3
+    ? [state.peg3.p, state.peg3.e, state.peg3.g].filter(
+        (v): v is number => typeof v === 'number' && !Number.isNaN(v)
+      )
+    : [];
+  const peg3LineParts: string[] = [];
+  if (pegVals.length > 0) {
+    const sum = pegVals.reduce((a, b) => a + b, 0);
+    const avg = (Math.round((sum / pegVals.length) * 10) / 10).toFixed(1).replace('.', ',');
+    peg3LineParts.push(`PEG-3: ${avg}/10 (${pegVals.length === 3 ? `${sum}/30` : `${pegVals.length}/3`})`);
+  }
+  if (state.priorTreatments && state.priorTreatments.length > 0) {
+    peg3LineParts.push(
+      `${isCa ? 'Tractaments previs' : 'Tratamientos previos'}: ${state.priorTreatments.join(', ')}`
+    );
+  }
+  if (state.diagnosticTests && state.diagnosticTests.length > 0) {
+    peg3LineParts.push(
+      `${isCa ? 'Proves' : 'Pruebas'}: ${state.diagnosticTests.join(', ')}${state.diagnosticNote?.trim() ? ` (${state.diagnosticNote.trim()})` : ''}`
+    );
+  } else if (state.diagnosticNote?.trim()) {
+    peg3LineParts.push(`${isCa ? 'Troballa' : 'Hallazgo'}: ${state.diagnosticNote.trim()}`);
+  }
+  if (state.trajectoryOverride) {
+    peg3LineParts.push(
+      `${isCa ? 'Trajectòria orientativa' : 'Trayectoria orientativa'}: ${state.trajectoryOverride}`
+    );
+  }
+  if (peg3LineParts.length > 0) {
+    lines.push(`[CIF 1D] ${peg3LineParts.join(' | ')}`);
   }
 
   return lines.join('\n');

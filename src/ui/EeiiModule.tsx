@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   BookOpen,
   Check,
+  ChevronDown,
   Download,
   ExternalLink,
   FileText,
@@ -15,6 +16,7 @@ import {
   LoaderCircle,
   Route,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -59,6 +61,7 @@ import {
   AppHeader as LegacyAppHeader,
   ClinicalBodyChart,
   ClinicalModal,
+  ExpressCifFilter1D,
   GuideDrawer,
   HelpPopover,
   LiveSummarySidebar,
@@ -507,6 +510,11 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
   const [activeTier, setActiveTier] = React.useState<number>(1);
   const [openSection, setOpenSection] = React.useState<string | null>(null);
   const [openSub, setOpenSub] = React.useState<string | null>(null);
+  const [openRfGroup, setOpenRfGroup] = React.useState<string | null>(null);
+  const [eeii1cOk, setEeii1cOk] = React.useState<boolean>(false);
+  const [eeii2bOk, setEeii2bOk] = React.useState<boolean>(false);
+  const [eeii2cOk, setEeii2cOk] = React.useState<boolean>(false);
+  const [eeii2dOk, setEeii2dOk] = React.useState<boolean>(false);
 
   // Modales y cajón de esquemas SVG
   const [guidesOpen, setGuidesOpen] = React.useState<boolean>(false);
@@ -609,13 +617,26 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     setGuidesOpen(true);
   };
 
-  const toggleSection = (id: string): void => setOpenSection((prev) => (prev === id ? null : id));
+  const openMappedGuide = (guideId: string): void => {
+    const map: Record<string, string> = {
+      peg3_guide: 'eeii_womac_oarsi_calcp',
+      choosing_wisely: 'eeii_bsa_choosing_wisely',
+      trajectories_ad: 'eeii_layering_concept',
+    };
+    openGuide(map[guideId] ?? guideId);
+  };
+
+  const toggleSection = (id: string): void => {
+    setOpenSection((prev) => (prev === id ? null : id));
+    setOpenSub(null);
+  };
   const toggleSub = (id: string): void => setOpenSub((prev) => (prev === id ? null : id));
 
   const jumpTo = (tier: number, sectionId: string): void => {
     setViewMode('sheet');
     setActiveTier(tier);
     setOpenSection(sectionId);
+    setOpenSub(null);
     window.setTimeout(() => {
       document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 60);
@@ -642,6 +663,12 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
         (nextState.traumaMechanism && Object.values(nextState.ottawa).some(Boolean))
       )
     );
+    setEeii1cOk(false);
+    setEeii2bOk(false);
+    setEeii2cOk(false);
+    setEeii2dOk(false);
+    setOpenRfGroup(null);
+    setOpenSub(null);
     setSdmGoal(
       isCa
         ? 'Caminar 30–40 min i pujar escales sense brot posterior > 24 h.'
@@ -667,6 +694,11 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     setYellowMythsCount(0);
     setPinkFlagsCount(0);
     setFilter0ReviewedNormal(false);
+    setEeii1cOk(false);
+    setEeii2bOk(false);
+    setEeii2cOk(false);
+    setEeii2dOk(false);
+    setOpenRfGroup(null);
     setCifDomains(INITIAL_CIF_DOMAINS);
     setActiveDemoId('');
     setGuidesOpen(false);
@@ -1105,18 +1137,18 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
           {ev.blockedImmediately && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-950 shadow-2xs"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-red-700 bg-[#DC2626] p-4 text-xs text-white shadow-sm"
             >
-              <div className="flex items-start gap-2.5">
-                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+              <div className="flex items-start gap-3">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
                 <div>
-                  <div className="font-extrabold uppercase text-rose-800">
+                  <div className="font-extrabold uppercase tracking-wider">
                     {tr(
-                      'BLOQUEIG IMMEDIAT FILTRE 0 — DERIVACIÓ PRIORITÀRIA / URGENT',
-                      'BLOQUEO INMEDIATO FILTRO 0 — DERIVACIÓN PRIORITARIA / URGENTE'
+                      'Alerta Crítica Activa — Bloqueig Filtre 0 / Derivació Urgent',
+                      'Alerta Crítica Activa — Bloqueo Filtro 0 / Derivación Urgente'
                     )}
                   </div>
-                  <p className="mt-0.5 text-rose-900">{(isCa ? ev.reasonsCa : ev.reasonsEs).join(' · ')}</p>
+                  <p className="mt-1 text-red-50">{(isCa ? ev.reasonsCa : ev.reasonsEs).join(' · ')}</p>
                 </div>
               </div>
               <button
@@ -1125,9 +1157,9 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   setViewMode('report');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-700"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#DC2626] shadow-xs transition hover:bg-red-50"
               >
-                <span>{tr('Informe Urgent eCAP →', 'Informe Urgente eCAP →')}</span>
+                <span>{tr('Obrir Informe Urgent eCAP', 'Abrir Informe Urgente eCAP')}</span>
               </button>
             </div>
           )}
@@ -1280,134 +1312,349 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                     onMarkNormal: handleMarkFilter0Normal,
                   }}
                 >
-                  <div className="space-y-3 text-xs">
-                    <div className="rounded-xl border border-rose-200 bg-white p-3">
-                      <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-rose-900">
-                        <span>{tr('Banderes vermelles crítiques', 'Banderas rojas críticas')}</span>
-                        {help('septic_arthritis')}
-                        {help('sonk_sifk')}
-                      </div>
-                      <div className="grid gap-1.5">
-                        {(
-                          [
-                            ['septicArthritis', tr('Infecció / Artritis sèptica (Urgències)', 'Infección / Artritis séptica (Urgencias)')],
-                            ['vascularDvtIschemia', tr('Vascular: TVP / Isquèmia distal (Urgències)', 'Vascular: TVP / Isquemia distal (Urgencias)')],
-                            ['neuroCaudaEquina', tr('Neurològic / Cauda equina (Urgències)', 'Neurológico / Cauda equina (Urgencias)')],
-                            ['sonkSifkAvascularStress', tr('SONK / SIFK / necrosi avascular / fractura estrès (COT Pref.)', 'SONK / SIFK / necrosis avascular / fractura estrés (COT Pref.)')],
-                            ['neoplasiaBoneTumor', tr('Neoplàsia / tumor ossi (COT Pref.)', 'Neoplasia / tumor óseo (COT Pref.)')],
-                          ] as const
-                        ).map(([k, lbl]) => (
-                          <label key={k} className="flex items-start gap-2">
-                            <input
-                              type="checkbox"
-                              checked={state.redFlags[k]}
-                              onChange={(e) => {
-                                setFilter0ReviewedNormal(false);
-                                setState((s) => ({ ...s, redFlags: { ...s.redFlags, [k]: e.target.checked } }));
+                  {(() => {
+                    const rfCount = Object.values(state.redFlags).filter(Boolean).length;
+                    const ottCount = Object.values(state.ottawa).filter(Boolean).length;
+                    const wellsCount = Object.values(state.wells).filter(Boolean).length;
+                    const exclCount = Object.values(state.exclusions).filter(Boolean).length;
+                    const rfOpen = rfCount > 0 || openRfGroup === 'rf';
+                    const ottOpen = ottCount > 0 || openRfGroup === 'ott';
+                    const wellsOpen = wellsCount > 0 || openRfGroup === 'wells';
+                    const exclOpen = exclCount > 0 || openRfGroup === 'excl';
+
+                    return (
+                      <div className="space-y-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBDCEB] bg-white px-3.5 py-2.5">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                            <ShieldCheck className="h-4 w-4 shrink-0 text-[#0D9488]" />
+                            <span>
+                              {tr(
+                                'Tots els ítems parteixen negatius per defecte. Obriu només el bloc que sospiteu.',
+                                'Todos los ítems parten negativos por defecto. Abra únicamente el bloque que sospeche.'
+                              )}
+                            </span>
+                            {help('section_1b')}
+                          </span>
+                        </div>
+
+                        {ev.blockedImmediately && (
+                          <div
+                            role="alert"
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-red-700 bg-[#DC2626] p-4 text-white shadow-sm"
+                          >
+                            <div className="flex items-start gap-3">
+                              <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                              <div className="text-xs">
+                                <div className="font-extrabold uppercase tracking-wider">
+                                  {tr(
+                                    'Alerta Crítica Activa — Derivació Urgent / COT Preferent',
+                                    'Alerta Crítica Activa — Derivación Urgente / COT Preferente'
+                                  )}
+                                </div>
+                                <p className="mt-1 text-red-50">
+                                  {(isCa ? ev.reasonsCa : ev.reasonsEs).join(' · ')}.{' '}
+                                  {tr('FisioAPiC CONTRAINDICAT.', 'FisioAPiC CONTRAINDICADO.')}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewMode('report');
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
-                              className="mt-0.5"
-                            />
-                            <span>{lbl}</span>
-                          </label>
-                        ))}
-                      </div>
-                    </div>
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#DC2626] shadow-xs transition hover:bg-red-50"
+                            >
+                              <span>{tr('Obrir Informe Urgent eCAP', 'Abrir Informe Urgente eCAP')}</span>
+                            </button>
+                          </div>
+                        )}
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-rose-200 bg-white p-3">
-                        <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-rose-900">
-                          <span>Ottawa Knee Rules</span>
-                          {help('ottawa_rules')}
-                        </div>
-                        <div className="grid gap-1">
-                          {(
-                            [
-                              ['age55WithTrauma', sharedSchema.filter_0.ottawa_knee_rules[0]],
-                              ['isolatedPatella', sharedSchema.filter_0.ottawa_knee_rules[1]],
-                              ['fibularHead', sharedSchema.filter_0.ottawa_knee_rules[2]],
-                              ['cannotFlex90', sharedSchema.filter_0.ottawa_knee_rules[3]],
-                              ['cannotWalk4Steps', sharedSchema.filter_0.ottawa_knee_rules[4]],
-                            ] as const
-                          ).map(([k, item]) => (
-                            <label key={k} className="flex items-start gap-2">
-                              <input
-                                type="checkbox"
-                                checked={state.ottawa[k]}
-                                onChange={(e) => {
-                                  setFilter0ReviewedNormal(false);
-                                  setState((s) => ({ ...s, ottawa: { ...s.ottawa, [k]: e.target.checked } }));
-                                }}
-                                className="mt-0.5"
-                              />
-                              <span>{tr(item.label_ca, item.label_es)}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-rose-200 bg-white p-3">
-                        <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-rose-900">
-                          <span>Wells TVP / Isquèmia</span>
-                          {help('wells_tvp')}
-                        </div>
-                        <div className="grid gap-1">
-                          {(
-                            [
-                              ['calfSwelling3cm', sharedSchema.filter_0.wells_dvt_triggers[0]],
-                              ['warmthErythemaDeepPain', sharedSchema.filter_0.wells_dvt_triggers[1]],
-                              ['immobilizationSurgeryCancer', sharedSchema.filter_0.wells_dvt_triggers[2]],
-                              ['distalColdNoPulse', sharedSchema.filter_0.wells_dvt_triggers[3]],
-                            ] as const
-                          ).map(([k, item]) => (
-                            <label key={k} className="flex items-start gap-2">
-                              <input
-                                type="checkbox"
-                                checked={state.wells[k]}
-                                onChange={(e) => {
-                                  setFilter0ReviewedNormal(false);
-                                  setState((s) => ({ ...s, wells: { ...s.wells, [k]: e.target.checked } }));
-                                }}
-                                className="mt-0.5"
-                              />
-                              <span>{tr(item.label_ca, item.label_es)}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-amber-200 bg-white p-3">
-                      <div className="mb-1.5 font-extrabold text-amber-900">
-                        {tr('Exclusions de cartera FisioAPiC (NO APiC)', 'Exclusiones de cartera FisioAPiC (NO APiC)')}
-                      </div>
-                      <div className="grid gap-1.5 sm:grid-cols-2">
-                        {(
-                          [
-                            ['traumaAcuteOrSequelae', sharedSchema.filter_0.fisioapic_exclusions[0]],
-                            ['activeEffusionWarmth', sharedSchema.filter_0.fisioapic_exclusions[1]],
-                            ['trueMeniscalLock', sharedSchema.filter_0.fisioapic_exclusions[2]],
-                            ['acutePrepatellarBursitis', sharedSchema.filter_0.fisioapic_exclusions[3]],
-                            ['recentProsthesisZ96', sharedSchema.filter_0.fisioapic_exclusions[4]],
-                            ['mriBoneEdemaMeniscalLigCondro4', sharedSchema.filter_0.fisioapic_exclusions[5]],
-                            ['inflammatoryArthropathy', sharedSchema.filter_0.fisioapic_exclusions[6]],
-                          ] as const
-                        ).map(([k, item]) => (
-                          <label key={k} className="flex items-start gap-2">
-                            <input
-                              type="checkbox"
-                              checked={state.exclusions[k]}
-                              onChange={(e) => {
-                                setFilter0ReviewedNormal(false);
-                                setState((s) => ({ ...s, exclusions: { ...s.exclusions, [k]: e.target.checked } }));
+                        <div className="space-y-2.5">
+                          {/* Bloque 1: Red flags críticas */}
+                          <div
+                            data-rf-group="eeii_rf"
+                            className={`overflow-hidden rounded-xl border bg-white transition-colors ${
+                              rfCount > 0 ? 'border-red-300 shadow-2xs' : 'border-red-200/80'
+                            }`}
+                          >
+                            <div
+                              onClick={(e) => {
+                                if ((e.target as HTMLElement).closest('button, [role="tooltip"]')) return;
+                                setOpenRfGroup((g) => (g === 'rf' ? null : 'rf'));
                               }}
-                              className="mt-0.5"
-                            />
-                            <span>{tr(item.label_ca, item.label_es)}</span>
-                          </label>
-                        ))}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#F8FAFC]"
+                            >
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={rfOpen}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenRfGroup((g) => (g === 'rf' ? null : 'rf'));
+                                  }}
+                                  className="cursor-pointer rounded text-left text-xs font-extrabold text-[#DC2626] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066A1]"
+                                >
+                                  {tr('Banderes vermelles crítiques', 'Banderas rojas críticas')}
+                                </button>
+                                {help('septic_arthritis')}
+                                {help('sonk_sifk')}
+                                {rfCount > 0 ? (
+                                  <span className="rounded-full bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                    {rfCount} {tr('marcada(es)', 'marcada(s)')}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                    5 ítems
+                                  </span>
+                                )}
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${rfOpen ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </div>
+                            {rfOpen && (
+                              <div className="grid gap-1.5 border-t border-slate-100 bg-[#F8FAFC]/60 p-3">
+                                {(
+                                  [
+                                    ['septicArthritis', tr('Infecció / Artritis sèptica (Urgències)', 'Infección / Artritis séptica (Urgencias)')],
+                                    ['vascularDvtIschemia', tr('Vascular: TVP / Isquèmia distal (Urgències)', 'Vascular: TVP / Isquemia distal (Urgencias)')],
+                                    ['neuroCaudaEquina', tr('Neurològic / Cauda equina (Urgències)', 'Neurológico / Cauda equina (Urgencias)')],
+                                    ['sonkSifkAvascularStress', tr('SONK / SIFK / necrosi avascular / fractura estrès (COT Pref.)', 'SONK / SIFK / necrosis avascular / fractura estrés (COT Pref.)')],
+                                    ['neoplasiaBoneTumor', tr('Neoplàsia / tumor ossi (COT Pref.)', 'Neoplasia / tumor óseo (COT Pref.)')],
+                                  ] as const
+                                ).map(([k, lbl]) => (
+                                  <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.redFlags[k]}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({ ...s, redFlags: { ...s.redFlags, [k]: e.target.checked } }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{lbl}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Bloque 2: Ottawa Knee Rules */}
+                          <div
+                            data-rf-group="eeii_ottawa"
+                            className={`overflow-hidden rounded-xl border bg-white transition-colors ${
+                              ottCount > 0 ? 'border-red-300 shadow-2xs' : 'border-red-200/80'
+                            }`}
+                          >
+                            <div
+                              onClick={(e) => {
+                                if ((e.target as HTMLElement).closest('button, [role="tooltip"]')) return;
+                                setOpenRfGroup((g) => (g === 'ott' ? null : 'ott'));
+                              }}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#F8FAFC]"
+                            >
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={ottOpen}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenRfGroup((g) => (g === 'ott' ? null : 'ott'));
+                                  }}
+                                  className="cursor-pointer rounded text-left text-xs font-extrabold text-[#DC2626] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066A1]"
+                                >
+                                  Ottawa Knee Rules
+                                </button>
+                                {help('ottawa_rules')}
+                                {ottCount > 0 ? (
+                                  <span className="rounded-full bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                    {ottCount} {tr('marcada(es)', 'marcada(s)')}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                    5 ítems
+                                  </span>
+                                )}
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${ottOpen ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </div>
+                            {ottOpen && (
+                              <div className="grid gap-1.5 border-t border-slate-100 bg-[#F8FAFC]/60 p-3 sm:grid-cols-2">
+                                {(
+                                  [
+                                    ['age55WithTrauma', sharedSchema.filter_0.ottawa_knee_rules[0]],
+                                    ['isolatedPatella', sharedSchema.filter_0.ottawa_knee_rules[1]],
+                                    ['fibularHead', sharedSchema.filter_0.ottawa_knee_rules[2]],
+                                    ['cannotFlex90', sharedSchema.filter_0.ottawa_knee_rules[3]],
+                                    ['cannotWalk4Steps', sharedSchema.filter_0.ottawa_knee_rules[4]],
+                                  ] as const
+                                ).map(([k, item]) => (
+                                  <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.ottawa[k]}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({ ...s, ottawa: { ...s.ottawa, [k]: e.target.checked } }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{tr(item.label_ca, item.label_es)}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Bloque 3: Wells TVP / Isquèmia */}
+                          <div
+                            data-rf-group="eeii_wells"
+                            className={`overflow-hidden rounded-xl border bg-white transition-colors ${
+                              wellsCount > 0 ? 'border-red-300 shadow-2xs' : 'border-red-200/80'
+                            }`}
+                          >
+                            <div
+                              onClick={(e) => {
+                                if ((e.target as HTMLElement).closest('button, [role="tooltip"]')) return;
+                                setOpenRfGroup((g) => (g === 'wells' ? null : 'wells'));
+                              }}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#F8FAFC]"
+                            >
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={wellsOpen}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenRfGroup((g) => (g === 'wells' ? null : 'wells'));
+                                  }}
+                                  className="cursor-pointer rounded text-left text-xs font-extrabold text-[#DC2626] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066A1]"
+                                >
+                                  {tr('Wells TVP / Isquèmia', 'Wells TVP / Isquemia')}
+                                </button>
+                                {help('wells_tvp')}
+                                {wellsCount > 0 ? (
+                                  <span className="rounded-full bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                    {wellsCount} {tr('marcada(es)', 'marcada(s)')}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                    4 ítems
+                                  </span>
+                                )}
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${wellsOpen ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </div>
+                            {wellsOpen && (
+                              <div className="grid gap-1.5 border-t border-slate-100 bg-[#F8FAFC]/60 p-3 sm:grid-cols-2">
+                                {(
+                                  [
+                                    ['calfSwelling3cm', sharedSchema.filter_0.wells_dvt_triggers[0]],
+                                    ['warmthErythemaDeepPain', sharedSchema.filter_0.wells_dvt_triggers[1]],
+                                    ['immobilizationSurgeryCancer', sharedSchema.filter_0.wells_dvt_triggers[2]],
+                                    ['distalColdNoPulse', sharedSchema.filter_0.wells_dvt_triggers[3]],
+                                  ] as const
+                                ).map(([k, item]) => (
+                                  <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.wells[k]}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({ ...s, wells: { ...s.wells, [k]: e.target.checked } }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{tr(item.label_ca, item.label_es)}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Bloque 4: Exclusiones cartera FisioAPiC */}
+                          <div
+                            data-rf-group="eeii_excl"
+                            className={`overflow-hidden rounded-xl border bg-white transition-colors ${
+                              exclCount > 0 ? 'border-amber-300 shadow-2xs' : 'border-amber-200'
+                            }`}
+                          >
+                            <div
+                              onClick={(e) => {
+                                if ((e.target as HTMLElement).closest('button, [role="tooltip"]')) return;
+                                setOpenRfGroup((g) => (g === 'excl' ? null : 'excl'));
+                              }}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#F8FAFC]"
+                            >
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-expanded={exclOpen}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenRfGroup((g) => (g === 'excl' ? null : 'excl'));
+                                  }}
+                                  className="cursor-pointer rounded text-left text-xs font-extrabold text-amber-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066A1]"
+                                >
+                                  {tr('Exclusions de cartera FisioAPiC (NO APiC)', 'Exclusiones de cartera FisioAPiC (NO APiC)')}
+                                </button>
+                                {exclCount > 0 ? (
+                                  <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                    {exclCount} {tr('marcada(es)', 'marcada(s)')}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                    7 ítems
+                                  </span>
+                                )}
+                              </div>
+                              <ChevronDown
+                                className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${exclOpen ? 'rotate-180' : ''}`}
+                                aria-hidden="true"
+                              />
+                            </div>
+                            {exclOpen && (
+                              <div className="grid gap-1.5 border-t border-slate-100 bg-[#F8FAFC]/60 p-3 sm:grid-cols-2">
+                                {(
+                                  [
+                                    ['traumaAcuteOrSequelae', sharedSchema.filter_0.fisioapic_exclusions[0]],
+                                    ['activeEffusionWarmth', sharedSchema.filter_0.fisioapic_exclusions[1]],
+                                    ['trueMeniscalLock', sharedSchema.filter_0.fisioapic_exclusions[2]],
+                                    ['acutePrepatellarBursitis', sharedSchema.filter_0.fisioapic_exclusions[3]],
+                                    ['recentProsthesisZ96', sharedSchema.filter_0.fisioapic_exclusions[4]],
+                                    ['mriBoneEdemaMeniscalLigCondro4', sharedSchema.filter_0.fisioapic_exclusions[5]],
+                                    ['inflammatoryArthropathy', sharedSchema.filter_0.fisioapic_exclusions[6]],
+                                  ] as const
+                                ).map(([k, item]) => (
+                                  <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.exclusions[k]}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({ ...s, exclusions: { ...s.exclusions, [k]: e.target.checked } }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-amber-600"
+                                    />
+                                    <span>{tr(item.label_ca, item.label_es)}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
                 </SectionAccordion>
 
                 <SectionAccordion
@@ -1428,68 +1675,144 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   helpTip={help('section_1c')}
                   guideIds={[{ id: 'eeii_layering_concept', label: tr('Capes 1–4', 'Capas 1–4') }]}
                   onOpenGuide={openGuide}
+                  normalAction={{
+                    testId: 'normal-btn-eeii_1c',
+                    isNormal:
+                      eeii1cOk &&
+                      state.kneeFlexionDeg >= 90 &&
+                      state.hipFlexionDeg >= 95 &&
+                      state.mrcMin === 5 &&
+                      !state.instabilityOrGivingWay &&
+                      !state.frankTrendelenburg &&
+                      !state.hipInternalRotLimited,
+                    labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
+                    labelDone: tr('Tot normal', 'Todo normal'),
+                    onMarkNormal: () => {
+                      setState((s) => ({
+                        ...s,
+                        kneeFlexionDeg: 120,
+                        hipFlexionDeg: 110,
+                        mrcMin: 5,
+                        instabilityOrGivingWay: false,
+                        frankTrendelenburg: false,
+                        hipInternalRotLimited: false,
+                      }));
+                      setEeii1cOk(true);
+                    },
+                  }}
                 >
-                  <div className="space-y-3 text-xs">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <label className="font-semibold">
-                        {tr('Flexió genoll (° · APiC ≥ 90°)', 'Flexión rodilla (° · APiC ≥ 90°)')}
-                        <input
-                          type="number"
-                          min={0}
-                          max={150}
-                          value={state.kneeFlexionDeg}
-                          onChange={(e) => setState((s) => ({ ...s, kneeFlexionDeg: Number(e.target.value) || 0 }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
-                      </label>
-                      <label className="font-semibold">
-                        {tr('Flexió maluc (° · APiC ≥ 95°)', 'Flexión cadera (° · APiC ≥ 95°)')}
-                        <input
-                          type="number"
-                          min={0}
-                          max={140}
-                          value={state.hipFlexionDeg}
-                          onChange={(e) => setState((s) => ({ ...s, hipFlexionDeg: Number(e.target.value) || 0 }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
-                      </label>
-                      <label className="font-semibold">
-                        {tr('Força MRC mínima (0–5)', 'Fuerza MRC mínima (0–5)')}
-                        <select
-                          value={state.mrcMin}
-                          onChange={(e) => setState((s) => ({ ...s, mrcMin: Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5 }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                  {(() => {
+                    const crossCount =
+                      (state.instabilityOrGivingWay ? 1 : 0) +
+                      (state.frankTrendelenburg ? 1 : 0) +
+                      (state.hipInternalRotLimited ? 1 : 0) +
+                      (state.anteriorKneePain ? 1 : 0) +
+                      (state.posteriorHipPain ? 1 : 0);
+                    return (
+                      <div className="space-y-2.5 text-xs">
+                        <SubAccordion
+                          id="sub_eeii_1c_rom"
+                          dataTestId="sub-eeii-1c-rom"
+                          title={tr('Rang articular funcional (90°/95°) i força MRC mínima', 'Rango articular funcional (90°/95°) y fuerza MRC mínima')}
+                          subtitle={tr('Flexió genoll ≥ 90°, flexió maluc ≥ 95° i força clau 0–5', 'Flexión rodilla ≥ 90°, flexión cadera ≥ 95° y fuerza clave 0–5')}
+                          pill={`G ${state.kneeFlexionDeg}° · M ${state.hipFlexionDeg}°`}
+                          isOpen={openSub === '1c_rom'}
+                          onToggle={() => toggleSub('1c_rom')}
+                          tone={
+                            state.mrcMin <= 4 ||
+                            (showKnee && state.kneeFlexionDeg < 90) ||
+                            (showHip && state.hipFlexionDeg < 95)
+                              ? 'warning'
+                              : 'info'
+                          }
                         >
-                          {[5, 4, 3, 2, 1, 0].map((v) => (
-                            <option key={v} value={v}>
-                              MRC {v}/5 {v <= 4 ? tr('(→ SR)', '(→ SR)') : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {(
-                        [
-                          ['instabilityOrGivingWay', tr('Inestabilitat / fallades articulars', 'Inestabilidad / fallos articulares')],
-                          ['frankTrendelenburg', tr('Signe de Trendelenburg franc', 'Signo de Trendelenburg franco')],
-                          ['hipInternalRotLimited', tr('Limitació RI de maluc (capsular)', 'Limitación RI de cadera (capsular)')],
-                          ['anteriorKneePain', tr('Dolor anterior de genoll (cribrar maluc)', 'Dolor anterior rodilla (cribar cadera)')],
-                          ['posteriorHipPain', tr('Dolor posterior/gluti (cribrar lumbar/Laslett)', 'Dolor posterior/glúteo (cribar lumbar/Laslett)')],
-                        ] as const
-                      ).map(([k, lbl]) => (
-                        <label key={k} className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-2">
-                          <input
-                            type="checkbox"
-                            checked={state[k]}
-                            onChange={(e) => setState((s) => ({ ...s, [k]: e.target.checked }))}
-                            className="mt-0.5"
-                          />
-                          <span>{lbl}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            <label className="font-semibold">
+                              {tr('Flexió genoll (° · APiC ≥ 90°)', 'Flexión rodilla (° · APiC ≥ 90°)')}
+                              <input
+                                type="number"
+                                min={0}
+                                max={150}
+                                value={state.kneeFlexionDeg}
+                                onChange={(e) => {
+                                  setEeii1cOk(false);
+                                  setState((s) => ({ ...s, kneeFlexionDeg: Number(e.target.value) || 0 }));
+                                }}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                              />
+                            </label>
+                            <label className="font-semibold">
+                              {tr('Flexió maluc (° · APiC ≥ 95°)', 'Flexión cadera (° · APiC ≥ 95°)')}
+                              <input
+                                type="number"
+                                min={0}
+                                max={140}
+                                value={state.hipFlexionDeg}
+                                onChange={(e) => {
+                                  setEeii1cOk(false);
+                                  setState((s) => ({ ...s, hipFlexionDeg: Number(e.target.value) || 0 }));
+                                }}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                              />
+                            </label>
+                            <label className="font-semibold">
+                              {tr('Força MRC mínima (0–5)', 'Fuerza MRC mínima (0–5)')}
+                              <select
+                                value={state.mrcMin}
+                                onChange={(e) => {
+                                  setEeii1cOk(false);
+                                  setState((s) => ({ ...s, mrcMin: Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5 }));
+                                }}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                              >
+                                {[5, 4, 3, 2, 1, 0].map((v) => (
+                                  <option key={v} value={v}>
+                                    MRC {v}/5 {v <= 4 ? tr('(→ SR)', '(→ SR)') : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                        </SubAccordion>
+
+                        <SubAccordion
+                          id="sub_eeii_1c_cross"
+                          dataTestId="sub-eeii-1c-cross"
+                          title={tr('Inestabilitat, Trendelenburg i cribratge creuat', 'Inestabilidad, Trendelenburg y cribado cruzado')}
+                          subtitle={tr('Maluc en dolor anterior de genoll · Lumbar/Laslett en maluc posterior', 'Cadera en dolor anterior de rodilla · Lumbar/Laslett en cadera posterior')}
+                          pill={`${crossCount}/5`}
+                          isOpen={openSub === '1c_cross'}
+                          onToggle={() => toggleSub('1c_cross')}
+                          tone={state.frankTrendelenburg || state.instabilityOrGivingWay ? 'warning' : 'default'}
+                        >
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {(
+                              [
+                                ['instabilityOrGivingWay', tr('Inestabilitat / fallades articulars', 'Inestabilidad / fallos articulares')],
+                                ['frankTrendelenburg', tr('Signe de Trendelenburg franc', 'Signo de Trendelenburg franco')],
+                                ['hipInternalRotLimited', tr('Limitació RI de maluc (capsular)', 'Limitación RI de cadera (capsular)')],
+                                ['anteriorKneePain', tr('Dolor anterior de genoll (cribrar maluc)', 'Dolor anterior rodilla (cribar cadera)')],
+                                ['posteriorHipPain', tr('Dolor posterior/gluti (cribrar lumbar/Laslett)', 'Dolor posterior/glúteo (cribar lumbar/Laslett)')],
+                              ] as const
+                            ).map(([k, lbl]) => (
+                              <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white p-2">
+                                <input
+                                  type="checkbox"
+                                  checked={state[k]}
+                                  onChange={(e) => {
+                                    setEeii1cOk(false);
+                                    setState((s) => ({ ...s, [k]: e.target.checked }));
+                                  }}
+                                  className="mt-0.5"
+                                />
+                                <span>{lbl}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </SubAccordion>
+                      </div>
+                    );
+                  })()}
                 </SectionAccordion>
 
                 <SectionAccordion
@@ -1500,8 +1823,8 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                     'Filtro CIF exprés (< 30 s) — Idoneidad APiC vs. SR'
                   )}
                   subtitle={tr(
-                    'Prova de sòl, Barthel ≥ 80, compromís grupal i vista ràpida WOMAC (≤ 35 / ≥ 36 / ≥ 48).',
-                    'Prueba de suelo, Barthel ≥ 80, compromiso grupal y vista rápida WOMAC (≤ 35 / ≥ 36 / ≥ 48).'
+                    'Gest-clau CIF, PEG-3, compromís actiu, tractaments previs, proves i trajectòria A–D.',
+                    'Gesto-clave CIF, PEG-3, compromiso activo, tratamientos previos, pruebas y trayectoria A–D.'
                   )}
                   isOpen={openSection === 'eeii_1d'}
                   onToggle={() => toggleSection('eeii_1d')}
@@ -1513,77 +1836,103 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   ]}
                   helpTip={help('section_1d')}
                 >
-                  <div className="grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                      <input
-                        type="checkbox"
-                        checked={state.floorTestAutonomous}
-                        onChange={(e) => setState((s) => ({ ...s, floorTestAutonomous: e.target.checked }))}
-                      />
-                      <span>{tr('Prova de sòl autònoma', 'Prueba de suelo autónoma')}</span>
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                      <input
-                        type="checkbox"
-                        checked={state.groupCommitment}
-                        onChange={(e) => setState((s) => ({ ...s, groupCommitment: e.target.checked }))}
-                      />
-                      <span>{tr('Compromís actiu grupal', 'Compromiso activo grupal')}</span>
-                    </label>
-                    <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                      Barthel (0–100)
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={state.barthel}
-                        onChange={(e) => setState((s) => ({ ...s, barthel: Number(e.target.value) || 0 }))}
-                        className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                      <input
-                        type="checkbox"
-                        checked={state.priorGroupLast12m}
-                        onChange={(e) => setState((s) => ({ ...s, priorGroupLast12m: e.target.checked }))}
-                      />
-                      <span>{tr('Mateix grup < 12 mesos', 'Mismo grupo < 12 meses')}</span>
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                      <input
-                        type="checkbox"
-                        checked={state.failedFisioApicGroup}
-                        onChange={(e) => setState((s) => ({ ...s, failedFisioApicGroup: e.target.checked }))}
-                      />
-                      <span>{tr('Fracàs grup FisioAPiC previ', 'Fracaso grupo FisioAPiC previo')}</span>
-                    </label>
-                    <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                      <input
-                        type="checkbox"
-                        checked={state.relapsePostSr3m}
-                        onChange={(e) => setState((s) => ({ ...s, relapsePostSr3m: e.target.checked }))}
-                      />
-                      <span>{tr('Recaiguda ≥ 3 m post-SR', 'Recaída ≥ 3 m post-SR')}</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => jumpTo(3, 'eeii_3a')}
-                      className="flex items-center justify-between rounded-lg border border-[#0066A1]/30 bg-[#E6F2FA] px-3 py-2 font-bold text-[#003B5C] hover:bg-[#d7eaf7] sm:col-span-2 lg:col-span-3"
-                    >
-                      <span>
-                        WOMAC: {ev.womac.rawScore}/96 ({ev.womac.percent ?? '—'}%) —{' '}
-                        {ev.womac.directExclusionApic
-                          ? tr('Exclusió directa APiC (≥ 48)', 'Exclusión directa APiC (≥ 48)')
-                          : ev.womac.breaksLowComplexity
-                            ? tr('Zona de tall SR (36–47)', 'Zona de corte SR (36–47)')
-                            : tr('Compatible amb FisioAPiC (≤ 35)', 'Compatible con FisioAPiC (≤ 35)')}
-                      </span>
-                      <span className="text-[#0066A1]">3A →</span>
-                    </button>
-                  </div>
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-600">
-                    {help('taula3_golden_rule')}
-                    <span>{`Taula 3: ${ev.taula3.total}/19 pts`}</span>
+                  <div className="space-y-3">
+                    <ExpressCifFilter1D
+                      pathology="eeii"
+                      gestureValue={state.floorTestAutonomous}
+                      onGestureChange={(val) =>
+                        setState((s) => ({ ...s, floorTestAutonomous: val === false ? false : true }))
+                      }
+                      eva={state.eva}
+                      peg3={
+                        state.peg3PManual
+                          ? state.peg3 ?? { p: null, e: null, g: null }
+                          : { p: state.eva, e: state.peg3?.e ?? null, g: state.peg3?.g ?? null }
+                      }
+                      peg3PManual={!!state.peg3PManual}
+                      onPeg3Change={(peg3, peg3PManual) =>
+                        setState((s) => ({ ...s, peg3, peg3PManual }))
+                      }
+                      commitment={state.groupCommitment}
+                      onCommitmentChange={(val) =>
+                        setState((s) => ({ ...s, groupCommitment: val === false ? false : true }))
+                      }
+                      priorTreatments={state.priorTreatments ?? []}
+                      onPriorTreatmentsChange={(priorTreatments) =>
+                        setState((s) => ({ ...s, priorTreatments }))
+                      }
+                      failedFisioApicPrevio={state.failedFisioApicGroup}
+                      onFailedFisioApicPrevioChange={(failedFisioApicGroup) =>
+                        setState((s) => ({ ...s, failedFisioApicGroup }))
+                      }
+                      diagnosticTests={state.diagnosticTests ?? []}
+                      onDiagnosticTestsChange={(diagnosticTests) =>
+                        setState((s) => ({ ...s, diagnosticTests }))
+                      }
+                      diagnosticNote={state.diagnosticNote ?? ''}
+                      onDiagnosticNoteChange={(diagnosticNote) =>
+                        setState((s) => ({ ...s, diagnosticNote }))
+                      }
+                      trajectoryOverride={state.trajectoryOverride ?? ''}
+                      autoTrajectoryLabel={ev.destination}
+                      onTrajectoryOverrideChange={(trajectoryOverride) =>
+                        setState((s) => ({
+                          ...s,
+                          trajectoryOverride: trajectoryOverride as '' | 'A' | 'B' | 'C' | 'D',
+                        }))
+                      }
+                      onOpenGuide={openMappedGuide}
+                      informativeOnlyNote
+                    />
+
+                    <div className="grid gap-2.5 rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                        Barthel (0–100)
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          value={state.barthel}
+                          onChange={(e) => setState((s) => ({ ...s, barthel: Number(e.target.value) || 0 }))}
+                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                        <input
+                          type="checkbox"
+                          checked={state.priorGroupLast12m}
+                          onChange={(e) => setState((s) => ({ ...s, priorGroupLast12m: e.target.checked }))}
+                        />
+                        <span>{tr('Mateix grup < 12 mesos', 'Mismo grupo < 12 meses')}</span>
+                      </label>
+                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                        <input
+                          type="checkbox"
+                          checked={state.relapsePostSr3m}
+                          onChange={(e) => setState((s) => ({ ...s, relapsePostSr3m: e.target.checked }))}
+                        />
+                        <span>{tr('Recaiguda ≥ 3 m post-SR', 'Recaída ≥ 3 m post-SR')}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => jumpTo(3, 'eeii_3a')}
+                        className="flex items-center justify-between rounded-lg border border-[#0066A1]/30 bg-[#E6F2FA] px-3 py-2 font-bold text-[#003B5C] hover:bg-[#d7eaf7] sm:col-span-2 lg:col-span-3"
+                      >
+                        <span>
+                          WOMAC: {ev.womac.rawScore}/96 ({ev.womac.percent ?? '—'}%) —{' '}
+                          {ev.womac.directExclusionApic
+                            ? tr('Exclusió directa APiC (≥ 48)', 'Exclusión directa APiC (≥ 48)')
+                            : ev.womac.breaksLowComplexity
+                              ? tr('Zona de tall SR (36–47)', 'Zona de corte SR (36–47)')
+                              : tr('Compatible amb FisioAPiC (≤ 35)', 'Compatible con FisioAPiC (≤ 35)')}
+                        </span>
+                        <span className="text-[#0066A1]">3A →</span>
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                      {help('taula3_golden_rule')}
+                      <span>{`${tr('Taula 3', 'Tabla 3')}: ${ev.taula3.total}/19 pts`}</span>
+                    </div>
                   </div>
                 </SectionAccordion>
               </>
@@ -1609,70 +1958,126 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   badges={[`${state.morningStiffnessMin} min`, `${bodyChartStrokes.length} ${tr('traços', 'trazos')}`]}
                   helpTip={help('section_2a')}
                 >
-                  <div className="space-y-3 text-xs">
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      <label className="font-semibold">
-                        {tr('Rigidesa matinal (min)', 'Rigidez matinal (min)')}
-                        <input
-                          type="number"
-                          min={0}
-                          max={240}
-                          value={state.morningStiffnessMin}
-                          onChange={(e) => setState((s) => ({ ...s, morningStiffnessMin: Number(e.target.value) || 0 }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                        <input
-                          type="checkbox"
-                          checked={state.activityRelatedJointPain}
-                          onChange={(e) => setState((s) => ({ ...s, activityRelatedJointPain: e.target.checked }))}
-                        />
-                        <span>{tr('Dolor amb activitat (NICE OA)', 'Dolor con actividad (NICE OA)')}</span>
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                        <input
-                          type="checkbox"
-                          checked={state.crepitusOrBonyEnlargement}
-                          onChange={(e) => setState((s) => ({ ...s, crepitusOrBonyEnlargement: e.target.checked }))}
-                        />
-                        <span>{tr('Crepitació / engrossiment ossi', 'Crepitación / engrosamiento óseo')}</span>
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                        <input
-                          type="checkbox"
-                          checked={state.nightPainDisturbsSleep}
-                          onChange={(e) => setState((s) => ({ ...s, nightPainDisturbsSleep: e.target.checked }))}
-                        />
-                        <span>{tr('Dolor nocturn que desperta', 'Dolor nocturno que despierta')}</span>
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
-                        <input
-                          type="checkbox"
-                          checked={state.highIrritability}
-                          onChange={(e) => setState((s) => ({ ...s, highIrritability: e.target.checked }))}
-                        />
-                        <span>{tr('Alta irritabilitat / brot 24 h', 'Alta irritabilidad / brote 24 h')}</span>
-                      </label>
-                    </div>
+                  {(() => {
+                    const pat24Count =
+                      (state.activityRelatedJointPain ? 1 : 0) +
+                      (state.crepitusOrBonyEnlargement ? 1 : 0) +
+                      (state.nightPainDisturbsSleep ? 1 : 0) +
+                      (state.highIrritability ? 1 : 0);
+                    return (
+                      <div className="space-y-2.5 text-xs">
+                        <SubAccordion
+                          id="sub_eeii_2a_pattern"
+                          dataTestId="sub-eeii-2a-pattern"
+                          title={tr('ALÍCIA / Localització, rigidesa matinal i patró 24 h', 'ALÍCIA / Localización, rigidez matinal y patrón 24 h')}
+                          subtitle={tr('≤ 30 min mecànic / OA vs > 45–60 min inflamatori', '≤ 30 min mecánico / OA vs > 45–60 min inflamatorio')}
+                          pill={`${state.morningStiffnessMin}m · ${pat24Count}/4`}
+                          isOpen={openSub === '2a_pattern'}
+                          onToggle={() => toggleSub('2a_pattern')}
+                          tone={state.morningStiffnessMin > 45 ? 'warning' : 'info'}
+                        >
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <label className="font-semibold">
+                              {tr('Rigidesa matinal (min)', 'Rigidez matinal (min)')}
+                              <input
+                                type="number"
+                                min={0}
+                                max={240}
+                                value={state.morningStiffnessMin}
+                                onChange={(e) => setState((s) => ({ ...s, morningStiffnessMin: Number(e.target.value) || 0 }))}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                              />
+                            </label>
+                            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <input
+                                type="checkbox"
+                                checked={state.activityRelatedJointPain}
+                                onChange={(e) => setState((s) => ({ ...s, activityRelatedJointPain: e.target.checked }))}
+                              />
+                              <span>{tr('Dolor amb activitat (NICE OA)', 'Dolor con actividad (NICE OA)')}</span>
+                            </label>
+                            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <input
+                                type="checkbox"
+                                checked={state.crepitusOrBonyEnlargement}
+                                onChange={(e) => setState((s) => ({ ...s, crepitusOrBonyEnlargement: e.target.checked }))}
+                              />
+                              <span>{tr('Crepitació / engrossiment ossi', 'Crepitación / engrosamiento óseo')}</span>
+                            </label>
+                            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <input
+                                type="checkbox"
+                                checked={state.nightPainDisturbsSleep}
+                                onChange={(e) => setState((s) => ({ ...s, nightPainDisturbsSleep: e.target.checked }))}
+                              />
+                              <span>{tr('Dolor nocturn que desperta', 'Dolor nocturno que despierta')}</span>
+                            </label>
+                            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <input
+                                type="checkbox"
+                                checked={state.highIrritability}
+                                onChange={(e) => setState((s) => ({ ...s, highIrritability: e.target.checked }))}
+                              />
+                              <span>{tr('Alta irritabilitat / brot 24 h', 'Alta irritabilidad / brote 24 h')}</span>
+                            </label>
+                          </div>
+                        </SubAccordion>
 
-                    <SubAccordion
-                      id="sub_bodychart_eeii"
-                      dataTestId="sub-bodychart-eeii"
-                      title={tr('Mapa Corporal EEII (Pelvis / Maluc / Genoll / Cama / Peu)', 'Mapa Corporal EEII (Pelvis / Cadera / Rodilla / Pierna / Pie)')}
-                      subtitle={tr('Dibuixar dolor sord, descàrrega, parestèsies o adormiment (anterior/posterior).', 'Dibujar dolor sordo, descarga, parestesias o adormecimiento (anterior/posterior).')}
-                      pill={`${bodyChartStrokes.length} ${tr('traços', 'trazos')}`}
-                      isOpen={openSub === 'bodychart'}
-                      onToggle={() => toggleSub('bodychart')}
-                      tone="info"
-                    >
-                      <ClinicalBodyChart
-                        variant="eeii"
-                        strokes={bodyChartStrokes}
-                        onChangeStrokes={setBodyChartStrokes}
-                      />
-                    </SubAccordion>
-                  </div>
+                        <SubAccordion
+                          id="sub_bodychart_eeii"
+                          dataTestId="sub-bodychart-eeii"
+                          title={tr('Mapa Corporal EEII (Pelvis / Maluc / Genoll / Cama / Peu)', 'Mapa Corporal EEII (Pelvis / Cadera / Rodilla / Pierna / Pie)')}
+                          subtitle={tr('Dibuixar dolor sord, descàrrega, parestèsies o adormiment (anterior/posterior).', 'Dibujar dolor sordo, descarga, parestesias o adormecimiento (anterior/posterior).')}
+                          pill={`${bodyChartStrokes.length} ${tr('traços', 'trazos')}`}
+                          isOpen={openSub === 'bodychart'}
+                          onToggle={() => toggleSub('bodychart')}
+                          tone="info"
+                        >
+                          <ClinicalBodyChart
+                            variant="eeii"
+                            strokes={bodyChartStrokes}
+                            onChangeStrokes={setBodyChartStrokes}
+                          />
+                        </SubAccordion>
+
+                        <SubAccordion
+                          id="sub_eeii_2a_factors"
+                          dataTestId="sub-eeii-2a-factors"
+                          title={tr('Factors modificables, mites («os amb os») i banderes roses', 'Factores modificables, mitos («hueso con hueso») y banderas rosas')}
+                          subtitle={tr('Creences a desactivar en comunicació nocebo-free i facilitadors actius', 'Creencias a desactivar en comunicación nocebo-free y facilitadores activos')}
+                          pill={`${yellowMythsCount}/${sharedSchema.flags.yellow_myths.length}`}
+                          isOpen={openSub === '2a_factors'}
+                          onToggle={() => toggleSub('2a_factors')}
+                          tone={yellowMythsCount > 0 ? 'warning' : 'default'}
+                        >
+                          <div className="space-y-2.5">
+                            <div className="grid gap-1.5 sm:grid-cols-3">
+                              {sharedSchema.flags.yellow_myths.map((m) => (
+                                <div key={m.id} className="rounded-lg border border-amber-200 bg-amber-50/60 p-2 text-[11px] text-amber-950">
+                                  {tr(m.label_ca, m.label_es)}
+                                </div>
+                              ))}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CBDCEB] bg-[#F8FBFE] px-3 py-2 text-[11px]">
+                              <span>
+                                {tr(
+                                  `Registre actiu a 3A: ${yellowMythsCount} mites grocs · ${pinkFlagsCount} banderes roses.`,
+                                  `Registro activo en 3A: ${yellowMythsCount} mitos amarillos · ${pinkFlagsCount} banderas rosas.`
+                                )}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => jumpTo(3, 'eeii_3a')}
+                                className="font-bold text-[#0066A1] hover:underline"
+                              >
+                                {tr('Editar a 3A →', 'Editar en 3A →')}
+                              </button>
+                            </div>
+                          </div>
+                        </SubAccordion>
+                      </div>
+                    );
+                  })()}
                 </SectionAccordion>
 
                 <SectionAccordion
@@ -1695,6 +2100,20 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                     { id: 'eeii_knee_ligaments', label: 'Llig.' },
                   ]}
                   onOpenGuide={openGuide}
+                  normalAction={{
+                    testId: 'normal-btn-eeii_2b',
+                    isNormal: eeii2bOk && !state.anteriorKneePain && !state.crepitusOrBonyEnlargement,
+                    labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
+                    labelDone: tr('Tot normal', 'Todo normal'),
+                    onMarkNormal: () => {
+                      setState((s) => ({
+                        ...s,
+                        anteriorKneePain: false,
+                        crepitusOrBonyEnlargement: false,
+                      }));
+                      setEeii2bOk(true);
+                    },
+                  }}
                 >
                   {!showKnee ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#CBDCEB] bg-white p-3.5 text-xs text-slate-700">
@@ -1723,20 +2142,31 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                           )}
                         </span>
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {kneeSchema.tests_and_clusters.map((t) => (
-                          <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-2.5">
-                            <div className="flex flex-wrap items-start justify-between gap-1.5">
-                              <span className="font-extrabold text-[#003B5C]">{t.entity}</span>
-                              <span className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${evidenceBadgeClass(t.badge_tone)}`}>
-                                {tr(t.badge_ca, t.badge_es)}
-                              </span>
+                      <SubAccordion
+                        id="sub_eeii_2b_tests"
+                        dataTestId="sub-eeii-2b-tests"
+                        title={tr('Bateria clínica de Genoll (OA, DFP, TR, Menisc, Llig. / SBIT)', 'Batería clínica de Rodilla (OA, DFP, TR, Menisco, Lig. / SBIT)')}
+                        subtitle={tr('Mètriques exactes i badges d’evidència/limitació', 'Métricas exactas y badges de evidencia/limitación')}
+                        pill={`${(ev.niceNg226Met ? 1 : 0) + (state.anteriorKneePain ? 1 : 0)}/${kneeSchema.tests_and_clusters.length}`}
+                        isOpen={openSub === '2b_tests'}
+                        onToggle={() => toggleSub('2b_tests')}
+                        tone="info"
+                      >
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {kneeSchema.tests_and_clusters.map((t) => (
+                            <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-2.5">
+                              <div className="flex flex-wrap items-start justify-between gap-1.5">
+                                <span className="font-extrabold text-[#003B5C]">{t.entity}</span>
+                                <span className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${evidenceBadgeClass(t.badge_tone)}`}>
+                                  {tr(t.badge_ca, t.badge_es)}
+                                </span>
+                              </div>
+                              <div className="mt-1 font-semibold text-slate-800">{tr(t.name_ca, t.name_es)}</div>
+                              <div className="mt-0.5 text-[10.5px] text-slate-500">{t.metrics}</div>
                             </div>
-                            <div className="mt-1 font-semibold text-slate-800">{tr(t.name_ca, t.name_es)}</div>
-                            <div className="mt-0.5 text-[10.5px] text-slate-500">{t.metrics}</div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      </SubAccordion>
                     </div>
                   )}
                 </SectionAccordion>
@@ -1764,6 +2194,27 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                     { id: 'eeii_hamstring_dgp_fulcrum', label: 'Isq./Fulcr.' },
                   ]}
                   onOpenGuide={openGuide}
+                  normalAction={{
+                    testId: 'normal-btn-eeii_2c',
+                    isNormal:
+                      eeii2cOk &&
+                      state.copenhagenSqueezeScore === null &&
+                      !state.frankTrendelenburg &&
+                      !state.hipInternalRotLimited &&
+                      !state.posteriorHipPain,
+                    labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
+                    labelDone: tr('Tot normal', 'Todo normal'),
+                    onMarkNormal: () => {
+                      setState((s) => ({
+                        ...s,
+                        copenhagenSqueezeScore: null,
+                        frankTrendelenburg: false,
+                        hipInternalRotLimited: false,
+                        posteriorHipPain: false,
+                      }));
+                      setEeii2cOk(true);
+                    },
+                  }}
                 >
                   {!showHip ? (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[#CBDCEB] bg-white p-3.5 text-xs text-slate-700">
@@ -1790,56 +2241,84 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                           {tr('FADDIR (Sp 5%): només descarta FAI · HCLK: evidència qüestionable.', 'FADDIR (Sp 5%): solo descarta FAI · HCLK: evidencia cuestionable.')}
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#CBDCEB] bg-white p-3">
-                        <label className="flex items-center gap-2 font-bold text-[#003B5C]">
-                          <span>Copenhagen Squeeze (0–10):</span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={10}
-                            value={state.copenhagenSqueezeScore ?? ''}
-                            onChange={(e) =>
-                              setState((s) => ({
-                                ...s,
-                                copenhagenSqueezeScore: e.target.value === '' ? null : Math.max(0, Math.min(10, Number(e.target.value))),
-                              }))
-                            }
-                            className="w-16 rounded border border-slate-300 px-2 py-1 text-xs"
-                          />
-                        </label>
-                        {help('copenhagen_traffic_light')}
-                        {ev.copenhagenLight && (
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 font-extrabold ${
-                              ev.copenhagenLight === 'GREEN'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : ev.copenhagenLight === 'AMBER'
-                                  ? 'bg-amber-100 text-amber-900'
-                                  : 'bg-rose-100 text-rose-800'
-                            }`}
-                          >
-                            {ev.copenhagenLight}
-                          </span>
-                        )}
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {hipSchema.tests_and_clusters.map((t) => (
-                          <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-2.5">
-                            <div className="flex flex-wrap items-start justify-between gap-1.5">
-                              <span className="font-extrabold text-[#003B5C]">{t.entity}</span>
-                              <span className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${evidenceBadgeClass(t.badge_tone)}`}>
-                                {tr(t.badge_ca, t.badge_es)}
-                              </span>
-                            </div>
-                            <div className="mt-1 font-semibold text-slate-800">{tr(t.name_ca, t.name_es)}</div>
-                            <div className="mt-0.5 text-[10.5px] text-slate-500">{t.metrics}</div>
+
+                      <SubAccordion
+                        id="sub_eeii_2c_copenhagen"
+                        dataTestId="sub-eeii-2c-copenhagen"
+                        title={tr('Copenhagen Squeeze Test (semàfor 0–10)', 'Copenhagen Squeeze Test (semáforo 0–10)')}
+                        subtitle={tr('0–2 verd · 3–5 ambre · > 6 vermell (Doha / aductors)', '0–2 verde · 3–5 ámbar · > 6 rojo (Doha / aductores)')}
+                        pill={state.copenhagenSqueezeScore !== null ? `${state.copenhagenSqueezeScore}/10` : '0/1'}
+                        helpTip={help('copenhagen_traffic_light')}
+                        isOpen={openSub === '2c_copen'}
+                        onToggle={() => toggleSub('2c_copen')}
+                        tone={ev.copenhagenLight === 'RED' ? 'critical' : ev.copenhagenLight === 'AMBER' ? 'warning' : 'default'}
+                      >
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex items-center gap-2 font-bold text-[#003B5C]">
+                            <span>Copenhagen Squeeze (0–10):</span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={10}
+                              value={state.copenhagenSqueezeScore ?? ''}
+                              onChange={(e) => {
+                                setEeii2cOk(false);
+                                setState((s) => ({
+                                  ...s,
+                                  copenhagenSqueezeScore:
+                                    e.target.value === '' ? null : Math.max(0, Math.min(10, Number(e.target.value))),
+                                }));
+                              }}
+                              className="w-16 rounded border border-slate-300 px-2 py-1 text-xs"
+                            />
+                          </label>
+                          {ev.copenhagenLight && (
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-extrabold ${
+                                ev.copenhagenLight === 'GREEN'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : ev.copenhagenLight === 'AMBER'
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {ev.copenhagenLight}
+                            </span>
+                          )}
+                        </div>
+                      </SubAccordion>
+
+                      <SubAccordion
+                        id="sub_eeii_2c_tests"
+                        dataTestId="sub-eeii-2c-tests"
+                        title={tr('Bateria clínica Maluc / Engonal / Posterior (FAI, GTPS, HCLK, Fulcrum)', 'Batería clínica Cadera / Ingle / Posterior (FAI, GTPS, HCLK, Fulcrum)')}
+                        subtitle={tr('Mètriques exactes i progressió isquiosural proximal', 'Métricas exactas y progresión isquiosural proximal')}
+                        pill={`0/${hipSchema.tests_and_clusters.length}`}
+                        isOpen={openSub === '2c_tests'}
+                        onToggle={() => toggleSub('2c_tests')}
+                        tone="info"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {hipSchema.tests_and_clusters.map((t) => (
+                              <div key={t.id} className="rounded-xl border border-slate-200 bg-white p-2.5">
+                                <div className="flex flex-wrap items-start justify-between gap-1.5">
+                                  <span className="font-extrabold text-[#003B5C]">{t.entity}</span>
+                                  <span className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold ${evidenceBadgeClass(t.badge_tone)}`}>
+                                    {tr(t.badge_ca, t.badge_es)}
+                                  </span>
+                                </div>
+                                <div className="mt-1 font-semibold text-slate-800">{tr(t.name_ca, t.name_es)}</div>
+                                <div className="mt-0.5 text-[10.5px] text-slate-500">{t.metrics}</div>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                      <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-2.5 text-[11px] text-slate-700">
-                        <div>{tr(hipSchema.hamstring_tendinopathy.progression_ca, hipSchema.hamstring_tendinopathy.progression_es)}</div>
-                        <div className="mt-1 font-semibold text-slate-600">DDx: {tr(hipSchema.hamstring_tendinopathy.ddx_ca, hipSchema.hamstring_tendinopathy.ddx_es)}</div>
-                      </div>
+                          <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-2.5 text-[11px] text-slate-700">
+                            <div>{tr(hipSchema.hamstring_tendinopathy.progression_ca, hipSchema.hamstring_tendinopathy.progression_es)}</div>
+                            <div className="mt-1 font-semibold text-slate-600">DDx: {tr(hipSchema.hamstring_tendinopathy.ddx_ca, hipSchema.hamstring_tendinopathy.ddx_es)}</div>
+                          </div>
+                        </div>
+                      </SubAccordion>
                     </div>
                   )}
                 </SectionAccordion>
@@ -1860,66 +2339,190 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   status={state.asasCount >= 4 || state.microcrystallineOrAutoimmune ? 'warn' : 'info'}
                   badges={[`ASAS ${state.asasCount}/5`]}
                   helpTip={help('section_2d')}
+                  normalAction={{
+                    testId: 'normal-btn-eeii_2d',
+                    isNormal:
+                      eeii2dOk &&
+                      state.asasCount === 0 &&
+                      !state.vsgPcrElevated &&
+                      !state.hlaB27Positive &&
+                      !state.microcrystallineOrAutoimmune &&
+                      !state.oaGrade34SurgicalOrInjection &&
+                      !state.severeCoxarthrosisOrYoung &&
+                      !state.postTraumaticSecondaryOa &&
+                      !state.symptomaticDeformity &&
+                      !state.surgicalPatellofemoral &&
+                      !state.refractoryTrochanteritisAfterRhb &&
+                      !state.verySevereAbvdOrInvalidatingIt &&
+                      !state.failedWhoStep3 &&
+                      !state.oralIntoleranceOrInterventional,
+                    labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
+                    labelDone: tr('Tot normal', 'Todo normal'),
+                    onMarkNormal: () => {
+                      setState((s) => ({
+                        ...s,
+                        asasCount: 0,
+                        vsgPcrElevated: false,
+                        hlaB27Positive: false,
+                        microcrystallineOrAutoimmune: false,
+                        oaGrade34SurgicalOrInjection: false,
+                        severeCoxarthrosisOrYoung: false,
+                        postTraumaticSecondaryOa: false,
+                        symptomaticDeformity: false,
+                        surgicalPatellofemoral: false,
+                        refractoryTrochanteritisAfterRhb: false,
+                        verySevereAbvdOrInvalidatingIt: false,
+                        failedWhoStep3: false,
+                        oralIntoleranceOrInterventional: false,
+                      }));
+                      setEeii2dOk(true);
+                    },
+                  }}
                 >
-                  <div className="space-y-3 text-xs">
-                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                        ASAS (0–5)
-                        <input
-                          type="number"
-                          min={0}
-                          max={5}
-                          value={state.asasCount}
-                          onChange={(e) => setState((s) => ({ ...s, asasCount: Math.max(0, Math.min(5, Number(e.target.value) || 0)) }))}
-                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                        />
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                        <input type="checkbox" checked={state.vsgPcrElevated} onChange={(e) => setState((s) => ({ ...s, vsgPcrElevated: e.target.checked }))} />
-                        <span>{tr('VSG / PCR elevats', 'VSG / PCR elevados')}</span>
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                        <input type="checkbox" checked={state.hlaB27Positive} onChange={(e) => setState((s) => ({ ...s, hlaB27Positive: e.target.checked }))} />
-                        <span>HLA-B27 (+)</span>
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                        <input type="checkbox" checked={state.microcrystallineOrAutoimmune} onChange={(e) => setState((s) => ({ ...s, microcrystallineOrAutoimmune: e.target.checked }))} />
-                        <span>{tr('Microcrist. / autoimmune', 'Microcrist. / autoinmune')}</span>
-                      </label>
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {kneeSchema.differential_diagnosis.map((row) => (
-                        <div key={row.id} className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-700">
-                          {tr(row.ca, row.es)}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="grid gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 sm:grid-cols-2">
-                      {(
-                        [
-                          ['oaGrade34SurgicalOrInjection', tr('OA grau III–IV quirúrgica/infiltrable (COT Ord.)', 'OA grado III–IV quirúrgica/infiltrable (COT Ord.)')],
-                          ['severeCoxarthrosisOrYoung', tr('Coxartrosi severa o jove (COT Ord. + BSA 2026)', 'Coxartrosis severa o joven (COT Ord. + BSA 2026)')],
-                          ['postTraumaticSecondaryOa', tr('Artrosi secundària postraumàtica (COT Ord.)', 'Artrosis secundaria postraumática (COT Ord.)')],
-                          ['symptomaticDeformity', tr('Deformitat articular simptomàtica (COT Ord.)', 'Deformidad articular sintomática (COT Ord.)')],
-                          ['surgicalPatellofemoral', tr('Patologia femoropatel·lar quirúrgica (COT Ord.)', 'Patología femoropatelar quirúrgica (COT Ord.)')],
-                          ['refractoryTrochanteritisAfterRhb', tr('Trocanteritis refractària post-RHB (COT Ord.)', 'Trocanteritis refractaria post-RHB (COT Ord.)')],
-                          ['verySevereAbvdOrInvalidatingIt', tr('Limitació molt greu ABVD / IT invalidant (COT Pref.)', 'Limitación muy grave ABVD / IT invalidante (COT Pref.)')],
-                          ['failedWhoStep3', tr('Refractari 3r escaló OMS (UD)', 'Refractario 3.er escalón OMS (UD)')],
-                          ['oralIntoleranceOrInterventional', tr('Intolerància oral / intervencionisme (UD)', 'Intolerancia oral / intervencionismo (UD)')],
-                        ] as const
-                      ).map(([k, lbl]) => (
-                        <label key={k} className="flex items-start gap-2 text-[11px]">
-                          <input
-                            type="checkbox"
-                            checked={state[k]}
-                            onChange={(e) => setState((s) => ({ ...s, [k]: e.target.checked }))}
-                            className="mt-0.5"
-                          />
-                          <span>{lbl}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
+                  {(() => {
+                    const reumaExtraCount =
+                      (state.vsgPcrElevated ? 1 : 0) +
+                      (state.hlaB27Positive ? 1 : 0) +
+                      (state.microcrystallineOrAutoimmune ? 1 : 0);
+                    const cotUdKeys = [
+                      'oaGrade34SurgicalOrInjection',
+                      'severeCoxarthrosisOrYoung',
+                      'postTraumaticSecondaryOa',
+                      'symptomaticDeformity',
+                      'surgicalPatellofemoral',
+                      'refractoryTrochanteritisAfterRhb',
+                      'verySevereAbvdOrInvalidatingIt',
+                      'failedWhoStep3',
+                      'oralIntoleranceOrInterventional',
+                    ] as const;
+                    const cotUdCount = cotUdKeys.filter((k) => state[k]).length;
+                    return (
+                      <div className="space-y-2.5 text-xs">
+                        <SubAccordion
+                          id="sub_eeii_2d_asas"
+                          dataTestId="sub-eeii-2d-asas"
+                          title={tr('Criteris ASAS i biomarcadors inflamatoris', 'Criterios ASAS y biomarcadores inflamatorios')}
+                          subtitle={tr('ASAS 0–5, VSG/PCR, HLA-B27 i microcristal·lins/autoimmunes', 'ASAS 0–5, VSG/PCR, HLA-B27 y microcristalinos/autoinmunes')}
+                          pill={`${state.asasCount}/5 · ${reumaExtraCount}/3`}
+                          isOpen={openSub === '2d_asas'}
+                          onToggle={() => toggleSub('2d_asas')}
+                          tone={state.asasCount >= 4 || state.microcrystallineOrAutoimmune ? 'warning' : 'default'}
+                        >
+                          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                            <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                              ASAS (0–5)
+                              <input
+                                type="number"
+                                min={0}
+                                max={5}
+                                value={state.asasCount}
+                                onChange={(e) => {
+                                  setEeii2dOk(false);
+                                  setState((s) => ({
+                                    ...s,
+                                    asasCount: Math.max(0, Math.min(5, Number(e.target.value) || 0)),
+                                  }));
+                                }}
+                                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                              />
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={state.vsgPcrElevated}
+                                onChange={(e) => {
+                                  setEeii2dOk(false);
+                                  setState((s) => ({ ...s, vsgPcrElevated: e.target.checked }));
+                                }}
+                              />
+                              <span>{tr('VSG / PCR elevats', 'VSG / PCR elevados')}</span>
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={state.hlaB27Positive}
+                                onChange={(e) => {
+                                  setEeii2dOk(false);
+                                  setState((s) => ({ ...s, hlaB27Positive: e.target.checked }));
+                                }}
+                              />
+                              <span>HLA-B27 (+)</span>
+                            </label>
+                            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={state.microcrystallineOrAutoimmune}
+                                onChange={(e) => {
+                                  setEeii2dOk(false);
+                                  setState((s) => ({ ...s, microcrystallineOrAutoimmune: e.target.checked }));
+                                }}
+                              />
+                              <span>{tr('Microcrist. / autoimmune', 'Microcrist. / autoinmune')}</span>
+                            </label>
+                          </div>
+                        </SubAccordion>
+
+                        <SubAccordion
+                          id="sub_eeii_2d_ddx"
+                          dataTestId="sub-eeii-2d-ddx"
+                          title={tr('Diagnòstic diferencial de Genoll / Maluc', 'Diagnóstico diferencial de Rodilla / Cadera')}
+                          subtitle={tr('Hoffa, plica, pota d’ànec, Osgood-Schlatter i dolor referit', 'Hoffa, plica, pata de ganso, Osgood-Schlatter y dolor referido')}
+                          pill={`${kneeSchema.differential_diagnosis.length} DDx`}
+                          isOpen={openSub === '2d_ddx'}
+                          onToggle={() => toggleSub('2d_ddx')}
+                          tone="default"
+                        >
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {kneeSchema.differential_diagnosis.map((row) => (
+                              <div key={row.id} className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-700">
+                                {tr(row.ca, row.es)}
+                              </div>
+                            ))}
+                          </div>
+                        </SubAccordion>
+
+                        <SubAccordion
+                          id="sub_eeii_2d_cot"
+                          dataTestId="sub-eeii-2d-cot"
+                          title={tr('Criteris específics de derivació COT / Unitat del Dolor (UD)', 'Criterios específicos de derivación COT / Unidad del Dolor (UD)')}
+                          subtitle={tr('OA III–IV, coxartrosi severa/jove, BSA 2026 o refractari 3r escaló OMS', 'OA III–IV, coxartrosis severa/joven, BSA 2026 o refractario 3.er escalón OMS')}
+                          pill={`${cotUdCount}/9`}
+                          isOpen={openSub === '2d_cot'}
+                          onToggle={() => toggleSub('2d_cot')}
+                          tone={cotUdCount > 0 ? 'warning' : 'default'}
+                        >
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {(
+                              [
+                                ['oaGrade34SurgicalOrInjection', tr('OA grau III–IV quirúrgica/infiltrable (COT Ord.)', 'OA grado III–IV quirúrgica/infiltrable (COT Ord.)')],
+                                ['severeCoxarthrosisOrYoung', tr('Coxartrosi severa o jove (COT Ord. + BSA 2026)', 'Coxartrosis severa o joven (COT Ord. + BSA 2026)')],
+                                ['postTraumaticSecondaryOa', tr('Artrosi secundària postraumàtica (COT Ord.)', 'Artrosis secundaria postraumática (COT Ord.)')],
+                                ['symptomaticDeformity', tr('Deformitat articular simptomàtica (COT Ord.)', 'Deformidad articular sintomática (COT Ord.)')],
+                                ['surgicalPatellofemoral', tr('Patologia femoropatel·lar quirúrgica (COT Ord.)', 'Patología femoropatelar quirúrgica (COT Ord.)')],
+                                ['refractoryTrochanteritisAfterRhb', tr('Trocanteritis refractària post-RHB (COT Ord.)', 'Trocanteritis refractaria post-RHB (COT Ord.)')],
+                                ['verySevereAbvdOrInvalidatingIt', tr('Limitació molt greu ABVD / IT invalidant (COT Pref.)', 'Limitación muy grave ABVD / IT invalidante (COT Pref.)')],
+                                ['failedWhoStep3', tr('Refractari 3r escaló OMS (UD)', 'Refractario 3.er escalón OMS (UD)')],
+                                ['oralIntoleranceOrInterventional', tr('Intolerància oral / intervencionisme (UD)', 'Intolerancia oral / intervencionismo (UD)')],
+                              ] as const
+                            ).map(([k, lbl]) => (
+                              <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white p-2 text-[11px]">
+                                <input
+                                  type="checkbox"
+                                  checked={state[k]}
+                                  onChange={(e) => {
+                                    setEeii2dOk(false);
+                                    setState((s) => ({ ...s, [k]: e.target.checked }));
+                                  }}
+                                  className="mt-0.5"
+                                />
+                                <span>{lbl}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </SubAccordion>
+                      </div>
+                    );
+                  })()}
                 </SectionAccordion>
               </>
             )}
