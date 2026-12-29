@@ -17,6 +17,8 @@ export interface ClinicalGuideItem {
   clinicalImpact: BilingualText;
   visual?: {
     svg: string;
+    svgCa?: string;
+    svgEs?: string;
     caption: BilingualText;
   };
 }

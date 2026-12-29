@@ -185,6 +185,13 @@ export interface CervicalState {
   diagnosticTests?: string[];
   diagnosticNote?: string;
   trajectoryOverride?: '' | 'A' | 'B' | 'C' | 'D';
+
+  // Registro informativo de Perfil 1A (H2 — no altera destinos del motor)
+  age?: number | null;
+  sex?: '' | 'female' | 'male' | 'other';
+  affectedSide?: '' | 'right' | 'left' | 'bilateral' | 'central';
+  onsetMechanism?: '' | 'insidious' | 'overload' | 'trauma' | 'sudden';
+  nightBehavior?: '' | 'no_night' | 'positional' | 'second_half' | 'constant';
 }
 
 export interface CervicalImagingAdvice {
@@ -1085,7 +1092,7 @@ export function buildCervicalEcapText(
     `NPQ: ${ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore}, CIF ${ev.npq.cifQualifier})` : isCa ? 'incomplet' : 'incompleto'} | painDETECT: ${ev.painDetect.total} (${ev.painDetect.category})`,
     `EQ-5D-5L máx.: ${state.eq5dMaxLevel} | EQ-VAS: ${state.eq5dVas}/100 | Barthel: ${state.barthel} | ${isCa ? 'Sòl autònom' : 'Suelo autónomo'}: ${state.floorTestAutonomous ? (isCa ? 'Sí' : 'Sí') : 'No'}`,
     `${isCa ? 'Taula 3 CatSalut' : 'Tabla 3 CatSalut'}: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? (isCa ? 'Baixa' : 'Baja') : isCa ? 'Mitjana-Alta' : 'Media-Alta'})`,
-    `[SOAP - S] ${isCa ? 'Dolor' : 'Dolor'} ${state.painLocation}, ${isCa ? 'irritabilitat' : 'irritabilidad'} ${state.highIrritability ? (isCa ? 'alta' : 'alta') : isCa ? 'baixa-moderada' : 'baja-moderada'}, ${isCa ? 'traumatisme S13.4' : 'trauma S13.4'}: ${state.traumaS134 ? 'Sí' : 'No'}.`,
+    `[SOAP - S] Dolor ${({ axial: 'axial', scapular: 'escapular', radicular_arm: isCa ? 'irradiat a braç / EESS' : 'irradiado a brazo / EESS', cervicogenic_headache: isCa ? 'cefalea cervicogènica' : 'cefalea cervicogénica' })[state.painLocation]}, ${isCa ? 'irritabilitat' : 'irritabilidad'} ${state.highIrritability ? (isCa ? 'alta' : 'alta') : isCa ? 'baixa-moderada' : 'baja-moderada'}, ${isCa ? 'traumatisme S13.4' : 'trauma S13.4'}: ${state.traumaS134 ? 'Sí' : 'No'}.`,
     `[SOAP - O] ${isCa ? 'Seguretat' : 'Seguridad'}: 5D-3N=${ev.manipulationContraindicated ? '+' : '-'}, ${isCa ? 'mielopatia' : 'mielopatía'}=${state.myelopathy.acuteOnsetOrSphincter || state.myelopathy.subacuteSymptomsOrSigns ? '+' : '-'}, ${isCa ? 'banderes vermelles' : 'red flags'}=${ev.filterReached === 0 ? '+' : '-'}.`,
     `[SOAP - A] ${(isCa ? ev.reasonsCa : ev.reasonsEs).join(' ')}`,
     `[SOAP - P] ${isCa ? 'Imatge' : 'Imagen'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}. Canal Salut: ${session.session_code} (${session.file}, RPE ${session.rpe_target}). ${isCa ? 'Semàfor 24–48 h' : 'Semáforo 24–48 h'}: ${ev.trafficLight.color}.`,

@@ -457,7 +457,7 @@ export const CERVICAL_HELP_ES: CervicalHelpMap = {
       'Cortes CIF: 0–24% (.1), 25–39% (.2 bajo, asumible en FisioAPiC), 40–49% (.2 alto, frontera: valorar IT/ánimo) y ≥ 50% (.3, SR directo).',
   },
   taula3_golden_rule: {
-    title: 'Taula 3 CatSalut (6–19 pts) y Regla de Oro',
+    title: 'Tabla 3 CatSalut (6–19 pts) y Regla de Oro',
     badge: '7–10 APiC · 11–19 SR',
     whatHow:
       'Suma 6 dimensiones (pericia, perfiles, equipamiento, modalidad, intensidad/horas y formato). Ej. de referencia: 1+1+1+3+1+1 = 8 pts (baja complejidad).',

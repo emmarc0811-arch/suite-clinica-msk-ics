@@ -182,6 +182,14 @@ export interface EeiiState {
   diagnosticTests?: string[];
   diagnosticNote?: string;
   trajectoryOverride?: '' | 'A' | 'B' | 'C' | 'D';
+
+  // Registro informativo de Perfil 1A (H2 — no altera destinos del motor)
+  sex?: '' | 'female' | 'male' | 'other';
+  affectedSide?: '' | 'right' | 'left' | 'bilateral';
+  workStatus?: '' | 'active_no_it' | 'active_it' | 'retired_other';
+  activeIt?: boolean;
+  onsetMechanism?: '' | 'insidious' | 'overload' | 'trauma' | 'twist';
+  nightBehavior?: '' | 'no_night' | 'positional' | 'second_half' | 'constant';
 }
 
 export interface Bsa2026Status {

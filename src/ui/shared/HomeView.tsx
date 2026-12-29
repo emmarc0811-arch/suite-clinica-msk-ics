@@ -67,9 +67,9 @@ export const tn = ({ onSelect }: HomeViewProps) => {
   return (
     <div className="min-h-screen bg-[#F4F8FB] text-slate-900">
       <header className="border-b border-[#CBDCEB] bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:flex-nowrap sm:gap-3 sm:px-6">
           <IcsLogo />
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-2.5">
             <LanguageToggle />
             {isHttp && (
               <a
@@ -79,10 +79,10 @@ export const tn = ({ onSelect }: HomeViewProps) => {
                   'Descarregar còpia portable unificada en un sol fitxer HTML',
                   'Descargar copia portable unificada en un solo archivo HTML'
                 )}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#0D9488]/35 bg-[#F0FDFA] px-3 py-1.5 text-xs font-bold text-[#0F766E] whitespace-nowrap transition hover:border-[#0D9488] hover:bg-[#CCFBF1]"
+                className="inline-flex max-w-full items-center gap-1.5 rounded-xl border border-[#0D9488]/35 bg-[#F0FDFA] px-2.5 py-1.5 text-[11px] font-bold text-[#0F766E] transition hover:border-[#0D9488] hover:bg-[#CCFBF1] sm:px-3 sm:text-xs sm:whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
-                <span>{tr('Descarregar HTML Portable', 'Descargar HTML Portable')}</span>
+                <span className="leading-tight">{tr('Descarregar HTML Portable', 'Descargar HTML Portable')}</span>
               </a>
             )}
           </div>
@@ -117,11 +117,11 @@ export const tn = ({ onSelect }: HomeViewProps) => {
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#E6F2FA] text-[#0066A1] transition group-hover:bg-[#0066A1] group-hover:text-white">
                   <Icon className="h-6 w-6" />
                 </div>
-                <div className="min-w-0">
-                  <h2 className="truncate text-lg font-extrabold tracking-tight text-[#003B5C] group-hover:text-[#0066A1]">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-lg font-extrabold leading-snug tracking-tight text-[#003B5C] group-hover:text-[#0066A1]">
                     {tr(titleCa, titleEs)}
                   </h2>
-                  <p className="truncate font-mono text-xs font-semibold text-slate-500">
+                  <p className="whitespace-normal break-words font-mono text-xs font-semibold leading-snug text-slate-500">
                     {tr(subtitleCa, subtitleEs)}
                   </p>
                 </div>

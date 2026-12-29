@@ -80,6 +80,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         navigateFallback: '/suite-clinica-msk-ics/index.html',
+        navigateFallbackDenylist: [/Suite_Clinica_MSK_ICS\.html$/],
         runtimeCaching: [
           {
             urlPattern:

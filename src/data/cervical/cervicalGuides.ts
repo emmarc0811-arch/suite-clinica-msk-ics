@@ -575,8 +575,7 @@ export const CERVICAL_GUIDES: ClinicalGuideItem[] = [
       es: 'NPQ ≥ 40% frontera o ≥ 50% deriva a SR (OC AD00001). CIE-11 documenta MG30.02 (2014134682), MG30.31 espondilosis (1138151236) o MG30.50 (869493945) / MG30.51.',
     },
     visual: {
-      svg:
-        SVG_OPEN('Baremos NPQ, painDETECT y CAL-CP CIE-11') +
+      svg: SVG_OPEN('Baremos NPQ, painDETECT y CAL-CP CIE-11') +
         SVG_BG +
         /* NPQ barra */
         `<text x="16" y="28" fill="#003B5C" font-size="9" font-weight="700">NPQ (Condueix: /36 · No: /32)</text>` +
@@ -602,6 +601,33 @@ export const CERVICAL_GUIDES: ClinicalGuideItem[] = [
         `<text x="26" y="153" fill="#003B5C" font-size="9" font-weight="700">CAL-CP CIE-11 (&gt; 3 mesos · excl. cefalea)</text>` +
         `<text x="26" y="167" fill="#334155" font-size="8">MG30.02 Primari (distress/interf. ≥3) · MG30.31 Espond.</text>` +
         `<text x="26" y="178" fill="#334155" font-size="8">MG30.50 Medul·lar · MG30.51 Radic. · MG30.20 S13.4</text>` +
+        `</svg>`,
+      svgEs: SVG_OPEN('Baremos NPQ, painDETECT y CAL-CP CIE-11') +
+        SVG_BG +
+        /* NPQ barra */
+        `<text x="16" y="28" fill="#003B5C" font-size="9" font-weight="700">NPQ (Conduce: /36 · No: /32)</text>` +
+        `<rect x="16" y="36" width="87" height="22" rx="4" fill="#16A34A"/>` +
+        `<rect x="105" y="36" width="87" height="22" rx="4" fill="#0D9488"/>` +
+        `<rect x="194" y="36" width="84" height="22" rx="4" fill="#D97706"/>` +
+        `<rect x="280" y="36" width="84" height="22" rx="4" fill="#DC2626"/>` +
+        `<text x="59" y="50" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">0–24% APiC</text>` +
+        `<text x="148" y="50" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">25–39% APiC</text>` +
+        `<text x="236" y="50" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">40–49% *</text>` +
+        `<text x="322" y="50" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">≥50% SR</text>` +
+        `<text x="190" y="70" text-anchor="middle" fill="#64748B" font-size="7.8">* Frontera: valorar IT / ánimo descompensado → SR</text>` +
+        /* painDETECT barra */
+        `<text x="16" y="92" fill="#003B5C" font-size="9" font-weight="700">painDETECT (-1 a 38 · Sn 85% / Sp 80%)</text>` +
+        `<rect x="16" y="100" width="128" height="22" rx="4" fill="#16A34A"/>` +
+        `<rect x="146" y="100" width="92" height="22" rx="4" fill="#D97706"/>` +
+        `<rect x="240" y="100" width="124" height="22" rx="4" fill="#DC2626" class="anim-pulse"/>` +
+        `<text x="80" y="114" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">-1 a 12 (&lt;15%)</text>` +
+        `<text x="192" y="114" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">13–18 Ambiguo</text>` +
+        `<text x="302" y="114" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">19–38 (&gt;90%)</text>` +
+        /* CAL-CP caja */
+        `<rect x="16" y="136" width="348" height="48" rx="7" fill="#E6F2FA" stroke="#0066A1" stroke-width="1.2"/>` +
+        `<text x="26" y="153" fill="#003B5C" font-size="9" font-weight="700">CAL-CP CIE-11 (&gt; 3 meses · excl. cefalea)</text>` +
+        `<text x="26" y="167" fill="#334155" font-size="8">MG30.02 Primario (distress/interf. ≥3) · MG30.31 Espond.</text>` +
+        `<text x="26" y="178" fill="#334155" font-size="8">MG30.50 Medular · MG30.51 Radic. · MG30.20 S13.4</text>` +
         `</svg>`,
       caption: {
         ca: 'Punts de tall oficials de NPQ (/36 vs /32), painDETECT (-1..38) i CAL-CP CIE-11.',

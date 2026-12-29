@@ -360,10 +360,10 @@ export const EEII_HELP_ES: EeiiHelpMap = {
       'Cualquier Actividad d en grado .3 (grave) o .4 (completo) rompe la baja complejidad y justifica la derivación a SR (OC AD00001).',
   },
   section_4a: {
-    title: '4A · Taula 3 (6–19), Prescriptor PDF S02–S07 y fenotipos',
+    title: '4A · Tabla 3 (6–19), Prescriptor PDF S02–S07 y fenotipos',
     badge: 'Nivel 4 · Plan activo',
     whatHow:
-      'Calcula Taula 3 CatSalut, genera portada ICS + PDF oficial Canal Salut (prefijo singular exercici-extremitat-inferior-S02..S07-2025.pdf + QR) y despliega sub-reglas por fenotipo (OA GLA:D/OARSI/PEAK, DFP JOSPT, TR PTLE, LMD ESSKA, GTPS, FAI EPIC).',
+      'Calcula Tabla 3 CatSalut, genera portada ICS + PDF oficial Canal Salut (prefijo singular exercici-extremitat-inferior-S02..S07-2025.pdf + QR) y despliega sub-reglas por fenotipo (OA GLA:D/OARSI/PEAK, DFP JOSPT, TR PTLE, LMD ESSKA, GTPS, FAI EPIC).',
     purpose:
       'Entrega al paciente una pauta personalizada coherente con la irritabilidad y la fase biológica (sem 1–3, 4–8, 9–12).',
   },
@@ -480,7 +480,7 @@ export const EEII_HELP_ES: EeiiHelpMap = {
       'Previene: (1) medicalización y efecto nocebo por hallazgos incidentales, (2) cascada diagnóstica y artroscopias innecesarias, (3) costes y retraso del tratamiento activo.',
   },
   taula3_golden_rule: {
-    title: 'Taula 3 CatSalut (6–19 pts) y Regla de Oro',
+    title: 'Tabla 3 CatSalut (6–19 pts) y Regla de Oro',
     badge: '7–10 APiC · 11–19 SR',
     whatHow:
       'Suma 6 dimensiones (pericia, perfiles, equipamiento, modalidad, intensidad y formato). Ejemplo de referencia: 1+1+1+3+1+1 = 8 pts.',

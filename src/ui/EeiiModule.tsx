@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
   Download,
   ExternalLink,
@@ -14,10 +15,13 @@ import {
   Flame,
   GlassWater,
   LoaderCircle,
+  Printer,
   Route,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
@@ -51,6 +55,7 @@ import {
 } from '../engine/eeiiEngine.ts';
 import type { Taula3Input } from '../engine/cervicalEngine.ts';
 import { E as useLangRaw } from '../engine/i18n';
+import { $t as IcsLogo } from './shared/BrandAndHeader';
 import {
   clearSessionDraft,
   loadSessionDraft,
@@ -449,7 +454,7 @@ function formatJointMode(mode: EeiiState['jointMode'], isCa: boolean): string {
 function buildCompactEcap(state: EeiiState, ev: EeiiEvaluation, lang: EeiiLang, sdmGoal: string): string {
   const isCa = lang === 'ca';
   const lines = [
-    `[EEII v1.0.0 · ${ev.ecapCode}] ${isCa ? ev.titleCa : ev.titleEs}`,
+    `[EEII v1.0.0 · ${isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente')}] ${isCa ? ev.titleCa : ev.titleEs}`,
     `CIM-10: ${state.cim10} | ${formatJointMode(state.jointMode, isCa)} | ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} | EVA ${state.eva}/10`,
     `WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}%) | NICE: ${ev.niceNg226Met ? '+' : '-'} | Ottawa: ${ev.ottawaPositive ? '+' : '-'} | T3: ${ev.taula3.total}/19`,
     `${isCa ? 'Imatge' : 'Imagen'}: ${ev.imagingBlockedRoutine ? (isCa ? 'No rutinària (CW)' : 'No rutinaria (CW)') : isCa ? 'Dirigida' : 'Dirigida'}${ev.bsa2026Status.required ? ` | BSA 2026: ${ev.bsa2026Status.complete ? 'OK' : 'PEND'}` : ''}.`,
@@ -532,10 +537,54 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
   // PDF
   const [pdfBusy, setPdfBusy] = React.useState<boolean>(false);
   const [pdfNotice, setPdfNotice] = React.useState<string | null>(null);
+  const [patientModeOpen, setPatientModeOpen] = React.useState<boolean>(false);
+  const [patientModeTab, setPatientModeTab] = React.useState<'womac' | 'paindetect' | 'eq5d'>('womac');
+  const [patientPrintJob, setPatientPrintJob] = React.useState<{
+    scale: 'womac' | 'paindetect' | 'eq5d';
+    filled: boolean;
+  } | null>(null);
+  const [promsTab, setPromsTab] = React.useState<'womac' | 'paindetect' | 'eq5d' | 'optional'>('womac');
 
   React.useEffect(() => {
     setMeapOutputLang(lang);
-  }, [lang]);
+    if (activeDemoId) {
+      const demo = EEII_DEMO_CASES.find((d) => d.id === activeDemoId);
+      if (demo) {
+        const otherLang: EeiiLang = lang === 'ca' ? 'es' : 'ca';
+        setState((prev) => ({
+          ...prev,
+          ...(demo.clinicianNoteBi && prev.clinicianNote === demo.clinicianNoteBi[otherLang]
+            ? { clinicianNote: demo.clinicianNoteBi[lang] }
+            : {}),
+          ...(demo.healthSeekingQuestionBi && prev.healthSeekingQuestion === demo.healthSeekingQuestionBi[otherLang]
+            ? { healthSeekingQuestion: demo.healthSeekingQuestionBi[lang] }
+            : {}),
+        }));
+      }
+    }
+  }, [lang, activeDemoId]);
+
+  React.useEffect(() => {
+    if (!patientModeOpen) return;
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setPatientModeOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [patientModeOpen]);
+
+  React.useEffect(() => {
+    const clearPrint = (): void => setPatientPrintJob(null);
+    window.addEventListener('afterprint', clearPrint);
+    return () => window.removeEventListener('afterprint', clearPrint);
+  }, []);
+
+  const triggerPatientPrint = (scale: 'womac' | 'paindetect' | 'eq5d', filled: boolean): void => {
+    setPatientPrintJob({ scale, filled });
+    window.setTimeout(() => {
+      window.print();
+    }, 90);
+  };
 
   const currentSignature = React.useMemo(
     () =>
@@ -646,7 +695,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     if (!id) return;
     const found = EEII_DEMO_CASES.find((d) => d.id === id);
     if (!found) return;
-    const nextState = buildDemoEeiiState(found);
+    const nextState = buildDemoEeiiState(found, lang);
     setState(nextState);
     if (nextState.jointMode === 'mixed') {
       setConcomitantEnabled(true);
@@ -707,6 +756,8 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     setBibOpen(false);
     setPdfNotice(null);
     setDemoNotice(null);
+    setPatientModeOpen(false);
+    setPatientPrintJob(null);
     setViewMode('sheet');
     setActiveTier(1);
     setOpenSection(null);
@@ -900,7 +951,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     },
     {
       id: 'taula3_bsa',
-      dimension: ev.bsa2026Status.required ? 'Taula 3 / BSA 2026' : tr('Taula 3 CatSalut (6–19)', 'Taula 3 CatSalut (6–19)'),
+      dimension: ev.bsa2026Status.required ? tr('Taula 3 / BSA 2026', 'Tabla 3 / BSA 2026') : tr('Taula 3 CatSalut (6–19)', 'Tabla 3 CatSalut (6–19)'),
       patientValue: ev.bsa2026Status.required
         ? `T3=${ev.taula3.total} · BSA ${ev.bsa2026Status.complete ? 'OK' : 'PEND'}`
         : `${ev.taula3.total}/19`,
@@ -975,7 +1026,8 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
   const womacFuncItems = sharedSchema.womac_questionnaire.items.slice(7, 24);
 
   return (
-    <div className="min-h-screen bg-[#F4F8FB] text-slate-900">
+    <>
+    <div className={`min-h-screen bg-[#F4F8FB] text-slate-900 ${patientPrintJob ? 'no-print' : ''}`}>
       <AppHeader
         title={tr('Extremitat Inferior · EEII', 'Extremidad Inferior · EEII')}
         versionBadge="v1.0.0 · Canal Salut S02–S07"
@@ -1198,8 +1250,8 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                     'Perfil, pregunta RPS, mecanismo traumático, evolución y EVA'
                   )}
                   subtitle={tr(
-                    'Health Seeking Question, edat (NICE ≥ 45), setmanes d’evolució i intensitat basal.',
-                    'Health Seeking Question, edad (NICE ≥ 45), semanas de evolución e intensidad basal.'
+                    'Health Seeking Question, edat, sexe, costat, IT, inici, nit, EVA i irritabilitat.',
+                    'Health Seeking Question, edad, sexo, lado, IT, inicio, noche, EVA e irritabilidad.'
                   )}
                   isOpen={openSection === 'eeii_1a'}
                   onToggle={() => toggleSection('eeii_1a')}
@@ -1217,7 +1269,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       <input
                         type="text"
                         value={state.healthSeekingQuestion}
-                        onChange={(e) => setState((s) => ({ ...s, healthSeekingQuestion: e.target.value }))}
+                        onChange={(e) => setState((st) => ({ ...st, healthSeekingQuestion: e.target.value }))}
                         placeholder={tr(
                           'Què li preocupa més i què voldria tornar a fer?',
                           '¿Qué le preocupa más y qué querría volver a hacer?'
@@ -1225,61 +1277,256 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                       />
                     </label>
-                    <div className="grid gap-3 sm:grid-cols-3">
+
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="font-semibold text-slate-700">
+                        <label className="block">
+                          {tr('Edat (anys)', 'Edad (años)')}
+                          <input
+                            type="number"
+                            min={14}
+                            max={105}
+                            value={state.age}
+                            onChange={(e) => setState((st) => ({ ...st, age: Number(e.target.value) || 0 }))}
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          />
+                        </label>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {([
+                            [35, '<45'],
+                            [48, 'NICE ≥45'],
+                            [58, 'Ottawa ≥55'],
+                            [70, '≥65'],
+                          ] as const).map(([preset, lbl]) => (
+                            <button
+                              key={preset}
+                              type="button"
+                              onClick={() => setState((st) => ({ ...st, age: preset }))}
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                                state.age === preset
+                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
+                                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0066A1]/40'
+                              }`}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <label className="font-semibold text-slate-700">
-                        {tr('Edat', 'Edad')}
-                        <input
-                          type="number"
-                          min={14}
-                          max={105}
-                          value={state.age}
-                          onChange={(e) => setState((s) => ({ ...s, age: Number(e.target.value) || 0 }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
+                        {tr('Sexe', 'Sexo')}
+                        <select
+                          value={state.sex ?? ''}
+                          onChange={(e) => setState((st) => ({ ...st, sex: e.target.value as EeiiState['sex'] }))}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
+                          <option value="female">{tr('Dona', 'Mujer')}</option>
+                          <option value="male">{tr('Home', 'Hombre')}</option>
+                          <option value="other">{tr('Altre / No especificat', 'Otro / No especificado')}</option>
+                        </select>
                       </label>
                       <label className="font-semibold text-slate-700">
-                        {tr('Evolució (setmanes)', 'Evolución (semanas)')}
-                        <input
-                          type="number"
-                          min={0}
-                          max={520}
-                          value={state.durationWeeks}
-                          onChange={(e) => setState((s) => ({ ...s, durationWeeks: Math.max(0, Number(e.target.value) || 0) }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
+                        {tr('Costat afectat', 'Lado afectado')}
+                        <select
+                          value={state.affectedSide ?? ''}
+                          onChange={(e) => setState((st) => ({ ...st, affectedSide: e.target.value as EeiiState['affectedSide'] }))}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
+                          <option value="right">{tr('Dret', 'Derecho')}</option>
+                          <option value="left">{tr('Esquerre', 'Izquierdo')}</option>
+                          <option value="bilateral">{tr('Bilateral', 'Bilateral')}</option>
+                        </select>
                       </label>
                       <label className="font-semibold text-slate-700">
-                        {tr('Episodis / any', 'Episodios / año')}
+                        {tr('Situació laboral / IT', 'Situación laboral / IT')}
+                        <select
+                          value={state.workStatus ?? (state.activeIt ? 'active_it' : 'active_no_it')}
+                          onChange={(e) => {
+                            const val = e.target.value as NonNullable<EeiiState['workStatus']>;
+                            setState((st) => ({ ...st, workStatus: val, activeIt: val === 'active_it' }));
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="active_no_it">{tr('Actiu sense IT', 'Activo sin IT')}</option>
+                          <option value="active_it">{tr('En IT per dolor EEII', 'En IT por dolor EEII')}</option>
+                          <option value="retired_other">{tr('Jubilat / altres', 'Jubilado / otros')}</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="font-semibold text-slate-700">
+                        <label className="block">
+                          {tr('Evolució (setmanes)', 'Evolución (semanas)')}
+                          <input
+                            type="number"
+                            min={0}
+                            max={520}
+                            value={state.durationWeeks}
+                            onChange={(e) => setState((st) => ({ ...st, durationWeeks: Math.max(0, Number(e.target.value) || 0) }))}
+                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                          />
+                        </label>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {([
+                            [3, '<6 s'],
+                            [8, '6–12 s'],
+                            [16, '>12 s'],
+                          ] as const).map(([wk, lbl]) => (
+                            <button
+                              key={wk}
+                              type="button"
+                              onClick={() => setState((st) => ({ ...st, durationWeeks: wk }))}
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
+                                state.durationWeeks === wk
+                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
+                                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0066A1]/40'
+                              }`}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <label className="font-semibold text-slate-700">
+                        {tr('Recurrència 12 m (episodis/any)', 'Recurrencia 12 m (episodios/año)')}
                         <input
                           type="number"
                           min={1}
                           max={20}
                           value={state.episodesPerYear}
-                          onChange={(e) => setState((s) => ({ ...s, episodesPerYear: Math.max(1, Number(e.target.value) || 1) }))}
+                          onChange={(e) => setState((st) => ({ ...st, episodesPerYear: Math.max(1, Number(e.target.value) || 1) }))}
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
                         />
                       </label>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
                       <label className="font-semibold text-slate-700">
-                        {`EVA basal: ${state.eva}/10`}
+                        {tr('Inici i mecanisme', 'Inicio y mecanismo')}
+                        <select
+                          value={state.onsetMechanism ?? (state.traumaMechanism ? 'trauma' : '')}
+                          onChange={(e) => {
+                            const val = e.target.value as NonNullable<EeiiState['onsetMechanism']>;
+                            setState((st) => ({
+                              ...st,
+                              onsetMechanism: val,
+                              ...(val === 'trauma' || val === 'twist'
+                                ? { traumaMechanism: true }
+                                : val !== ''
+                                  ? { traumaMechanism: false }
+                                  : {}),
+                            }));
+                          }}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
+                          <option value="insidious">{tr('Insidiós / sense trauma', 'Insidioso / sin trauma')}</option>
+                          <option value="overload">{tr('Sobrecàrrega progressiva', 'Sobrecarga progresiva')}</option>
+                          <option value="twist">{tr('Torçada / gir (activa Ottawa)', 'Torsión / giro (activa Ottawa)')}</option>
+                          <option value="trauma">{tr('Traumatisme / caiguda (activa Ottawa)', 'Traumatismo / caída (activa Ottawa)')}</option>
+                        </select>
+                      </label>
+                      <label className="font-semibold text-slate-700">
+                        {tr('Comportament nocturn', 'Comportamiento nocturno')}
+                        <select
+                          value={state.nightBehavior ?? ''}
+                          onChange={(e) => setState((st) => ({ ...st, nightBehavior: e.target.value as EeiiState['nightBehavior'] }))}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
+                          <option value="no_night">{tr('No molesta a la nit', 'No molesta por la noche')}</option>
+                          <option value="positional">{tr('Dolor en girar-se / lateral (GTPS)', 'Dolor al girarse / lateral (GTPS)')}</option>
+                          <option value="second_half">{tr('Desperta 2a meitat de nit (inflam.)', 'Despierta 2.ª mitad de noche (inflam.)')}</option>
+                          <option value="constant">{tr('Dolor nocturn constant / no calma', 'Dolor nocturno constante / no calma')}</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      {/* Tarjeta EVA con Netejar EVA */}
+                      <div className="rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-extrabold text-[#003B5C]">
+                            <span>EVA {tr('basal', 'basal')}: {state.eva}/10</span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                state.eva >= 7
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : state.eva >= 4
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : state.eva >= 1
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-slate-200 text-slate-700'
+                              }`}
+                            >
+                              {state.eva === 0
+                                ? tr('Sense dolor', 'Sin dolor')
+                                : state.eva <= 3
+                                  ? tr('Lleu (1–3)', 'Leve (1–3)')
+                                  : state.eva <= 6
+                                    ? tr('Moderat (4–6)', 'Moderado (4–6)')
+                                    : tr('Greu (≥ 7)', 'Grave (≥ 7)')}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setState((st) => ({ ...st, eva: 0 }))}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600 hover:bg-slate-100"
+                          >
+                            {tr('Netejar EVA', 'Limpiar EVA')}
+                          </button>
+                        </div>
                         <input
                           type="range"
                           min={0}
                           max={10}
                           value={state.eva}
-                          onChange={(e) => setState((s) => ({ ...s, eva: Number(e.target.value) }))}
+                          onChange={(e) => setState((st) => ({ ...st, eva: Number(e.target.value) }))}
                           className="clinical-slider mt-2 w-full"
                         />
-                      </label>
-                      <label className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 font-semibold text-amber-950">
-                        <input
-                          type="checkbox"
-                          checked={state.traumaMechanism}
-                          onChange={(e) => setState((s) => ({ ...s, traumaMechanism: e.target.checked }))}
-                        />
-                        <span>{tr('Mecanisme traumàtic / caiguda (activa Ottawa)', 'Mecanismo traumático / caída (activa Ottawa)')}</span>
-                      </label>
+                        <div className="mt-1 flex justify-between text-[10px] font-semibold text-slate-400">
+                          <span>0</span>
+                          <span>3</span>
+                          <span>6</span>
+                          <span>10</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                            state.highIrritability || state.eva >= 7
+                              ? 'border-amber-300 bg-amber-50 text-amber-950'
+                              : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                          }`}
+                        >
+                          <label className="flex cursor-pointer items-center gap-2 font-bold">
+                            <input
+                              type="checkbox"
+                              checked={state.highIrritability}
+                              onChange={(e) => setState((st) => ({ ...st, highIrritability: e.target.checked }))}
+                            />
+                            <span>{tr('Irritabilitat alta (> 24 h / fàcil provocació)', 'Irritabilidad alta (> 24 h / fácil provocación)')}</span>
+                          </label>
+                          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold uppercase">
+                            {state.highIrritability || state.eva >= 7 ? tr('ALTA', 'ALTA') : tr('MOD-BAIXA', 'MOD-BAJA')}
+                          </span>
+                        </div>
+                        <label className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 font-semibold text-amber-950">
+                          <input
+                            type="checkbox"
+                            checked={state.traumaMechanism}
+                            onChange={(e) =>
+                              setState((st) => ({
+                                ...st,
+                                traumaMechanism: e.target.checked,
+                                onsetMechanism: e.target.checked ? 'trauma' : st.onsetMechanism === 'trauma' || st.onsetMechanism === 'twist' ? '' : st.onsetMechanism,
+                              }))
+                            }
+                          />
+                          <span>{tr('Mecanisme traumàtic / caiguda (activa Ottawa)', 'Mecanismo traumático / caída (activa Ottawa)')}</span>
+                        </label>
+                      </div>
                     </div>
                   </div>
                 </SectionAccordion>
@@ -2534,7 +2781,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   id="eeii_3a"
                   code="3A"
                   title={tr(
-                    'Banderes, painDETECT (-1..38), Modo Pacient WOMAC (0–96) i opcionals',
+                    'Banderes, painDETECT (-1..38), Mode Pacient WOMAC (0–96) i opcionals',
                     'Banderas, painDETECT (-1..38), Modo Paciente WOMAC (0–96) y opcionales'
                   )}
                   subtitle={tr(
@@ -2550,220 +2797,315 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   onOpenGuide={openGuide}
                 >
                   <div className="space-y-3 text-xs">
-                    {/* Banderas amarillas/mitos y rosas */}
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <label className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 font-semibold text-amber-900">
-                        {tr('Banderes grogues / mites (0–3)', 'Banderas amarillas / mitos (0–3)')}
-                        <input
-                          type="number"
-                          min={0}
-                          max={3}
-                          value={yellowMythsCount}
-                          onChange={(e) => setYellowMythsCount(Math.max(0, Math.min(3, Number(e.target.value) || 0)))}
-                          className="mt-1 w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs"
-                        />
-                      </label>
-                      <label className="rounded-lg border border-pink-200 bg-pink-50/70 p-2 font-semibold text-pink-900">
-                        {tr('Banderes roses / fortaleses (0–2)', 'Banderas rosas / fortalezas (0–2)')}
-                        <input
-                          type="number"
-                          min={0}
-                          max={2}
-                          value={pinkFlagsCount}
-                          onChange={(e) => setPinkFlagsCount(Math.max(0, Math.min(2, Number(e.target.value) || 0)))}
-                          className="mt-1 w-full rounded border border-pink-300 bg-white px-2 py-1 text-xs"
-                        />
-                      </label>
+                    {/* Franja superior verde-teal Mode Pacient */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#0D9488]/35 bg-[#F0FDFA] p-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0D9488] text-white">
+                          <Smartphone className="h-4.5 w-4.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-[#0F766E]">
+                            {tr('Mode Pacient (Mòbil / Tablet + Impressió A4)', 'Modo Paciente (Móvil / Tablet + Impresión A4)')}
+                          </div>
+                          <p className="text-[11px] text-[#115E59]">
+                            {tr(
+                              'Respostes tàctils grans (WOMAC · painDETECT · EQ-5D) sincronitzades amb el full clínic.',
+                              'Respuestas táctiles grandes (WOMAC · painDETECT · EQ-5D) sincronizadas con la hoja clínica.'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid="eeii-patient-mode-btn"
+                          onClick={() => {
+                            setPatientModeTab('womac');
+                            setPatientModeOpen(true);
+                          }}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0D9488] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#0F766E]"
+                        >
+                          <Smartphone className="h-3.5 w-3.5" />
+                          <span>{tr('Obrir Mode Pacient', 'Abrir Modo Paciente')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => triggerPatientPrint('womac', false)}
+                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#0D9488]/35 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0F766E] hover:bg-[#CCFBF1]/40"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>{tr('A4 en blanc', 'A4 en blanco')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => triggerPatientPrint('womac', true)}
+                          className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-[#0D9488]/35 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0F766E] hover:bg-[#CCFBF1]/40"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>{tr('A4 emplenat', 'A4 rellenado')}</span>
+                        </button>
+                      </div>
                     </div>
 
-                    {/* Modo Paciente WOMAC (0–96) */}
-                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                          <span>{tr('Mode Pacient — WOMAC (24 ítems · 0–96)', 'Modo Paciente — WOMAC (24 ítems · 0–96)')}</span>
-                          {help('womac_cutoffs')}
+                    {/* SubAccordion 1: Banderes biopsicosocials / mites i roses */}
+                    <SubAccordion
+                      id="sub_eeii_3a_flags"
+                      dataTestId="eeii-3a-flags"
+                      title={tr('Banderes grogues / mites i banderes roses', 'Banderas amarillas / mitos y banderas rosas')}
+                      subtitle={tr('Creences («os amb os»), por al desgast i fortaleses protectores', 'Creencias («hueso con hueso»), miedo al desgaste y fortalezas protectoras')}
+                      pill={`${yellowMythsCount + pinkFlagsCount}/5`}
+                      tone={yellowMythsCount > 0 ? 'warning' : 'default'}
+                      isOpen={openSub === '3a_flags'}
+                      onToggle={() => toggleSub('3a_flags')}
+                    >
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 font-semibold text-amber-900">
+                          {tr('Banderes grogues / mites (0–3)', 'Banderas amarillas / mitos (0–3)')}
+                          <input
+                            type="number"
+                            min={0}
+                            max={3}
+                            value={yellowMythsCount}
+                            onChange={(e) => setYellowMythsCount(Math.max(0, Math.min(3, Number(e.target.value) || 0)))}
+                            className="mt-1 w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs"
+                          />
+                        </label>
+                        <label className="rounded-lg border border-pink-200 bg-pink-50/70 p-2 font-semibold text-pink-900">
+                          {tr('Banderes roses / fortaleses (0–2)', 'Banderas rosas / fortalezas (0–2)')}
+                          <input
+                            type="number"
+                            min={0}
+                            max={2}
+                            value={pinkFlagsCount}
+                            onChange={(e) => setPinkFlagsCount(Math.max(0, Math.min(2, Number(e.target.value) || 0)))}
+                            className="mt-1 w-full rounded border border-pink-300 bg-white px-2 py-1 text-xs"
+                          />
+                        </label>
+                      </div>
+                    </SubAccordion>
+
+                    {/* SubAccordion 2: Escales Clíniques i PROMs */}
+                    <SubAccordion
+                      id="sub_eeii_3a_proms"
+                      dataTestId="eeii-3a-proms"
+                      title={tr('Escales Clíniques i PROMs (WOMAC · painDETECT · EQ-5D · Opcionals)', 'Escalas Clínicas y PROMs (WOMAC · painDETECT · EQ-5D · Opcionales)')}
+                      subtitle={tr('WOMAC 24 ítems (0–96), Freynhagen 2006, Barthel i opcionals OARSI/KOOS/HOOS', 'WOMAC 24 ítems (0–96), Freynhagen 2006, Barthel y opcionales OARSI/KOOS/HOOS')}
+                      pill={`${state.womacItems.filter((v) => v !== null).length}/24 W`}
+                      tone={ev.womac.rawScore >= 36 || ev.painDetect.category === 'likely' ? 'warning' : 'default'}
+                      isOpen={openSub === '3a_proms'}
+                      onToggle={() => toggleSub('3a_proms')}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
+                          {([
+                            ['womac', `WOMAC (${ev.womac.rawScore}/96)`],
+                            ['paindetect', `painDETECT (${ev.painDetect.total}/38)`],
+                            ['eq5d', `EQ-5D / Barthel (${state.eq5dVas})`],
+                            ['optional', tr('Opcionals', 'Opcionales')],
+                          ] as const).map(([tabKey, tabLbl]) => (
+                            <button
+                              key={tabKey}
+                              type="button"
+                              onClick={() => setPromsTab(tabKey)}
+                              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                                promsTab === tabKey
+                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
+                                  : 'border-slate-200 bg-white text-[#003B5C] hover:bg-[#E6F2FA]'
+                              }`}
+                            >
+                              {tabLbl}
+                            </button>
+                          ))}
                         </div>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 font-extrabold ${
-                            ev.womac.directExclusionApic
-                              ? 'bg-rose-100 text-rose-800'
-                              : ev.womac.breaksLowComplexity
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {ev.womac.rawScore}/96 ({ev.womac.percent ?? '—'}% · CIF {ev.womac.cifQualifier ?? 'NR'})
-                        </span>
-                      </div>
-                      <div className="mb-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-bold text-[#003B5C]">
-                        <div className="rounded bg-[#F4F8FB] px-2 py-1">{tr('Dolor', 'Dolor')}: {ev.womac.painScore}/20</div>
-                        <div className="rounded bg-[#F4F8FB] px-2 py-1">{tr('Rigidesa', 'Rigidez')}: {ev.womac.stiffnessScore}/8</div>
-                        <div className="rounded bg-[#F4F8FB] px-2 py-1">{tr('Funció', 'Función')}: {ev.womac.functionScore}/68</div>
-                      </div>
-                      <div className="space-y-2">
-                        {[
-                          { label: tr('Dolor (5 ítems)', 'Dolor (5 ítems)'), items: womacPainItems, offset: 0 },
-                          { label: tr('Rigidesa (2 ítems)', 'Rigidez (2 ítems)'), items: womacStiffItems, offset: 5 },
-                          { label: tr('Funció física (17 ítems)', 'Función física (17 ítems)'), items: womacFuncItems, offset: 7 },
-                        ].map((grp) => (
-                          <div key={grp.label}>
-                            <div className="mb-1 text-[10.5px] font-extrabold uppercase text-slate-500">{grp.label}</div>
-                            <div className="grid gap-1.5 sm:grid-cols-2">
-                              {grp.items.map((it, i) => {
-                                const idx = grp.offset + i;
-                                return (
-                                  <label key={it.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-[#F8FBFE] px-2 py-1">
-                                    <span className="truncate text-[11px]">{tr(it.ca, it.es)}</span>
-                                    <select
-                                      value={state.womacItems[idx] ?? 0}
-                                      onChange={(e) => {
-                                        const next = [...state.womacItems];
-                                        next[idx] = Number(e.target.value);
-                                        setState((s) => ({ ...s, womacItems: next }));
-                                      }}
-                                      className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
-                                    >
-                                      {sharedSchema.womac_questionnaire.scale_labels.map((sc) => (
-                                        <option key={sc.value} value={sc.value}>
-                                          {sc.value}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </label>
-                                );
-                              })}
+
+                        {promsTab === 'womac' && (
+                          <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                                <span>{tr('WOMAC (24 ítems · 0–96)', 'WOMAC (24 ítems · 0–96)')}</span>
+                                {help('womac_cutoffs')}
+                              </div>
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 font-extrabold ${
+                                  ev.womac.directExclusionApic
+                                    ? 'bg-rose-100 text-rose-800'
+                                    : ev.womac.breaksLowComplexity
+                                      ? 'bg-amber-100 text-amber-900'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {ev.womac.rawScore}/96 ({ev.womac.percent ?? '—'}% · CIF {ev.womac.cifQualifier ?? 'NR'})
+                              </span>
+                            </div>
+                            <div className="mb-2 grid grid-cols-3 gap-1.5 text-[10.5px] font-bold text-[#003B5C]">
+                              <div className="rounded bg-[#F4F8FB] px-2 py-1">{tr('Dolor', 'Dolor')}: {ev.womac.painScore}/20</div>
+                              <div className="rounded bg-[#F4F8FB] px-2 py-1">{tr('Rigidesa', 'Rigidez')}: {ev.womac.stiffnessScore}/8</div>
+                              <div className="rounded bg-[#F4F8FB] px-2 py-1">{tr('Funció', 'Función')}: {ev.womac.functionScore}/68</div>
+                            </div>
+                            <div className="space-y-2">
+                              {[
+                                { label: tr('Dolor (5 ítems)', 'Dolor (5 ítems)'), items: womacPainItems, offset: 0 },
+                                { label: tr('Rigidesa (2 ítems)', 'Rigidez (2 ítems)'), items: womacStiffItems, offset: 5 },
+                                { label: tr('Funció física (17 ítems)', 'Función física (17 ítems)'), items: womacFuncItems, offset: 7 },
+                              ].map((grp) => (
+                                <div key={grp.label}>
+                                  <div className="mb-1 text-[10.5px] font-extrabold uppercase text-slate-500">{grp.label}</div>
+                                  <div className="grid gap-1.5 sm:grid-cols-2">
+                                    {grp.items.map((it, i) => {
+                                      const idx = grp.offset + i;
+                                      return (
+                                        <label key={it.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-[#F8FBFE] px-2 py-1">
+                                          <span className="min-w-0 text-[11px] leading-snug">{tr(it.ca, it.es)}</span>
+                                          <select
+                                            value={state.womacItems[idx] ?? 0}
+                                            onChange={(e) => {
+                                              const next = [...state.womacItems];
+                                              next[idx] = Number(e.target.value);
+                                              setState((st) => ({ ...st, womacItems: next }));
+                                            }}
+                                            className="shrink-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                                          >
+                                            {sharedSchema.womac_questionnaire.scale_labels.map((sc) => (
+                                              <option key={sc.value} value={sc.value}>
+                                                {sc.value}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
                             </div>
                           </div>
-                        ))}
-                      </div>
-                    </div>
+                        )}
 
-                    {/* painDETECT */}
-                    <SubAccordion
-                      title={`painDETECT (${ev.painDetect.total} · ${ev.painDetect.category})`}
-                      subtitle={tr('Freynhagen 2006 (-1 a 38). Sn 85% / Sp 80% / VPP 83%.', 'Freynhagen 2006 (-1 a 38). Sn 85% / Sp 80% / VPP 83%.')}
-                      helpTip={help('paindetect')}
-                      pill="-1..38"
-                      isOpen={openSub === 'paindetect'}
-                      onToggle={() => toggleSub('paindetect')}
-                      tone={ev.painDetect.category === 'likely' ? 'warning' : 'default'}
-                    >
-                      <div className="space-y-2">
-                        <div className="grid gap-1.5 sm:grid-cols-2">
-                          {painDetectData.sensory_items.map((it, idx) => (
-                            <label key={it.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1">
-                              <span className="text-[11px]">{tr(it.text_ca, it.text_es)}</span>
+                        {promsTab === 'paindetect' && (
+                          <div className="space-y-2 rounded-xl border border-[#CBDCEB] bg-white p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
+                                <span>painDETECT (-1 a 38)</span>
+                                {help('paindetect')}
+                              </div>
+                              <span className="text-[11px] text-slate-500">Freynhagen 2006 · Sn 85% / Sp 80%</span>
+                            </div>
+                            <div className="grid gap-1.5 sm:grid-cols-2">
+                              {painDetectData.sensory_items.map((it, idx) => (
+                                <label key={it.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1">
+                                  <span className="text-[11px]">{tr(it.text_ca, it.text_es)}</span>
+                                  <select
+                                    value={state.painDetect.sensoryItems7[idx]}
+                                    onChange={(e) => {
+                                      const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
+                                      next[idx] = Number(e.target.value);
+                                      setState((st) => ({ ...st, painDetect: { ...st.painDetect, enabled: true, sensoryItems7: next } }));
+                                    }}
+                                    className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                                  >
+                                    {[0, 1, 2, 3, 4, 5].map((v) => (
+                                      <option key={v} value={v}>
+                                        {v}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              ))}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-3 rounded border border-slate-200 bg-[#F8FBFE] p-2">
+                              <label className="flex items-center gap-1.5 font-semibold">
+                                <span>{tr('Patró:', 'Patrón:')}</span>
+                                <select
+                                  value={state.painDetect.courseScore}
+                                  onChange={(e) => setState((st) => ({ ...st, painDetect: { ...st.painDetect, enabled: true, courseScore: Number(e.target.value) as -1 | 0 | 1 } }))}
+                                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px]"
+                                >
+                                  <option value={-1}>-1</option>
+                                  <option value={0}>0</option>
+                                  <option value={1}>+1</option>
+                                </select>
+                              </label>
+                              <label className="flex items-center gap-1.5 font-semibold">
+                                <input
+                                  type="checkbox"
+                                  checked={state.painDetect.radiates}
+                                  onChange={(e) => setState((st) => ({ ...st, painDetect: { ...st.painDetect, enabled: true, radiates: e.target.checked } }))}
+                                />
+                                <span>{tr('Irradiació (+2)', 'Irradiación (+2)')}</span>
+                              </label>
+                              <span className="ml-auto font-extrabold text-[#003B5C]">
+                                Total: {ev.painDetect.total}/38 ({ev.painDetect.category})
+                              </span>
+                            </div>
+                          </div>
+                        )}
+
+                        {promsTab === 'eq5d' && (
+                          <div className="grid gap-2.5 sm:grid-cols-3">
+                            <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                              EQ-5D-5L {tr('màx.', 'máx.')}
                               <select
-                                value={state.painDetect.sensoryItems7[idx]}
-                                onChange={(e) => {
-                                  const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
-                                  next[idx] = Number(e.target.value);
-                                  setState((s) => ({ ...s, painDetect: { ...s.painDetect, enabled: true, sensoryItems7: next } }));
-                                }}
-                                className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                                value={state.eq5dMaxLevel}
+                                onChange={(e) => setState((st) => ({ ...st, eq5dMaxLevel: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 }))}
+                                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
                               >
-                                {[0, 1, 2, 3, 4, 5].map((v) => (
+                                {[1, 2, 3, 4, 5].map((v) => (
                                   <option key={v} value={v}>
-                                    {v}
+                                    {v} {v >= 3 ? tr('(trenca APiC)', '(rompe APiC)') : ''}
                                   </option>
                                 ))}
                               </select>
                             </label>
-                          ))}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 rounded border border-slate-200 bg-white p-2">
-                          <label className="flex items-center gap-1.5 font-semibold">
-                            <span>{tr('Patró:', 'Patrón:')}</span>
-                            <select
-                              value={state.painDetect.courseScore}
-                              onChange={(e) => setState((s) => ({ ...s, painDetect: { ...s.painDetect, enabled: true, courseScore: Number(e.target.value) as -1 | 0 | 1 } }))}
-                              className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px]"
-                            >
-                              <option value={-1}>-1</option>
-                              <option value={0}>0</option>
-                              <option value={1}>+1</option>
-                            </select>
-                          </label>
-                          <label className="flex items-center gap-1.5 font-semibold">
-                            <input
-                              type="checkbox"
-                              checked={state.painDetect.radiates}
-                              onChange={(e) => setState((s) => ({ ...s, painDetect: { ...s.painDetect, enabled: true, radiates: e.target.checked } }))}
-                            />
-                            <span>{tr('Irradiació (+2)', 'Irradiación (+2)')}</span>
-                          </label>
-                        </div>
-                      </div>
-                    </SubAccordion>
+                            <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                              EQ-VAS (0–100)
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={state.eq5dVas}
+                                onChange={(e) => setState((st) => ({ ...st, eq5dVas: Number(e.target.value) || 0 }))}
+                                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                              />
+                            </label>
+                            <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                              Barthel (0–100)
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={state.barthel}
+                                onChange={(e) => setState((st) => ({ ...st, barthel: Number(e.target.value) || 0 }))}
+                                className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                              />
+                            </label>
+                          </div>
+                        )}
 
-                    {/* EQ-5D y PROMs opcionales */}
-                    <div className="grid gap-2.5 sm:grid-cols-3">
-                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                        EQ-5D-5L {tr('màx.', 'máx.')}
-                        <select
-                          value={state.eq5dMaxLevel}
-                          onChange={(e) => setState((s) => ({ ...s, eq5dMaxLevel: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 }))}
-                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                        >
-                          {[1, 2, 3, 4, 5].map((v) => (
-                            <option key={v} value={v}>
-                              {v} {v >= 3 ? tr('(trenca APiC)', '(rompe APiC)') : ''}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                        EQ-VAS (0–100)
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={state.eq5dVas}
-                          onChange={(e) => setState((s) => ({ ...s, eq5dVas: Number(e.target.value) || 0 }))}
-                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                        />
-                      </label>
-                      <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                        Barthel (0–100)
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={state.barthel}
-                          onChange={(e) => setState((s) => ({ ...s, barthel: Number(e.target.value) || 0 }))}
-                          className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                        />
-                      </label>
-                    </div>
-
-                    <SubAccordion
-                      title={tr('PROMs opcionals (AKPS, KOOS, HOOS, Core Set OARSI, PSFS, TSK-11, PSEQ)', 'PROMs opcionales (AKPS, KOOS, HOOS, Core Set OARSI, PSFS, TSK-11, PSEQ)')}
-                      pill={tr('Opcional', 'Opcional')}
-                      isOpen={openSub === 'optproms'}
-                      onToggle={() => toggleSub('optproms')}
-                    >
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                        {(
-                          [
-                            ['akpsKujala', 'AKPS / Kujala'],
-                            ['koos', 'KOOS'],
-                            ['hoos', 'HOOS'],
-                            ['oarsiCoreSet', 'Core Set OARSI'],
-                            ['psfs', 'PSFS'],
-                            ['tsk11', 'TSK-11 (>27)'],
-                            ['pseq', 'PSEQ (>40)'],
-                          ] as const
-                        ).map(([k, lbl]) => (
-                          <label key={k} className="text-[11px] font-semibold">
-                            {lbl}
-                            <input
-                              type="text"
-                              value={state.optionalProms[k]}
-                              onChange={(e) => setState((s) => ({ ...s, optionalProms: { ...s.optionalProms, [k]: e.target.value } }))}
-                              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-[11px]"
-                            />
-                          </label>
-                        ))}
+                        {promsTab === 'optional' && (
+                          <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-4">
+                            {(
+                              [
+                                ['akpsKujala', 'AKPS / Kujala'],
+                                ['koos', 'KOOS'],
+                                ['hoos', 'HOOS'],
+                                ['oarsiCoreSet', 'Core Set OARSI'],
+                                ['psfs', 'PSFS'],
+                                ['tsk11', 'TSK-11 (>27)'],
+                                ['pseq', 'PSEQ (>40)'],
+                              ] as const
+                            ).map(([k, lbl]) => (
+                              <label key={k} className="text-[11px] font-semibold">
+                                {lbl}
+                                <input
+                                  type="text"
+                                  value={state.optionalProms[k]}
+                                  onChange={(e) => setState((st) => ({ ...st, optionalProms: { ...st.optionalProms, [k]: e.target.value } }))}
+                                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-[11px]"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </SubAccordion>
                   </div>
@@ -2929,7 +3271,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   code="4A"
                   title={tr(
                     'Taula 3 (6–19), Prescriptor PDF S02–S07 i Sub-regles per fenotip',
-                    'Taula 3 (6–19), Prescriptor PDF S02–S07 y Sub-reglas por fenotipo'
+                    'Tabla 3 (6–19), Prescriptor PDF S02–S07 y Sub-reglas por fenotipo'
                   )}
                   subtitle={tr(
                     'Prefix singular exercici-extremitat-inferior-, portada ICS + QR i guies OA/DFP/TR/GTPS/FAI.',
@@ -2940,11 +3282,16 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   status="info"
                   badges={[activeSession.session_code, `T3 ${ev.taula3.total}/19`]}
                   helpTip={help('section_4a')}
+                  guideIds={[
+                    { id: 'eeii_womac_oarsi_calcp', label: 'WOMAC / OARSI' },
+                    { id: 'eeii_bsa_choosing_wisely', label: 'CW / BSA' },
+                  ]}
+                  onOpenGuide={openGuide}
                 >
                   <div className="space-y-3 text-xs">
                     <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#003B5C]">Taula 3 CatSalut (6–19 pts): {ev.taula3.total}/19</span>
+                        <span className="font-extrabold text-[#003B5C]">{tr('Taula 3 CatSalut (6–19 pts)', 'Tabla 3 CatSalut (6–19 pts)')}: {ev.taula3.total}/19</span>
                         <span className="rounded-full bg-[#E6F2FA] px-2.5 py-0.5 text-[10.5px] font-bold text-[#003B5C]">
                           {ev.taula3.band === 'LOW' ? tr('7–10 Baixa', '7–10 Baja') : tr('11–19 Mitjana-Alta', '11–19 Media-Alta')}
                         </span>
@@ -3055,12 +3402,12 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   id="eeii_4b"
                   code="4B"
                   title={tr(
-                    'Choosing Wisely (3 danys), BSA 2026, Semàfor 24–48 h i SEFID',
-                    'Choosing Wisely (3 daños), BSA 2026, Semáforo 24–48 h y SEFID'
+                    'Factors Modificables, Choosing Wisely, BSA 2026 i Xarxa de Seguretat',
+                    'Factores Modificables, Choosing Wisely, BSA 2026 y Red de Seguridad'
                   )}
                   subtitle={tr(
-                    'Evitar RX/RM rutinària, checklist previ COT maluc i xarxa de seguretat.',
-                    'Evitar RX/RM rutinaria, checklist previo COT cadera y red de seguridad.'
+                    'Consells actius, evitar RX/RM rutinària, checklist COT maluc i senyals d’alarma.',
+                    'Consejos activos, evitar RX/RM rutinaria, checklist COT cadera y señales de alarma.'
                   )}
                   isOpen={openSection === 'eeii_4b'}
                   onToggle={() => toggleSection('eeii_4b')}
@@ -3071,10 +3418,29 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   onOpenGuide={openGuide}
                 >
                   <div className="space-y-3 text-xs">
-                    {/* Choosing Wisely 3 daños */}
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                    {/* 1. Factores modificables / consejos activos */}
+                    <div className="space-y-2 rounded-2xl border border-[#CBDCEB] bg-[#F4F8FB]/70 p-3.5">
+                      <h4 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#003B5C]">
+                        <Sparkles className="h-4 w-4 text-[#0066A1]" />
+                        <span>{tr('1. Factors Modificables i Consells Actius', '1. Factores Modificables y Consejos Activos')}</span>
+                      </h4>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {eeiiEducation.actionableRecommendations.filter((item) => item.id !== 'safety_net').map((item) => (
+                          <div key={item.id} className="rounded-xl border border-teal-200 bg-white p-2.5 shadow-2xs">
+                            <div className="flex items-center gap-1.5 font-extrabold text-[#0F766E]">
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0D9488]" />
+                              <span>{tr(item.factor.ca, item.factor.es)}</span>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-relaxed text-slate-700">{tr(item.recommendation.ca, item.recommendation.es)}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 2. Choosing Wisely (3 daños) + BSA 2026 */}
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
                       <div className="mb-1 flex items-center gap-1.5 font-extrabold text-amber-900">
-                        <span>{tr('Choosing Wisely — Els 3 danys de la imatge inapropiada', 'Choosing Wisely — Los 3 daños de la imagen inapropiada')}</span>
+                        <span>{tr('2. Choosing Wisely — Els 3 danys de la imatge inapropiada', '2. Choosing Wisely — Los 3 daños de la imagen inapropiada')}</span>
                         {help('choosing_wisely_3_harms')}
                       </div>
                       <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-amber-950">
@@ -3084,7 +3450,6 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       </ul>
                     </div>
 
-                    {/* BSA 2026 checklist */}
                     <div className={`rounded-xl border p-3 ${ev.bsa2026Status.required && !ev.bsa2026Status.complete ? 'border-amber-300 bg-amber-50' : 'border-[#CBDCEB] bg-white'}`}>
                       <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
                         <span>{tr(sharedSchema.choosing_wisely_and_bsa.bsa_2026_hip_cot.label_ca, sharedSchema.choosing_wisely_and_bsa.bsa_2026_hip_cot.label_es)}</span>
@@ -3092,21 +3457,33 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       </div>
                       <div className="grid gap-1.5 sm:grid-cols-3">
                         <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.bsa2026.rxPelvisWeightBearing} onChange={(e) => setState((s) => ({ ...s, bsa2026: { ...s.bsa2026, rxPelvisWeightBearing: e.target.checked } }))} />
+                          <input type="checkbox" checked={state.bsa2026.rxPelvisWeightBearing} onChange={(e) => setState((st) => ({ ...st, bsa2026: { ...st.bsa2026, rxPelvisWeightBearing: e.target.checked } }))} />
                           <span>{tr('RX pelvis en càrrega', 'RX pelvis en carga')}</span>
                         </label>
                         <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.bsa2026.rxAxialHip} onChange={(e) => setState((s) => ({ ...s, bsa2026: { ...s.bsa2026, rxAxialHip: e.target.checked } }))} />
+                          <input type="checkbox" checked={state.bsa2026.rxAxialHip} onChange={(e) => setState((st) => ({ ...st, bsa2026: { ...st.bsa2026, rxAxialHip: e.target.checked } }))} />
                           <span>{tr('RX axial de maluc', 'RX axial de cadera')}</span>
                         </label>
                         <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.bsa2026.priorConservativeDone} onChange={(e) => setState((s) => ({ ...s, bsa2026: { ...s.bsa2026, priorConservativeDone: e.target.checked } }))} />
+                          <input type="checkbox" checked={state.bsa2026.priorConservativeDone} onChange={(e) => setState((st) => ({ ...st, bsa2026: { ...st.bsa2026, priorConservativeDone: e.target.checked } }))} />
                           <span>{tr('Conservador / RHB previ', 'Conservador / RHB previo')}</span>
                         </label>
                       </div>
                     </div>
 
-                    {/* Semáforo 24–48 h */}
+                    {/* 3. Historia natural / SEFID + Semáforo 24–48 h */}
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950">
+                      <div className="font-extrabold text-[#15803D]">
+                        {tr('3. ', '3. ')}{tr(eeiiEducation.naturalHistory.title.ca, eeiiEducation.naturalHistory.title.es)}
+                      </div>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                        {eeiiEducation.naturalHistory.points.map((pt, i) => <li key={i}>{tr(pt.ca, pt.es)}</li>)}
+                      </ul>
+                      <p className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] font-semibold">
+                        {tr(sharedSchema.discharge_criteria_sefid.ca, sharedSchema.discharge_criteria_sefid.es)}
+                      </p>
+                    </div>
+
                     <div className="rounded-xl border border-slate-200 bg-white p-3">
                       <div className="mb-2 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
                         <span>{tr('Semàfor de càrrega 24–48 h', 'Semáforo de carga 24–48 h')}: {ev.trafficLight.color}</span>
@@ -3115,14 +3492,14 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       <div className="grid gap-2 sm:grid-cols-3">
                         <label className="font-semibold">
                           EVA {tr('durant exercici', 'durante ejercicio')}: {state.trafficLightInput.evaDuring}/10
-                          <input type="range" min={0} max={10} value={state.trafficLightInput.evaDuring} onChange={(e) => setState((s) => ({ ...s, trafficLightInput: { ...s.trafficLightInput, evaDuring: Number(e.target.value) } }))} className="clinical-slider mt-1 w-full" />
+                          <input type="range" min={0} max={10} value={state.trafficLightInput.evaDuring} onChange={(e) => setState((st) => ({ ...st, trafficLightInput: { ...st.trafficLightInput, evaDuring: Number(e.target.value) } }))} className="clinical-slider mt-1 w-full" />
                         </label>
                         <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.trafficLightInput.returnedToBaselineWithin24h} onChange={(e) => setState((s) => ({ ...s, trafficLightInput: { ...s.trafficLightInput, returnedToBaselineWithin24h: e.target.checked } }))} />
+                          <input type="checkbox" checked={state.trafficLightInput.returnedToBaselineWithin24h} onChange={(e) => setState((st) => ({ ...st, trafficLightInput: { ...st.trafficLightInput, returnedToBaselineWithin24h: e.target.checked } }))} />
                           <span>{tr('Torna al basal ≤ 24 h', 'Vuelve al basal ≤ 24 h')}</span>
                         </label>
                         <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.trafficLightInput.extraMorningStiffnessOrSwelling} onChange={(e) => setState((s) => ({ ...s, trafficLightInput: { ...s.trafficLightInput, extraMorningStiffnessOrSwelling: e.target.checked } }))} />
+                          <input type="checkbox" checked={state.trafficLightInput.extraMorningStiffnessOrSwelling} onChange={(e) => setState((st) => ({ ...st, trafficLightInput: { ...st.trafficLightInput, extraMorningStiffnessOrSwelling: e.target.checked } }))} />
                           <span>{tr('Vessament / rigidesa extra', 'Derrame / rigidez extra')}</span>
                         </label>
                       </div>
@@ -3131,25 +3508,20 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       </p>
                     </div>
 
-                    {/* Recomendaciones accionables */}
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {eeiiEducation.actionableRecommendations.map((item) => (
-                        <div key={item.id} className="rounded-xl border border-sky-200 bg-white p-2.5">
-                          <div className="font-extrabold text-[#003B5C]">{tr(item.factor.ca, item.factor.es)}</div>
-                          <p className="mt-0.5 text-[11px] text-slate-700">{tr(item.recommendation.ca, item.recommendation.es)}</p>
+                    {/* 4. Xarxa de seguretat obligatòria (siempre al final) */}
+                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-rose-950">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                      <div>
+                        <div className="font-extrabold uppercase">
+                          {tr('4. Xarxa de Seguretat Obligatòria', '4. Red de Seguridad Obligatoria')}
                         </div>
-                      ))}
-                    </div>
-
-                    {/* Historia natural y alta SEFID */}
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950">
-                      <div className="font-extrabold text-[#15803D]">{tr(eeiiEducation.naturalHistory.title.ca, eeiiEducation.naturalHistory.title.es)}</div>
-                      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
-                        {eeiiEducation.naturalHistory.points.map((pt, i) => <li key={i}>{tr(pt.ca, pt.es)}</li>)}
-                      </ul>
-                      <p className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] font-semibold">
-                        {tr(sharedSchema.discharge_criteria_sefid.ca, sharedSchema.discharge_criteria_sefid.es)}
-                      </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed">
+                          {tr(
+                            'Reconsultar urgentment si apareixen febre amb articulació calenta o molt inflada, incapacitat per carregar pes / bloqueig real, inflor asimètrica o dolor al panxell (TVP), cama freda o pàl·lida, dolor nocturn insuportable o pèrdua de força neurològica.',
+                            'Reconsultar urgentemente si aparecen fiebre con articulación caliente o muy hinchada, incapacidad para apoyar peso / bloqueo real, hinchazón asimétrica o dolor en pantorrilla (TVP), pierna fría o pálida, dolor nocturno insoportable o pérdida de fuerza neurológica.'
+                          )}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </SectionAccordion>
@@ -3180,7 +3552,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
                   <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                    {tr('1. Dictamen de complexitat (Taula 3 + Regla d’Or)', '1. Dictamen de complejidad (Taula 3 + Regla de Oro)')}
+                    {tr('1. Dictamen de complexitat (Taula 3 + Regla d’Or)', '1. Dictamen de complejidad (Tabla 3 + Regla de Oro)')}
                   </div>
                   <h3 className="mt-0.5 text-base font-extrabold text-[#003B5C]">{tr(ev.titleCa, ev.titleEs)}</h3>
                 </div>
@@ -3417,7 +3789,292 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
           ))}
         </div>
       </ClinicalModal>
+
+      {/* Modal Mode Pacient a pantalla completa (touch ≥ 44 px, Escape, sincronizado) */}
+      {patientModeOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-0 sm:p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr('Mode Pacient — Extremitat Inferior (EEII)', 'Modo Paciente — Extremidad Inferior (EEII)')}
+          data-testid="eeii-patient-mode-modal"
+          onClick={() => setPatientModeOpen(false)}
+        >
+          <div
+            className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F766E] px-4 py-3 text-white">
+              <div>
+                <h2 className="text-base font-extrabold">{tr('Mode Pacient — Extremitat Inferior (EEII)', 'Modo Paciente — Extremidad Inferior (EEII)')}</h2>
+                <p className="text-[11px] text-teal-100">
+                  {tr('Respongui tocant la seva opció (0 = cap dificultat, 4 = extrema).', 'Responda tocando su opción (0 = ninguna dificultad, 4 = extrema).')}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => triggerPatientPrint(patientModeTab, false)}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-white/15 px-2.5 text-[11px] font-bold hover:bg-white/25"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{tr('Imprimir en blanc', 'Imprimir en blanco')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => triggerPatientPrint(patientModeTab, true)}
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-white/15 px-2.5 text-[11px] font-bold hover:bg-white/25"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{tr('Imprimir emplenat', 'Imprimir rellenado')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPatientModeOpen(false)}
+                  aria-label={tr('Tancar Mode Pacient', 'Cerrar Modo Paciente')}
+                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-white/20 hover:bg-white/30"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex gap-1.5 border-b border-slate-200 bg-[#F4F8FB] px-4 py-2.5">
+              {([
+                ['womac', `WOMAC (${ev.womac.rawScore}/96)`],
+                ['paindetect', `painDETECT (${ev.painDetect.total})`],
+                ['eq5d', `EQ-VAS (${state.eq5dVas})`],
+              ] as const).map(([tk, tl]) => (
+                <button
+                  key={tk}
+                  type="button"
+                  onClick={() => setPatientModeTab(tk)}
+                  className={`min-h-[44px] flex-1 rounded-xl border px-3 text-xs font-extrabold transition ${
+                    patientModeTab === tk
+                      ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                      : 'border-slate-200 bg-white text-[#003B5C]'
+                  }`}
+                >
+                  {tl}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 text-sm space-y-4">
+              {patientModeTab === 'womac' && (
+                <>
+                  {[
+                    { label: tr('Dolor (5 ítems)', 'Dolor (5 ítems)'), items: womacPainItems, offset: 0 },
+                    { label: tr('Rigidesa (2 ítems)', 'Rigidez (2 ítems)'), items: womacStiffItems, offset: 5 },
+                    { label: tr('Funció física (17 ítems)', 'Función física (17 ítems)'), items: womacFuncItems, offset: 7 },
+                  ].map((grp) => (
+                    <div key={grp.label} className="space-y-2.5">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wide text-[#0066A1]">{grp.label}</h3>
+                      {grp.items.map((it, i) => {
+                        const idx = grp.offset + i;
+                        const val = state.womacItems[idx];
+                        return (
+                          <div key={it.id} className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-3">
+                            <div className="mb-2 font-bold text-[#003B5C]">{tr(it.ca, it.es)}</div>
+                            <div className="grid grid-cols-5 gap-1.5">
+                              {[0, 1, 2, 3, 4].map((score) => (
+                                <button
+                                  key={score}
+                                  type="button"
+                                  onClick={() => {
+                                    const next = [...state.womacItems];
+                                    next[idx] = score;
+                                    setState((st) => ({ ...st, womacItems: next }));
+                                  }}
+                                  className={`min-h-[46px] rounded-xl border text-base font-extrabold transition ${
+                                    val === score
+                                      ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                                      : 'border-slate-300 bg-white text-slate-700'
+                                  }`}
+                                >
+                                  {score}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </>
+              )}
+
+              {patientModeTab === 'paindetect' && (
+                <div className="space-y-3">
+                  {painDetectData.sensory_items.map((it, idx) => {
+                    const val = state.painDetect.sensoryItems7[idx];
+                    return (
+                      <div key={it.id} className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-3">
+                        <div className="mb-2 font-bold text-[#003B5C]">{tr(it.text_ca, it.text_es)}</div>
+                        <div className="grid grid-cols-6 gap-1.5">
+                          {[0, 1, 2, 3, 4, 5].map((score) => (
+                            <button
+                              key={score}
+                              type="button"
+                              onClick={() => {
+                                const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
+                                next[idx] = score;
+                                setState((st) => ({
+                                  ...st,
+                                  painDetect: { ...st.painDetect, enabled: true, sensoryItems7: next },
+                                }));
+                              }}
+                              className={`min-h-[46px] rounded-xl border text-base font-extrabold transition ${
+                                val === score
+                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
+                                  : 'border-slate-300 bg-white text-slate-700'
+                              }`}
+                            >
+                              {score}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 font-bold">
+                    <span>{tr('El dolor s’irradia per la cama?', '¿El dolor se irradia por la pierna?')}</span>
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5"
+                      checked={state.painDetect.radiates}
+                      onChange={(e) =>
+                        setState((st) => ({ ...st, painDetect: { ...st.painDetect, enabled: true, radiates: e.target.checked } }))
+                      }
+                    />
+                  </label>
+                </div>
+              )}
+
+              {patientModeTab === 'eq5d' && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-4">
+                    <div className="mb-2 font-bold text-[#003B5C]">
+                      {tr('Estat de salut avui (0 = pitjor, 100 = millor):', 'Estado de salud hoy (0 = peor, 100 = mejor):')} {state.eq5dVas}/100
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={state.eq5dVas}
+                      onChange={(e) => setState((st) => ({ ...st, eq5dVas: Number(e.target.value) }))}
+                      className="clinical-slider w-full"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-4">
+                    <div className="mb-2 font-bold text-[#003B5C]">
+                      {tr('Dificultat general EQ-5D (1 = cap, 5 = extrema)', 'Dificultad general EQ-5D (1 = ninguna, 5 = extrema)')}
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {([1, 2, 3, 4, 5] as const).map((lvl) => (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => setState((st) => ({ ...st, eq5dMaxLevel: lvl }))}
+                          className={`min-h-[48px] rounded-xl border text-lg font-extrabold ${
+                            state.eq5dMaxLevel === lvl
+                              ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                              : 'border-slate-300 bg-white text-slate-700'
+                          }`}
+                        >
+                          {lvl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-[#F8FBFE] px-4 py-3">
+              <div className="text-xs font-extrabold text-[#003B5C]">
+                {patientModeTab === 'womac'
+                  ? `WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}%)`
+                  : patientModeTab === 'paindetect'
+                    ? `painDETECT: ${ev.painDetect.total}/38`
+                    : `EQ-VAS: ${state.eq5dVas}/100`}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPatientModeOpen(false)}
+                className="min-h-[44px] rounded-xl bg-[#0066A1] px-5 text-xs font-extrabold text-white hover:bg-[#003B5C]"
+              >
+                {tr('Fet / Tornar', 'Listo / Volver')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
+    {/* Hoja imprimible A4 para el paciente (sin frases RGPD) */}
+    {patientPrintJob && (
+      <div className="print-only bg-white p-6 text-slate-900">
+        <div className="flex items-center justify-between border-b-2 border-[#0066A1] pb-3">
+          <IcsLogo />
+          <div className="text-right text-xs">
+            <div className="font-bold text-[#003B5C]">
+              {tr('Extremitat Inferior (EEII) — Qüestionari del Pacient', 'Extremidad Inferior (EEII) — Cuestionario del Paciente')}
+            </div>
+            <div>{tr('Data:', 'Fecha:')} {new Date().toLocaleDateString(isCa ? 'ca-ES' : 'es-ES')}</div>
+            <div>{patientPrintJob.filled ? tr('Còpia amb respostes', 'Copia con respuestas') : tr('Imprès en blanc', 'Impreso en blanco')}</div>
+          </div>
+        </div>
+        <div className="mt-4 space-y-2.5 text-xs">
+          <h2 className="text-sm font-extrabold text-[#003B5C]">
+            {patientPrintJob.scale === 'womac'
+              ? 'WOMAC (0–96)'
+              : patientPrintJob.scale === 'paindetect'
+                ? 'painDETECT (Freynhagen 2006)'
+                : 'EQ-5D-5L / EQ-VAS'}
+          </h2>
+          {patientPrintJob.scale === 'womac' && (
+            <div className="space-y-1.5">
+              {sharedSchema.womac_questionnaire.items.map((item, idx) => (
+                <div key={item.id} className="flex items-center justify-between border-b border-slate-200 pb-1">
+                  <span>{tr(item.ca, item.es)}</span>
+                  <span className="font-mono font-bold">
+                    {patientPrintJob.filled ? `[ ${state.womacItems[idx] ?? ' '} ]` : '[ 0 ] [ 1 ] [ 2 ] [ 3 ] [ 4 ]'}
+                  </span>
+                </div>
+              ))}
+              {patientPrintJob.filled && (
+                <div className="pt-2 font-extrabold text-[#003B5C]">
+                  WOMAC Total: {ev.womac.rawScore}/96 ({ev.womac.percent ?? '—'}%)
+                </div>
+              )}
+            </div>
+          )}
+          {patientPrintJob.scale === 'paindetect' && (
+            <div className="space-y-2">
+              {painDetectData.sensory_items.map((it, idx) => (
+                <div key={it.id} className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                  <span>{tr(it.text_ca, it.text_es)}</span>
+                  <span className="font-mono font-bold">
+                    {patientPrintJob.filled ? `[ ${state.painDetect.sensoryItems7[idx]} ]` : '[ 0 ] [ 1 ] [ 2 ] [ 3 ] [ 4 ] [ 5 ]'}
+                  </span>
+                </div>
+              ))}
+              {patientPrintJob.filled && (
+                <div className="pt-2 font-extrabold text-[#003B5C]">painDETECT: {ev.painDetect.total}/38</div>
+              )}
+            </div>
+          )}
+          {patientPrintJob.scale === 'eq5d' && (
+            <div className="space-y-2">
+              <div>{tr('Dificultat general (1–5):', 'Dificultad general (1–5):')} {patientPrintJob.filled ? state.eq5dMaxLevel : '____'}</div>
+              <div>{tr('Estat de salut avui EQ-VAS (0–100):', 'Estado de salud hoy EQ-VAS (0–100):')} {patientPrintJob.filled ? state.eq5dVas : '____'}</div>
+            </div>
+          )}
+        </div>
+      </div>
+    )}
+    </>
   );
 };
 

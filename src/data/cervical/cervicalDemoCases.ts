@@ -37,15 +37,18 @@ export interface CervicalDemoCase {
   summary: BilingualText;
   expectedDestination: CervicalDestination;
   expectedNotes?: BilingualText;
+  clinicianNoteBi?: BilingualText;
   patch: CervicalStatePatch;
 }
 
-export function buildDemoCervicalState(demo: CervicalDemoCase): CervicalState {
+export function buildDemoCervicalState(demo: CervicalDemoCase, lang: 'ca' | 'es' = 'ca'): CervicalState {
   const base = createInitialCervicalState();
   const p = demo.patch;
+  const note = demo.clinicianNoteBi ? demo.clinicianNoteBi[lang] : p.clinicianNote;
   return {
     ...base,
     ...p,
+    ...(note !== undefined ? { clinicianNote: note } : {}),
     systemicRedFlags: { ...base.systemicRedFlags, ...p.systemicRedFlags },
     myelopathy: { ...base.myelopathy, ...p.myelopathy },
     vbi5d3n: { ...base.vbi5d3n, ...p.vbi5d3n },
@@ -67,7 +70,7 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
     },
     summary: {
       ca: 'Cervicàlgia axial de 14 setmanes, EVA 4, sense red flags ni radiculopatia, sòl autònom, Barthel 100 i compromís grupal. Taula 3 = 8 pts.',
-      es: 'Cervicalgia axial de 14 semanas, EVA 4, sin red flags ni radiculopatía, suelo autónomo, Barthel 100 y compromiso grupal. Taula 3 = 8 pts.',
+      es: 'Cervicalgia axial de 14 semanas, EVA 4, sin red flags ni radiculopatía, suelo autónomo, Barthel 100 y compromiso grupal. Tabla 3 = 8 pts.',
     },
     expectedDestination: 'FISIOAPIC',
     expectedNotes: {
@@ -95,6 +98,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       groupCommitment: true,
       selectedSessionId: 'CERV_S04',
       clinicianNote: 'Candidat ideal a grup FisioAPiC (9E CONS / FIS01) sense prova d’imatge.',
+    },
+    clinicianNoteBi: {
+      ca: 'Candidat ideal a grup FisioAPiC (9E CONS / FIS01) sense prova d’imatge.',
+      es: 'Candidato ideal a grupo FisioAPiC (9E CONS / FIS01) sin prueba de imagen.',
     },
   },
   {
@@ -126,6 +133,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       eq5dMaxLevel: 1,
       eq5dVas: 80,
       clinicianNote: 'Maneig actiu a EAP: educació nocebo-free, micropauses i botó de volum.',
+    },
+    clinicianNoteBi: {
+      ca: 'Maneig actiu a EAP: educació nocebo-free, micropauses i botó de volum.',
+      es: 'Manejo activo en EAP: educación nocebo-free, micropausas y botón de volumen.',
     },
   },
   {
@@ -159,6 +170,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       eq5dMaxLevel: 2,
       eq5dVas: 65,
       clinicianNote: 'No condueix: càlcul correcte /32 (41%). Si es dividís /36 seria 36% (infraestimació).',
+    },
+    clinicianNoteBi: {
+      ca: 'No condueix: càlcul correcte /32 (41%). Si es dividís /36 seria 36% (infraestimació).',
+      es: 'No conduce: cálculo correcto /32 (41%). Si se dividiera /36 sería 36% (infraestimación).',
     },
   },
   {
@@ -208,6 +223,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       calCpInterference: 6,
       clinicianNote: 'Radiculopatia C6: pronòstic favorable 4–6 m, analogia de les brases, NO HVLA / NO tracció axial.',
     },
+    clinicianNoteBi: {
+      ca: 'Radiculopatia C6: pronòstic favorable 4–6 m, analogia de les brases, NO HVLA / NO tracció axial.',
+      es: 'Radiculopatía C6: pronóstico favorable 4–6 m, analogía de las brasas, NO HVLA / NO tracción axial.',
+    },
   },
   {
     id: 'cerv_05_vbi_5d3n_urgencies',
@@ -235,6 +254,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
         nausea: true,
       },
       clinicianNote: 'Sospita insuficiència vertebrobasilar (5D-3N +): derivació urgent immediata.',
+    },
+    clinicianNoteBi: {
+      ca: 'Sospita insuficiència vertebrobasilar (5D-3N +): derivació urgent immediata.',
+      es: 'Sospecha de insuficiencia vertebrobasilar (5D-3N +): derivación urgente inmediata.',
     },
   },
   {
@@ -270,6 +293,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       calCpInterference: 6,
       clinicianNote: 'Signes de via llarga sense urgència esfinteriana: COT / Cirurgia de Raquis Preferent + RM.',
     },
+    clinicianNoteBi: {
+      ca: 'Signes de via llarga sense urgència esfinteriana: COT / Cirurgia de Raquis Preferent + RM.',
+      es: 'Signos de vía larga sin urgencia esfinteriana: COT / Cirugía de Raquis Preferente + RM.',
+    },
   },
   {
     id: 'cerv_07_inflammatory_asas_reuma',
@@ -302,6 +329,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       vsgPcrElevated: true,
       clinicianNote: '5/7 criteris ASAS/Braun + VSG/PCR elevats: derivar a Reumatologia.',
     },
+    clinicianNoteBi: {
+      ca: '5/7 criteris ASAS/Braun + VSG/PCR elevats: derivar a Reumatologia.',
+      es: '5/7 criterios ASAS/Braun + VSG/PCR elevados: derivar a Reumatología.',
+    },
   },
   {
     id: 'cerv_08_s134_whiplash_dizziness',
@@ -330,6 +361,10 @@ export const CERVICAL_DEMO_CASES: CervicalDemoCase[] = [
       npqDrives: true,
       npqItems: [2, 1, 0, 2, 1, 2, 2, 1, 2], // 13/36 = 36%
       clinicianNote: '5D-3N negatiu. S13.4 exclòs de FisioAPiC → SR + progressió oculomotors → VOR x1 → VOR x2.',
+    },
+    clinicianNoteBi: {
+      ca: '5D-3N negatiu. S13.4 exclòs de FisioAPiC → SR + progressió oculomotors → VOR x1 → VOR x2.',
+      es: '5D-3N negativo. S13.4 excluido de FisioAPiC → SR + progresión oculomotores → VOR x1 → VOR x2.',
     },
   },
 ];

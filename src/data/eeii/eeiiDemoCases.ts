@@ -37,15 +37,21 @@ export interface EeiiDemoCase {
   summary: BilingualText;
   expectedDestination: EeiiDestination;
   expectedNotes?: BilingualText;
+  clinicianNoteBi?: BilingualText;
+  healthSeekingQuestionBi?: BilingualText;
   patch: EeiiStatePatch;
 }
 
-export function buildDemoEeiiState(demo: EeiiDemoCase): EeiiState {
+export function buildDemoEeiiState(demo: EeiiDemoCase, lang: 'ca' | 'es' = 'ca'): EeiiState {
   const base = createInitialEeiiState(demo.patch.jointMode ?? 'knee');
   const p = demo.patch;
+  const note = demo.clinicianNoteBi ? demo.clinicianNoteBi[lang] : p.clinicianNote;
+  const hsq = demo.healthSeekingQuestionBi ? demo.healthSeekingQuestionBi[lang] : p.healthSeekingQuestion;
   return {
     ...base,
     ...p,
+    ...(note !== undefined ? { clinicianNote: note } : {}),
+    ...(hsq !== undefined ? { healthSeekingQuestion: hsq } : {}),
     redFlags: { ...base.redFlags, ...p.redFlags },
     ottawa: { ...base.ottawa, ...p.ottawa },
     wells: { ...base.wells, ...p.wells },
@@ -72,7 +78,7 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
     },
     summary: {
       ca: 'Genoll mecànic de 16 setmanes, NICE NG226/Décary positiu, EVA 4, WOMAC 20/96 (20.8%), sòl autònom, Barthel 100. Taula 3 = 8 pts.',
-      es: 'Rodilla mecánica de 16 semanas, NICE NG226/Décary positivo, EVA 4, WOMAC 20/96 (20.8%), suelo autónomo, Barthel 100. Taula 3 = 8 pts.',
+      es: 'Rodilla mecánica de 16 semanas, NICE NG226/Décary positivo, EVA 4, WOMAC 20/96 (20.8%), suelo autónomo, Barthel 100. Tabla 3 = 8 pts.',
     },
     expectedDestination: 'FISIOAPIC',
     expectedNotes: {
@@ -99,6 +105,14 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       selectedSessionId: 'EEII_S04',
       healthSeekingQuestion: 'Vull caminar 40 min sense inflor ni por al desgast.',
       clinicianNote: 'OA clínica NICE/Décary (+). Explicada analogia de l’esponja; NO RX rutinària.',
+    },
+    healthSeekingQuestionBi: {
+      ca: 'Vull caminar 40 min sense inflor ni por al desgast.',
+      es: 'Quiero caminar 40 min sin hinchazón ni miedo al desgaste.',
+    },
+    clinicianNoteBi: {
+      ca: 'OA clínica NICE/Décary (+). Explicada analogia de l’esponja; NO RX rutinària.',
+      es: 'OA clínica NICE/Décary (+). Explicada analogía de la esponja; NO RX rutinaria.',
     },
   },
   {
@@ -128,6 +142,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       womacItems: WOMAC_20,
       clinicianNote: 'Maneig actiu a EAP (PEACE & LOVE + Semàfor 24–48 h).',
     },
+    clinicianNoteBi: {
+      ca: 'Maneig actiu a EAP (PEACE & LOVE + Semàfor 24–48 h).',
+      es: 'Manejo activo en EAP (PEACE & LOVE + Semáforo 24–48 h).',
+    },
   },
   {
     id: 'eeii_03_knee_womac_border_sr',
@@ -156,6 +174,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       eq5dMaxLevel: 2,
       eq5dVas: 65,
       clinicianNote: 'WOMAC 36/96 (37.5%): supera el tall ≤ 35 → derivar a SR (OC AD00001).',
+    },
+    clinicianNoteBi: {
+      ca: 'WOMAC 36/96 (37.5%): supera el tall ≤ 35 → derivar a SR (OC AD00001).',
+      es: 'WOMAC 36/96 (37.5%): supera el corte ≤ 35 → derivar a SR (OC AD00001).',
     },
   },
   {
@@ -187,6 +209,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       calCpDistress: 5,
       calCpInterference: 6,
       clinicianNote: 'Exclusió directa APiC (WOMAC 50/96 ≥ 48): SR + valorar imatge/COT segons evolució.',
+    },
+    clinicianNoteBi: {
+      ca: 'Exclusió directa APiC (WOMAC 50/96 ≥ 48): SR + valorar imatge/COT segons evolució.',
+      es: 'Exclusión directa APiC (WOMAC 50/96 ≥ 48): SR + valorar imagen/COT según evolución.',
     },
   },
   {
@@ -221,6 +247,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       floorTestAutonomous: true,
       groupCommitment: true,
       clinicianNote: 'GTPS confirmat clínicament (ADD-R Sp 93.3%). Evitar creuar cames + coixí entre genolls.',
+    },
+    clinicianNoteBi: {
+      ca: 'GTPS confirmat clínicament (ADD-R Sp 93.3%). Evitar creuar cames + coixí entre genolls.',
+      es: 'GTPS confirmado clínicamente (ADD-R Sp 93.3%). Evitar cruzar piernas + almohada entre rodillas.',
     },
   },
   {
@@ -258,6 +288,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       calCpInterference: 6,
       clinicianNote: 'Derivar a COT Ordinària només després de completar checklist BSA 2026.',
     },
+    clinicianNoteBi: {
+      ca: 'Derivar a COT Ordinària només després de completar checklist BSA 2026.',
+      es: 'Derivar a COT Ordinaria solo tras completar checklist BSA 2026.',
+    },
   },
   {
     id: 'eeii_07_septic_ottawa_urgencies',
@@ -291,6 +325,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       kneeFlexionDeg: 70,
       clinicianNote: 'Derivació urgent immediata per sospita sèptica + Ottawa (+).',
     },
+    clinicianNoteBi: {
+      ca: 'Derivació urgent immediata per sospita sèptica + Ottawa (+).',
+      es: 'Derivación urgente inmediata por sospecha séptica + Ottawa (+).',
+    },
   },
   {
     id: 'eeii_08_inflammatory_reuma',
@@ -321,6 +359,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
         inflammatoryArthropathy: true,
       },
       clinicianNote: 'Patró inflamatori: rigidesa > 60 min + VSG/PCR elevats → Reumatologia.',
+    },
+    clinicianNoteBi: {
+      ca: 'Patró inflamatori: rigidesa > 60 min + VSG/PCR elevats → Reumatologia.',
+      es: 'Patrón inflamatorio: rigidez > 60 min + VSG/PCR elevados → Reumatología.',
     },
   },
   {
@@ -358,6 +400,10 @@ export const EEII_DEMO_CASES: EeiiDemoCase[] = [
       calCpDistress: 4,
       calCpInterference: 4,
       clinicianNote: 'Presentació concomitant maluc + genoll: cribratge creuat complet activat.',
+    },
+    clinicianNoteBi: {
+      ca: 'Presentació concomitant maluc + genoll: cribratge creuat complet activat.',
+      es: 'Presentación concomitante cadera + rodilla: cribado cruzado completo activado.',
     },
   },
 ];
