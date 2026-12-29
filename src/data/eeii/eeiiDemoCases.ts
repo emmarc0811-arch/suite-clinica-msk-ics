@@ -43,12 +43,53 @@ export interface EeiiDemoCase {
 }
 
 export function buildDemoEeiiState(demo: EeiiDemoCase, lang: 'ca' | 'es' = 'ca'): EeiiState {
-  const base = createInitialEeiiState(demo.patch.jointMode ?? 'knee');
+  const mode = demo.patch.jointMode ?? 'knee';
+  const base = createInitialEeiiState(mode);
   const p = demo.patch;
   const note = demo.clinicianNoteBi ? demo.clinicianNoteBi[lang] : p.clinicianNote;
   const hsq = demo.healthSeekingQuestionBi ? demo.healthSeekingQuestionBi[lang] : p.healthSeekingQuestion;
+  const isInflam = Boolean(p.exclusions?.inflammatoryArthropathy || (p.asasCount !== undefined && p.asasCount >= 4));
+  const demoDefaults: Partial<EeiiState> = {
+    age: 58,
+    durationWeeks: 10,
+    episodesPerYear: 1,
+    eva: 4,
+    highIrritability: false,
+    activityRelatedJointPain: !isInflam,
+    morningStiffnessMin: isInflam ? 60 : 15,
+    anteriorKneePain: mode === 'knee',
+    mrcMin: 5,
+    kneeFlexionDeg: 120,
+    kneeExtensionDeficitDeg: 0,
+    hipFlexionDeg: 110,
+    womacItems: [1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1],
+    barthel: 100,
+    floorTestAutonomous: true,
+    eq5dMaxLevel: 1,
+    eq5dVas: 75,
+    cifActivitiesMax: 1,
+    cim10: isInflam ? '' : mode === 'hip' ? 'M16' : 'M17',
+    hasOsteoarthritis: false,
+    calCpDistress: 2,
+    calCpInterference: 2,
+    groupCommitment: true,
+    taula3: {
+      expertise: 1,
+      profiles: 1,
+      equipment: 1,
+      modality: 3,
+      intensityHours: 1,
+      format: 1,
+    },
+    trafficLightInput: {
+      evaDuring: 2,
+      returnedToBaselineWithin24h: true,
+      extraMorningStiffnessOrSwelling: false,
+    },
+  };
   return {
     ...base,
+    ...demoDefaults,
     ...p,
     ...(note !== undefined ? { clinicianNote: note } : {}),
     ...(hsq !== undefined ? { healthSeekingQuestion: hsq } : {}),
@@ -59,8 +100,8 @@ export function buildDemoEeiiState(demo: EeiiDemoCase, lang: 'ca' | 'es' = 'ca')
     painDetect: { ...base.painDetect, ...p.painDetect },
     bsa2026: { ...base.bsa2026, ...p.bsa2026 },
     optionalProms: { ...base.optionalProms, ...p.optionalProms },
-    taula3: { ...base.taula3, ...p.taula3 },
-    trafficLightInput: { ...base.trafficLightInput, ...p.trafficLightInput },
+    taula3: { ...demoDefaults.taula3!, ...p.taula3 },
+    trafficLightInput: { ...demoDefaults.trafficLightInput!, ...p.trafficLightInput },
   };
 }
 

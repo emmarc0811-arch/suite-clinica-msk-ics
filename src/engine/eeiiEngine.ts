@@ -1,4 +1,6 @@
-/* Motor clínico estricto (TypeScript sin @ts-nocheck) para Extremidad Inferior (EEII v1.0.0 — ICS · APiC / CatSalut). */
+/* Motor clínico estricto (TypeScript sin @ts-nocheck) para Extremidad Inferior (EEII v1.0.0 — ICS · APiC / CatSalut).
+ * Fase A1: estado inicial 100 % vacío/nullable (INSUFFICIENT_DATA azul neutro), BA / ROM completo y eCAP limpio en blanco.
+ */
 
 import {
   calcPainDetect,
@@ -23,6 +25,7 @@ export type EeiiLang = 'ca' | 'es';
 export type EeiiJointMode = 'knee' | 'hip' | 'mixed';
 
 export type EeiiDestination =
+  | 'INSUFFICIENT_DATA'
   | 'URGENCIES'
   | 'COT_PREFERENT'
   | 'COT_ORDINARIA'
@@ -53,9 +56,9 @@ export type EeiiSessionId =
 export interface EeiiState {
   jointMode: EeiiJointMode;
   healthSeekingQuestion: string;
-  age: number;
-  durationWeeks: number;
-  episodesPerYear: number;
+  age: number | null;
+  durationWeeks: number | null;
+  episodesPerYear: number | null;
   traumaMechanism: boolean;
 
   // Filtro 0: Red flags
@@ -90,10 +93,11 @@ export interface EeiiState {
   };
 
   // Filtro 1A: Patrón 24 h y fenotipado
-  eva: number;
-  highIrritability: boolean;
-  activityRelatedJointPain: boolean;
-  morningStiffnessMin: number;
+  eva: number | null;
+  evaAssessed?: boolean;
+  highIrritability: boolean | null;
+  activityRelatedJointPain: boolean | null;
+  morningStiffnessMin: number | null;
   nightPainDisturbsSleep: boolean;
   asasCount: number; // 0..5
   vsgPcrElevated: boolean;
@@ -109,12 +113,18 @@ export interface EeiiState {
     radiates: boolean;
   };
 
-  // Filtro 1B: Exploración
-  mrcMin: 0 | 1 | 2 | 3 | 4 | 5;
+  // Filtro 1B/1C: Exploración y BA / ROM completo
+  mrcMin: 0 | 1 | 2 | 3 | 4 | 5 | null;
   instabilityOrGivingWay: boolean;
-  kneeFlexionDeg: number;
-  kneeExtensionDeficitDeg: number;
-  hipFlexionDeg: number;
+  kneeFlexionDeg: number | null;
+  kneeExtensionDeficitDeg: number | null;
+  kneeWblt?: string;
+  kneeEffusionSweep?: '' | 'none' | 'mild' | 'moderate_severe';
+  hipFlexionDeg: number | null;
+  hipExtensionDeg?: number | null;
+  hipInternalRotDeg?: number | null;
+  hipExternalRotDeg?: number | null;
+  hipAbductionDeg?: number | null;
   hipInternalRotLimited: boolean;
   frankTrendelenburg: boolean;
   copenhagenSqueezeScore: number | null; // 0..10
@@ -137,15 +147,15 @@ export interface EeiiState {
 
   // Filtro 2: PROMs, opcionales, CIF, CIE-11
   womacItems: Array<number | null>; // 24 ítems (0–4)
-  barthel: number;
-  floorTestAutonomous: boolean;
-  eq5dMaxLevel: 1 | 2 | 3 | 4 | 5;
-  eq5dVas: number;
-  cifActivitiesMax: 0 | 1 | 2 | 3 | 4;
-  cim10: EeiiCim10;
+  barthel: number | null;
+  floorTestAutonomous: boolean | null;
+  eq5dMaxLevel: 1 | 2 | 3 | 4 | 5 | null;
+  eq5dVas: number | null;
+  cifActivitiesMax: 0 | 1 | 2 | 3 | 4 | null;
+  cim10: '' | EeiiCim10;
   hasOsteoarthritis: boolean;
-  calCpDistress: number;
-  calCpInterference: number;
+  calCpDistress: number | null;
+  calCpInterference: number | null;
   budapestSymptomCategories: number; // 0..4
   budapestSignCategories: number; // 0..4
   budapestDiscreteNerveInjury: boolean;
@@ -165,17 +175,17 @@ export interface EeiiState {
   priorGroupLast12m: boolean;
   failedFisioApicGroup: boolean;
   relapsePostSr3m: boolean;
-  groupCommitment: boolean;
+  groupCommitment: boolean | null;
   taula3: Taula3Input;
   trafficLightInput: {
-    evaDuring: number;
-    returnedToBaselineWithin24h: boolean;
-    extraMorningStiffnessOrSwelling: boolean;
+    evaDuring: number | null;
+    returnedToBaselineWithin24h: boolean | null;
+    extraMorningStiffnessOrSwelling: boolean | null;
   };
   selectedSessionId: EeiiSessionId | null;
   clinicianNote: string;
 
-  // Registro informativo de Filtre CIF exprés (1D · H1 — no altera destinos del motor)
+  // Registro informativo de Filtre CIF exprés (1D)
   peg3?: { p: number | null; e: number | null; g: number | null };
   peg3PManual?: boolean;
   priorTreatments?: string[];
@@ -183,7 +193,7 @@ export interface EeiiState {
   diagnosticNote?: string;
   trajectoryOverride?: '' | 'A' | 'B' | 'C' | 'D';
 
-  // Registro informativo de Perfil 1A (H2 — no altera destinos del motor)
+  // Registro informativo de Perfil 1A
   sex?: '' | 'female' | 'male' | 'other';
   affectedSide?: '' | 'right' | 'left' | 'bilateral';
   workStatus?: '' | 'active_no_it' | 'active_it' | 'retired_other';
@@ -216,8 +226,8 @@ export interface EeiiEvaluation {
   crossScreenLumbarLaslettForHip: boolean;
   copenhagenLight: TrafficLight | null;
   womac: WomacResult;
-  painDetect: PainDetectResult;
-  painMechanism: PainMechanism;
+  painDetect: PainDetectResult | null;
+  painMechanism: PainMechanism | null;
   taula3: Taula3Result;
   goldenRuleBreaksCa: string[];
   goldenRuleBreaksEs: string[];
@@ -225,19 +235,19 @@ export interface EeiiEvaluation {
   calCpActive: boolean;
   cie11Suggestions: Cie11Suggestion[];
   imagingBlockedRoutine: boolean;
-  trafficLight: TrafficLightResult;
-  recommendedSessionId: EeiiSessionId;
+  trafficLight: TrafficLightResult | null;
+  recommendedSessionId: EeiiSessionId | null;
 }
 
-const FISIOAPIC_BASIC_CIM10: ReadonlySet<EeiiCim10> = new Set(['M17', 'M16', 'M22', 'M70.6']);
+const FISIOAPIC_BASIC_CIM10: ReadonlySet<string> = new Set(['M17', 'M16', 'M22', 'M70.6']);
 
 export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiState {
   return {
     jointMode,
     healthSeekingQuestion: '',
-    age: 58,
-    durationWeeks: 10,
-    episodesPerYear: 1,
+    age: null,
+    durationWeeks: null,
+    episodesPerYear: null,
     traumaMechanism: false,
     redFlags: {
       septicArthritis: false,
@@ -268,17 +278,18 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
       mriBoneEdemaMeniscalLigCondro4: false,
       inflammatoryArthropathy: false,
     },
-    eva: 4,
-    highIrritability: false,
-    activityRelatedJointPain: true,
-    morningStiffnessMin: 15,
+    eva: null,
+    evaAssessed: false,
+    highIrritability: null,
+    activityRelatedJointPain: null,
+    morningStiffnessMin: null,
     nightPainDisturbsSleep: false,
     asasCount: 0,
     vsgPcrElevated: false,
     hlaB27Positive: false,
     microcrystallineOrAutoimmune: false,
     crepitusOrBonyEnlargement: false,
-    anteriorKneePain: jointMode === 'knee',
+    anteriorKneePain: false,
     posteriorHipPain: false,
     painDetect: {
       enabled: false,
@@ -286,11 +297,17 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
       courseScore: 0,
       radiates: false,
     },
-    mrcMin: 5,
+    mrcMin: null,
     instabilityOrGivingWay: false,
-    kneeFlexionDeg: 120,
-    kneeExtensionDeficitDeg: 0,
-    hipFlexionDeg: 110,
+    kneeFlexionDeg: null,
+    kneeExtensionDeficitDeg: null,
+    kneeWblt: '',
+    kneeEffusionSweep: '',
+    hipFlexionDeg: null,
+    hipExtensionDeg: null,
+    hipInternalRotDeg: null,
+    hipExternalRotDeg: null,
+    hipAbductionDeg: null,
     hipInternalRotLimited: false,
     frankTrendelenburg: false,
     copenhagenSqueezeScore: null,
@@ -308,17 +325,16 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
       rxAxialHip: false,
       priorConservativeDone: false,
     },
-    // WOMAC inicial leve: 20/96 (≤23, CIF .1)
-    womacItems: [1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1],
-    barthel: 100,
-    floorTestAutonomous: true,
-    eq5dMaxLevel: 1,
-    eq5dVas: 75,
-    cifActivitiesMax: 1,
-    cim10: jointMode === 'hip' ? 'M16' : 'M17',
-    hasOsteoarthritis: true,
-    calCpDistress: 2,
-    calCpInterference: 2,
+    womacItems: Array(24).fill(null),
+    barthel: null,
+    floorTestAutonomous: null,
+    eq5dMaxLevel: null,
+    eq5dVas: null,
+    cifActivitiesMax: null,
+    cim10: '',
+    hasOsteoarthritis: false,
+    calCpDistress: null,
+    calCpInterference: null,
     budapestSymptomCategories: 0,
     budapestSignCategories: 0,
     budapestDiscreteNerveInjury: false,
@@ -334,19 +350,19 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
     priorGroupLast12m: false,
     failedFisioApicGroup: false,
     relapsePostSr3m: false,
-    groupCommitment: true,
+    groupCommitment: null,
     taula3: {
-      expertise: 1,
-      profiles: 1,
-      equipment: 1,
-      modality: 3,
-      intensityHours: 1,
-      format: 1,
+      expertise: null,
+      profiles: null,
+      equipment: null,
+      modality: null,
+      intensityHours: null,
+      format: null,
     },
     trafficLightInput: {
-      evaDuring: 2,
-      returnedToBaselineWithin24h: true,
-      extraMorningStiffnessOrSwelling: false,
+      evaDuring: null,
+      returnedToBaselineWithin24h: null,
+      extraMorningStiffnessOrSwelling: null,
     },
     selectedSessionId: null,
     clinicianNote: '',
@@ -356,20 +372,30 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
     diagnosticTests: [],
     diagnosticNote: '',
     trajectoryOverride: '',
+    sex: '',
+    affectedSide: '',
+    workStatus: '',
+    activeIt: false,
+    onsetMechanism: '',
+    nightBehavior: '',
   };
 }
 
-function chooseRecommendedEeiiSession(state: EeiiState, womacRaw: number): EeiiSessionId {
-  if (state.highIrritability || state.eva >= 6 || womacRaw >= 32) return 'EEII_S02';
-  if (state.eva >= 5 || womacRaw >= 24) return 'EEII_S03';
-  if (state.eva >= 4 || womacRaw >= 16) return 'EEII_S04';
-  if (state.durationWeeks >= 12 && state.eva <= 2 && womacRaw <= 10) return 'EEII_S07';
-  if (state.eva <= 3 && womacRaw <= 14) return 'EEII_S06';
+function chooseRecommendedEeiiSession(state: EeiiState, womac: WomacResult): EeiiSessionId | null {
+  if (state.eva === null && state.durationWeeks === null && !womac.isComplete) return null;
+  const eva = state.eva ?? 0;
+  const weeks = state.durationWeeks ?? 0;
+  const womacRaw = womac.isComplete ? womac.rawScore : 0;
+  if (state.highIrritability === true || eva >= 6 || womacRaw >= 32) return 'EEII_S02';
+  if (eva >= 5 || womacRaw >= 24) return 'EEII_S03';
+  if (eva >= 4 || womacRaw >= 16) return 'EEII_S04';
+  if (weeks >= 12 && eva <= 2 && womacRaw <= 10) return 'EEII_S07';
+  if (eva <= 3 && womacRaw <= 14) return 'EEII_S06';
   return 'EEII_S05';
 }
 
-function buildEeiiCie11(state: EeiiState, painDetect: PainDetectResult): Cie11Suggestion[] {
-  if (!needsChronicPainCalCp(state.durationWeeks)) return [];
+function buildEeiiCie11(state: EeiiState, painDetect: PainDetectResult | null): Cie11Suggestion[] {
+  if (state.durationWeeks === null || !needsChronicPainCalCp(state.durationWeeks)) return [];
   const suggestions: Cie11Suggestion[] = [];
 
   if (state.exclusions.recentProsthesisZ96 || state.cim10 === 'Z96.64/65') {
@@ -418,8 +444,10 @@ function buildEeiiCie11(state: EeiiState, painDetect: PainDetectResult): Cie11Su
     suggestions.push({
       code: 'MG30.30',
       foundationId: '2083458732',
-      labelCa: 'Dolor crònic MSK per inflamació persistent autoimmune / autoinflamatòria (valorar 1763508894 si dipòsit de cristalls)',
-      labelEs: 'Dolor crónico MSK por inflamación persistente autoinmune / autoinflamatoria (valorar 1763508894 si depósito de cristales)',
+      labelCa:
+        'Dolor crònic MSK per inflamació persistent autoimmune / autoinflamatòria (valorar 1763508894 si dipòsit de cristalls)',
+      labelEs:
+        'Dolor crónico MSK por inflamación persistente autoinmune / autoinflamatoria (valorar 1763508894 si depósito de cristales)',
       category: 'secondary',
       requiresUnderlyingCode: true,
     });
@@ -454,7 +482,9 @@ function buildEeiiCie11(state: EeiiState, painDetect: PainDetectResult): Cie11Su
     });
   }
 
-  const meetsPrimaryWho = state.calCpDistress >= 3 || state.calCpInterference >= 3;
+  const meetsPrimaryWho =
+    (state.calCpDistress !== null && state.calCpDistress >= 3) ||
+    (state.calCpInterference !== null && state.calCpInterference >= 3);
   if (meetsPrimaryWho) {
     suggestions.push({
       code: 'MG30.02',
@@ -464,7 +494,7 @@ function buildEeiiCie11(state: EeiiState, painDetect: PainDetectResult): Cie11Su
       category: 'primary',
       requiresUnderlyingCode: false,
     });
-  } else if (suggestions.length === 0 && painDetect.category !== 'likely') {
+  } else if (suggestions.length === 0 && painDetect?.category !== 'likely') {
     suggestions.push({
       code: 'MG30.Y / MG30.Z',
       labelCa: 'No compleix distress ≥ 3 ni interferència ≥ 3 per a MG30.02',
@@ -509,18 +539,26 @@ function buildBsa2026Status(state: EeiiState, destination: EeiiDestination): Bsa
 
 export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   const womac = calcWomac(state.womacItems);
-  const painDetect = calcPainDetect({
-    sensoryItems7: state.painDetect.sensoryItems7,
-    courseScore: state.painDetect.courseScore,
-    radiates: state.painDetect.radiates,
-  });
+  const painDetect = state.painDetect.enabled
+    ? calcPainDetect({
+        sensoryItems7: state.painDetect.sensoryItems7,
+        courseScore: state.painDetect.courseScore,
+        radiates: state.painDetect.radiates,
+      })
+    : null;
   const taula3 = calcTaula3Complexity(state.taula3);
-  const trafficLight = evaluateTrafficLight24h({
-    evaDuring: state.trafficLightInput.evaDuring,
-    returnedToBaselineWithin24h: state.trafficLightInput.returnedToBaselineWithin24h,
-    extraMorningStiffnessOrSwelling: state.trafficLightInput.extraMorningStiffnessOrSwelling,
-    highIrritability: state.highIrritability,
-  });
+  const trafficLight =
+    state.trafficLightInput.evaDuring !== null &&
+    state.trafficLightInput.returnedToBaselineWithin24h !== null
+      ? evaluateTrafficLight24h({
+          evaDuring: state.trafficLightInput.evaDuring,
+          returnedToBaselineWithin24h: state.trafficLightInput.returnedToBaselineWithin24h,
+          extraMorningStiffnessOrSwelling: Boolean(
+            state.trafficLightInput.extraMorningStiffnessOrSwelling
+          ),
+          highIrritability: Boolean(state.highIrritability),
+        })
+      : null;
 
   const ottawaPositive =
     state.traumaMechanism &&
@@ -533,12 +571,20 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   const wellsPositive =
     state.redFlags.vascularDvtIschemia ||
     state.wells.distalColdNoPulse ||
-    (state.wells.calfSwelling3cm && (state.wells.warmthErythemaDeepPain || state.wells.immobilizationSurgeryCancer));
+    (state.wells.calfSwelling3cm &&
+      (state.wells.warmthErythemaDeepPain || state.wells.immobilizationSurgeryCancer));
 
-  const niceNg226Met = state.age >= 45 && state.activityRelatedJointPain && state.morningStiffnessMin <= 30;
-  const niceModifiedMet = niceNg226Met && (state.crepitusOrBonyEnlargement || state.hasOsteoarthritis);
+  const niceNg226Met =
+    state.age !== null &&
+    state.age >= 45 &&
+    state.activityRelatedJointPain === true &&
+    state.morningStiffnessMin !== null &&
+    state.morningStiffnessMin <= 30;
+  const niceModifiedMet =
+    niceNg226Met && (state.crepitusOrBonyEnlargement || state.hasOsteoarthritis);
 
-  const crossScreenHipForKnee = state.jointMode === 'mixed' || (state.jointMode === 'knee' && state.anteriorKneePain);
+  const crossScreenHipForKnee =
+    state.jointMode === 'mixed' || (state.jointMode === 'knee' && state.anteriorKneePain);
   const crossScreenLumbarLaslettForHip =
     state.jointMode === 'mixed' || (state.jointMode === 'hip' && state.posteriorHipPain);
 
@@ -551,18 +597,31 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
           ? 'AMBER'
           : 'RED';
 
-  const painMechanism: PainMechanism =
-    state.exclusions.inflammatoryArthropathy || state.asasCount >= 4 || state.microcrystallineOrAutoimmune
+  const hasInflammatory =
+    state.exclusions.inflammatoryArthropathy ||
+    state.asasCount >= 4 ||
+    state.microcrystallineOrAutoimmune ||
+    (state.morningStiffnessMin !== null &&
+      state.morningStiffnessMin > 45 &&
+      (state.vsgPcrElevated || state.hlaB27Positive));
+
+  const durVal = state.durationWeeks;
+  const evaVal = state.eva;
+  const hasCoreInputs = durVal !== null && evaVal !== null;
+
+  const painMechanism: PainMechanism | null = !hasCoreInputs && !hasInflammatory && painDetect?.category !== 'likely'
+    ? null
+    : hasInflammatory
       ? 'inflammatory'
-      : painDetect.category === 'likely'
+      : painDetect?.category === 'likely'
         ? 'neuropathic'
-        : state.highIrritability || state.eva >= 6
+        : state.highIrritability === true || (evaVal !== null && evaVal >= 6)
           ? 'nociceptive_moderate_high_irritability'
           : 'nociceptive_low_irritability';
 
-  const calCpActive = needsChronicPainCalCp(state.durationWeeks);
+  const calCpActive = durVal !== null && needsChronicPainCalCp(durVal);
   const cie11Suggestions = buildEeiiCie11(state, painDetect);
-  const recommendedSessionId = chooseRecommendedEeiiSession(state, womac.rawScore);
+  const recommendedSessionId = chooseRecommendedEeiiSession(state, womac);
 
   const baseFields = {
     ottawaPositive,
@@ -657,13 +716,10 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   }
 
   // --- Filtro 1: Reumatología ---
-  if (
-    state.exclusions.inflammatoryArthropathy ||
-    state.asasCount >= 4 ||
-    state.microcrystallineOrAutoimmune ||
-    (state.morningStiffnessMin > 45 && (state.vsgPcrElevated || state.hlaB27Positive))
-  ) {
+  if (hasInflammatory) {
     const dest: EeiiDestination = 'REUMATOLOGIA';
+    const stiffTxt = state.morningStiffnessMin !== null ? `rigidesa ${state.morningStiffnessMin} min, ` : '';
+    const stiffTxtEs = state.morningStiffnessMin !== null ? `rigidez ${state.morningStiffnessMin} min, ` : '';
     return {
       ...baseFields,
       destination: dest,
@@ -673,10 +729,10 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
       titleCa: 'Reumatologia (OC AD00001 · Filtre 1)',
       titleEs: 'Reumatología (OC AD00001 · Filtro 1)',
       reasonsCa: [
-        `Patró inflamatori (rigidesa ${state.morningStiffnessMin} min, ASAS ${state.asasCount}/5${state.microcrystallineOrAutoimmune ? ', microcristal·lina/autoimmune' : ''}).`,
+        `Patró inflamatori (${stiffTxt}ASAS ${state.asasCount}/5${state.microcrystallineOrAutoimmune ? ', microcristal·lina/autoimmune' : ''}).`,
       ],
       reasonsEs: [
-        `Patrón inflamatorio (rigidez ${state.morningStiffnessMin} min, ASAS ${state.asasCount}/5${state.microcrystallineOrAutoimmune ? ', microcristalina/autoinmune' : ''}).`,
+        `Patrón inflamatorio (${stiffTxtEs}ASAS ${state.asasCount}/5${state.microcrystallineOrAutoimmune ? ', microcristalina/autoinmune' : ''}).`,
       ],
       goldenRuleBreaksCa: [],
       goldenRuleBreaksEs: [],
@@ -686,7 +742,7 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   }
 
   // --- Filtro 1: Unidad del Dolor ---
-  if ((state.eva > 6 && state.failedWhoStep3) || state.oralIntoleranceOrInterventional) {
+  if ((evaVal !== null && evaVal > 6 && state.failedWhoStep3) || state.oralIntoleranceOrInterventional) {
     const dest: EeiiDestination = 'UNITAT_DOLOR';
     return {
       ...baseFields,
@@ -699,12 +755,12 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
       reasonsCa: [
         state.oralIntoleranceOrInterventional
           ? 'Intolerància oral, opioides alts o intervencionisme.'
-          : `EVA > 6 (${state.eva}/10) refractari al 3r escaló OMS.`,
+          : `EVA > 6 (${evaVal}/10) refractari al 3r escaló OMS.`,
       ],
       reasonsEs: [
         state.oralIntoleranceOrInterventional
           ? 'Intolerancia oral, opioides altos o intervencionismo.'
-          : `EVA > 6 (${state.eva}/10) refractario al 3.er escalón OMS.`,
+          : `EVA > 6 (${evaVal}/10) refractario al 3.er escalón OMS.`,
       ],
       goldenRuleBreaksCa: [],
       goldenRuleBreaksEs: [],
@@ -772,8 +828,33 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     };
   }
 
+  // --- Estado vacío / datos insuficientes ---
+  if (!hasCoreInputs) {
+    const dest: EeiiDestination = 'INSUFFICIENT_DATA';
+    return {
+      ...baseFields,
+      destination: dest,
+      ecapCode: 'INSUFFICIENT_DATA',
+      filterReached: 0,
+      blockedImmediately: false,
+      titleCa: 'Dades insuficients — introduïu evolució, banderes vermelles i EVA',
+      titleEs: 'Datos insuficientes — introduzca evolución, banderas rojas y EVA',
+      reasonsCa: [
+        'Completeu com a mínim el temps d’evolució, les banderes vermelles (1B) i la intensitat EVA per estratificar.',
+      ],
+      reasonsEs: [
+        'Complete como mínimo el tiempo de evolución, las banderas rojas (1B) y la intensidad EVA para estratificar.',
+      ],
+      goldenRuleBreaksCa: [],
+      goldenRuleBreaksEs: [],
+      bsa2026Status: buildBsa2026Status(state, dest),
+      imagingBlockedRoutine: false,
+    };
+  }
+
   // --- Filtro 2: Cronología (< 6 sem -> EAP PEACE & LOVE) ---
-  if (state.durationWeeks < 6 && state.episodesPerYear < 3) {
+  const episodes = state.episodesPerYear ?? 1;
+  if (durVal < 6 && episodes < 3) {
     const dest: EeiiDestination = 'EAP';
     return {
       ...baseFields,
@@ -784,11 +865,11 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
       titleCa: 'Maneig Actiu a EAP — PEACE & LOVE (Filtre 2 · < 6 setmanes)',
       titleEs: 'Manejo Activo en EAP — PEACE & LOVE (Filtro 2 · < 6 semanas)',
       reasonsCa: [
-        `Evolució < 6 setmanes (${state.durationWeeks} setm.) sense banderes vermelles ni criteris COT/Urgències.`,
+        `Evolució < 6 setmanes (${durVal} setm.) sense banderes vermelles ni criteris COT/Urgències.`,
         'Evitar prova d’imatge rutinària (Choosing Wisely).',
       ],
       reasonsEs: [
-        `Evolución < 6 semanas (${state.durationWeeks} sem) sin red flags ni criterios COT/Urgencias.`,
+        `Evolución < 6 semanas (${durVal} sem) sin red flags ni criterios COT/Urgencias.`,
         'Evitar prueba de imagen rutinaria (Choosing Wisely).',
       ],
       goldenRuleBreaksCa: [],
@@ -802,7 +883,7 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   const breaksCa: string[] = [];
   const breaksEs: string[] = [];
 
-  if (!FISIOAPIC_BASIC_CIM10.has(state.cim10)) {
+  if (state.cim10 !== '' && !FISIOAPIC_BASIC_CIM10.has(state.cim10)) {
     breaksCa.push(`Codi CIM-10 (${state.cim10}) fora de cartera bàsica FisioAPiC`);
     breaksEs.push(`Código CIM-10 (${state.cim10}) fuera de cartera básica FisioAPiC`);
   }
@@ -818,9 +899,9 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     breaksCa.push('Pròtesi recent / Z96.64/65 → SR');
     breaksEs.push('Prótesis reciente / Z96.64/65 → SR');
   }
-  if (state.eva > 6) {
-    breaksCa.push(`EVA > 6/10 (${state.eva}/10)`);
-    breaksEs.push(`EVA > 6/10 (${state.eva}/10)`);
+  if (evaVal > 6) {
+    breaksCa.push(`EVA > 6/10 (${evaVal}/10)`);
+    breaksEs.push(`EVA > 6/10 (${evaVal}/10)`);
   }
   if (womac.directExclusionApic) {
     breaksCa.push(`WOMAC ≥ 48/96 (${womac.rawScore}/96 · CIF .3 greu — exclusió directa APiC → SR / valorar COT)`);
@@ -829,7 +910,7 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     breaksCa.push(`WOMAC 36–47/96 (${womac.rawScore}/96 · CIF .2 alt — zona de tall SR)`);
     breaksEs.push(`WOMAC 36–47/96 (${womac.rawScore}/96 · CIF .2 alto — zona de corte SR)`);
   }
-  if (state.mrcMin <= 4) {
+  if (state.mrcMin !== null && state.mrcMin <= 4) {
     breaksCa.push(`Força MRC ≤ 4/5 (${state.mrcMin}/5)`);
     breaksEs.push(`Fuerza MRC ≤ 4/5 (${state.mrcMin}/5)`);
   }
@@ -837,11 +918,11 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     breaksCa.push('Inestabilitat o fallades articulars');
     breaksEs.push('Inestabilidad o fallos articulares');
   }
-  if ((state.jointMode === 'knee' || state.jointMode === 'mixed') && state.kneeFlexionDeg < 90) {
+  if ((state.jointMode === 'knee' || state.jointMode === 'mixed') && state.kneeFlexionDeg !== null && state.kneeFlexionDeg < 90) {
     breaksCa.push(`Flexió genoll < 90° (${state.kneeFlexionDeg}°)`);
     breaksEs.push(`Flexión rodilla < 90° (${state.kneeFlexionDeg}°)`);
   }
-  if ((state.jointMode === 'hip' || state.jointMode === 'mixed') && state.hipFlexionDeg < 95) {
+  if ((state.jointMode === 'hip' || state.jointMode === 'mixed') && state.hipFlexionDeg !== null && state.hipFlexionDeg < 95) {
     breaksCa.push(`Flexió maluc < 95° (${state.hipFlexionDeg}°)`);
     breaksEs.push(`Flexión cadera < 95° (${state.hipFlexionDeg}°)`);
   }
@@ -849,23 +930,23 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     breaksCa.push('Signe de Trendelenburg franc');
     breaksEs.push('Signo de Trendelenburg franco');
   }
-  if (!state.floorTestAutonomous) {
+  if (state.floorTestAutonomous === false) {
     breaksCa.push('Prova de sòl no autònoma (exclusió directa APiC)');
     breaksEs.push('Prueba de suelo no autónoma (exclusión directa APiC)');
   }
-  if (state.barthel < 80) {
+  if (state.barthel !== null && state.barthel < 80) {
     breaksCa.push(`Barthel < 80 (${state.barthel})`);
     breaksEs.push(`Barthel < 80 (${state.barthel})`);
   }
-  if (state.eq5dMaxLevel >= 3) {
+  if (state.eq5dMaxLevel !== null && state.eq5dMaxLevel >= 3) {
     breaksCa.push(`EQ-5D-5L nivell ≥ 3 (${state.eq5dMaxLevel})`);
     breaksEs.push(`EQ-5D-5L nivel ≥ 3 (${state.eq5dMaxLevel})`);
   }
-  if (state.eq5dVas < 60) {
+  if (state.eq5dVas !== null && state.eq5dVas < 60) {
     breaksCa.push(`EQ-VAS < 60/100 (${state.eq5dVas})`);
     breaksEs.push(`EQ-VAS < 60/100 (${state.eq5dVas})`);
   }
-  if (state.cifActivitiesMax >= 3) {
+  if (state.cifActivitiesMax !== null && state.cifActivitiesMax >= 3) {
     breaksCa.push(`CIF Activitats ≥ .3 (.${state.cifActivitiesMax})`);
     breaksEs.push(`CIF Actividades ≥ .3 (.${state.cifActivitiesMax})`);
   }
@@ -881,25 +962,27 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
     breaksCa.push('Recaiguda ≥ 3 mesos post-alta de SR');
     breaksEs.push('Recaída ≥ 3 meses post-alta de SR');
   }
-  if (!state.groupCommitment) {
+  if (state.groupCommitment === false) {
     breaksCa.push('Absència de compromís / rebuig grupal');
     breaksEs.push('Ausencia de compromiso / rechazo grupal');
   }
-  if (taula3.total >= 11) {
+  if (taula3.total !== null && taula3.total >= 11) {
     breaksCa.push(`Taula 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
     breaksEs.push(`Tabla 3 CatSalut ≥ 11 pts (${taula3.total}/19)`);
   }
 
   if (breaksCa.length > 0) {
     const dest: EeiiDestination = 'SR';
+    const t3Ca = taula3.total !== null ? ` / Taula 3: ${taula3.total}` : '';
+    const t3Es = taula3.total !== null ? ` / Tabla 3: ${taula3.total}` : '';
     return {
       ...baseFields,
       destination: dest,
       ecapCode: 'OC AD00001',
       filterReached: 3,
       blockedImmediately: false,
-      titleCa: `Servei de Rehabilitació — SR (OC AD00001 · 11–19 pts / Taula 3: ${taula3.total})`,
-      titleEs: `Servicio de Rehabilitación — SR (OC AD00001 · 11–19 pts / Tabla 3: ${taula3.total})`,
+      titleCa: `Servei de Rehabilitació — SR (OC AD00001 · 11–19 pts${t3Ca})`,
+      titleEs: `Servicio de Rehabilitación — SR (OC AD00001 · 11–19 pts${t3Es})`,
       reasonsCa: breaksCa,
       reasonsEs: breaksEs,
       goldenRuleBreaksCa: breaksCa,
@@ -910,21 +993,23 @@ export function evaluateEeii(state: EeiiState): EeiiEvaluation {
   }
 
   const dest: EeiiDestination = 'FISIOAPIC';
+  const t3ApicCa = taula3.total !== null ? ` · Taula 3: ${taula3.total}/19` : '';
+  const t3ApicEs = taula3.total !== null ? ` · Tabla 3: ${taula3.total}/19` : '';
   return {
     ...baseFields,
     destination: dest,
     ecapCode: '9E CONS / FIS01',
     filterReached: 3,
     blockedImmediately: false,
-    titleCa: `FisioAPiC — Baixa Complexitat (7–10 pts · Taula 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
-    titleEs: `FisioAPiC — Baja Complejidad (7–10 pts · Tabla 3: ${taula3.total}/19 · 9E CONS / FIS01)`,
+    titleCa: `FisioAPiC — Baixa Complexitat (7–10 pts${t3ApicCa} · 9E CONS / FIS01)`,
+    titleEs: `FisioAPiC — Baja Complejidad (7–10 pts${t3ApicEs} · 9E CONS / FIS01)`,
     reasonsCa: [
-      `${state.cim10} > 6 setmanes (${state.durationWeeks} setm.), EVA ${state.eva}/10 (≤6), WOMAC ${womac.rawScore}/96 (≤35).`,
+      `${state.cim10 || (state.jointMode === 'hip' ? 'M16' : 'M17')} > 6 setmanes (${durVal} setm.), EVA ${evaVal}/10 (≤6)${womac.isComplete ? `, WOMAC ${womac.rawScore}/96 (≤35)` : ''}.`,
       'Sense vessament/calor/trauma, MRC 5/5, rang funcional, sòl autònom, Barthel ≥80, EQ-5D 1–2 (VAS ≥60) i compromís grupal.',
       'No requereix prova d’imatge rutinària (Choosing Wisely).',
     ],
     reasonsEs: [
-      `${state.cim10} > 6 semanas (${state.durationWeeks} sem), EVA ${state.eva}/10 (≤6), WOMAC ${womac.rawScore}/96 (≤35).`,
+      `${state.cim10 || (state.jointMode === 'hip' ? 'M16' : 'M17')} > 6 semanas (${durVal} sem), EVA ${evaVal}/10 (≤6)${womac.isComplete ? `, WOMAC ${womac.rawScore}/96 (≤35)` : ''}.`,
       'Sin derrame/calor/trauma, MRC 5/5, rango funcional, suelo autónomo, Barthel ≥80, EQ-5D 1–2 (VAS ≥60) y compromiso grupal.',
       'No requiere prueba de imagen rutinaria (Choosing Wisely).',
     ],
@@ -941,10 +1026,29 @@ export function buildEeiiEcapText(
   lang: EeiiLang
 ): string {
   const isCa = lang === 'ca';
+  const header = isCa
+    ? `=== CRIBRATGE CLÍNIC EXTREM. INFERIOR (EEII v1.0.0 · ICS · APiC / CatSalut) ===`
+    : `=== CRIBADO CLÍNICO EXTREM. INFERIOR (EEII v1.0.0 · ICS · APiC / CatSalut) ===`;
+
+  if (ev.destination === 'INSUFFICIENT_DATA') {
+    const lines = [
+      header,
+      isCa
+        ? 'Pendent de valorar — introduïu evolució, banderes vermelles (1B) i EVA per generar l’informe eCAP.'
+        : 'Pendiente de valorar — introduzca evolución, banderas rojas (1B) y EVA para generar el informe eCAP.',
+    ];
+    if (state.clinicianNote.trim()) {
+      lines.push(`${isCa ? 'Notes' : 'Notas'}: ${state.clinicianNote.trim()}`);
+    }
+    return lines.join('\n');
+  }
+
   const session =
-    CANAL_SALUT_EEII_CATALOG.sessions.find(
-      (s) => s.level_id === (state.selectedSessionId ?? ev.recommendedSessionId)
-    ) ?? CANAL_SALUT_EEII_CATALOG.sessions[0];
+    ev.recommendedSessionId || state.selectedSessionId
+      ? CANAL_SALUT_EEII_CATALOG.sessions.find(
+          (s) => s.level_id === (state.selectedSessionId ?? ev.recommendedSessionId)
+        ) ?? null
+      : null;
 
   const jointLabel =
     state.jointMode === 'knee'
@@ -964,21 +1068,69 @@ export function buildEeiiEcapText(
     : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente');
 
   const lines: string[] = [
-    isCa
-      ? `=== CRIBRATGE CLÍNIC EXTREM. INFERIOR (EEII v1.0.0 · ICS · APiC / CatSalut) ===`
-      : `=== CRIBADO CLÍNICO EXTREM. INFERIOR (EEII v1.0.0 · ICS · APiC / CatSalut) ===`,
+    header,
     `${isCa ? 'DESTÍ' : 'DESTINO'}: ${isCa ? ev.titleCa : ev.titleEs} [${ecapCodeLocalized}]`,
-    `${isCa ? 'Articulació' : 'Articulación'}: ${jointLabel} | CIM-10: ${state.cim10} | ${isCa ? 'Edat' : 'Edad'}: ${state.age}`,
-    `${isCa ? 'Cronologia' : 'Cronología'}: ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} | EVA: ${state.eva}/10 | ${isCa ? 'Rigidesa' : 'Rigidez'}: ${state.morningStiffnessMin} min`,
-    `WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}% · Dolor ${ev.womac.painScore}/20, Rig. ${ev.womac.stiffnessScore}/8, ${isCa ? 'Funció' : 'Función'} ${ev.womac.functionScore}/68 · CIF ${ev.womac.cifQualifier ?? 'NR'})`,
-    `NICE NG226: ${ev.niceNg226Met ? '+' : '-'} | ${isCa ? 'Modificat' : 'Modificado'}: ${ev.niceModifiedMet ? '+' : '-'} | Ottawa: ${ev.ottawaPositive ? '+' : '-'} | Wells: ${ev.wellsPositive ? '+' : '-'}`,
-    `MRC mín.: ${state.mrcMin}/5 | ${isCa ? 'Flexió genoll' : 'Flexión rodilla'}: ${state.kneeFlexionDeg}° | ${isCa ? 'Flexió maluc' : 'Flexión cadera'}: ${state.hipFlexionDeg}° | EQ-5D máx.: ${state.eq5dMaxLevel} | EQ-VAS: ${state.eq5dVas}/100 | Barthel: ${state.barthel}`,
-    `${isCa ? 'Taula 3 CatSalut' : 'Tabla 3 CatSalut'}: ${ev.taula3.total}/19 pts | painDETECT: ${ev.painDetect.total} (${ev.painDetect.category}) | Canal Salut: ${session.session_code} (${session.file})`,
-    `[SOAP - S] ${state.healthSeekingQuestion.trim() ? `HSQ: ${state.healthSeekingQuestion.trim()} | ` : ''}${isCa ? 'Dolor activitat' : 'Dolor actividad'}: ${state.activityRelatedJointPain ? 'Sí' : 'No'}.`,
-    `[SOAP - O] ${ev.crossScreenHipForKnee ? (isCa ? 'Cribratge creuat maluc indicat. ' : 'Cribado cruzado cadera indicado. ') : ''}${ev.crossScreenLumbarLaslettForHip ? (isCa ? 'Cribratge creuat lumbar/Laslett indicat. ' : 'Cribado cruzado lumbar/Laslett indicado. ') : ''}${isCa ? 'Sòl autònom' : 'Suelo autónomo'}: ${state.floorTestAutonomous ? 'Sí' : 'No'}.`,
-    `[SOAP - A] ${(isCa ? ev.reasonsCa : ev.reasonsEs).join(' ')}`,
-    `[SOAP - P] ${ev.imagingBlockedRoutine ? (isCa ? 'Evitar RX/RM rutinària (Choosing Wisely).' : 'Evitar RX/RM rutinaria (Choosing Wisely).') : isCa ? 'Valorar imatge dirigida.' : 'Valorar imagen dirigida.'} ${isCa ? 'Semàfor 24–48 h' : 'Semáforo 24–48 h'}: ${ev.trafficLight.color}.`,
   ];
+
+  const l1: string[] = [`${isCa ? 'Articulació' : 'Articulación'}: ${jointLabel}`];
+  if (state.cim10) l1.push(`CIM-10: ${state.cim10}`);
+  if (state.age !== null) l1.push(`${isCa ? 'Edat' : 'Edad'}: ${state.age}`);
+  lines.push(l1.join(' | '));
+
+  const l2: string[] = [];
+  if (state.durationWeeks !== null) l2.push(`${isCa ? 'Cronologia' : 'Cronología'}: ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'}`);
+  if (state.eva !== null) l2.push(`EVA: ${state.eva}/10`);
+  if (state.morningStiffnessMin !== null) l2.push(`${isCa ? 'Rigidesa' : 'Rigidez'}: ${state.morningStiffnessMin} min`);
+  if (l2.length > 0) lines.push(l2.join(' | '));
+
+  if (ev.womac.isComplete) {
+    lines.push(
+      `WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}% · Dolor ${ev.womac.painScore}/20, Rig. ${ev.womac.stiffnessScore}/8, ${isCa ? 'Funció' : 'Función'} ${ev.womac.functionScore}/68 · CIF ${ev.womac.cifQualifier ?? 'NR'})`
+    );
+  }
+
+  lines.push(
+    `NICE NG226: ${ev.niceNg226Met ? '+' : '-'} | ${isCa ? 'Modificat' : 'Modificado'}: ${ev.niceModifiedMet ? '+' : '-'} | Ottawa: ${ev.ottawaPositive ? '+' : '-'} | Wells: ${ev.wellsPositive ? '+' : '-'}`
+  );
+
+  const lExam: string[] = [];
+  if (state.mrcMin !== null) lExam.push(`MRC mín.: ${state.mrcMin}/5`);
+  if (state.kneeFlexionDeg !== null) lExam.push(`${isCa ? 'Flexió genoll' : 'Flexión rodilla'}: ${state.kneeFlexionDeg}°`);
+  if (state.hipFlexionDeg !== null) lExam.push(`${isCa ? 'Flexió maluc' : 'Flexión cadera'}: ${state.hipFlexionDeg}°`);
+  if (state.eq5dMaxLevel !== null) lExam.push(`EQ-5D máx.: ${state.eq5dMaxLevel}`);
+  if (state.eq5dVas !== null) lExam.push(`EQ-VAS: ${state.eq5dVas}/100`);
+  if (state.barthel !== null) lExam.push(`Barthel: ${state.barthel}`);
+  if (lExam.length > 0) lines.push(lExam.join(' | '));
+
+  const lPlan: string[] = [];
+  if (ev.taula3.total !== null) lPlan.push(`${isCa ? 'Taula 3 CatSalut' : 'Tabla 3 CatSalut'}: ${ev.taula3.total}/19 pts`);
+  if (ev.painDetect) lPlan.push(`painDETECT: ${ev.painDetect.total} (${ev.painDetect.category})`);
+  if (session) lPlan.push(`Canal Salut: ${session.session_code} (${session.file})`);
+  if (lPlan.length > 0) lines.push(lPlan.join(' | '));
+
+  const soapS: string[] = [];
+  if (state.healthSeekingQuestion.trim()) soapS.push(`HSQ: ${state.healthSeekingQuestion.trim()}`);
+  if (state.activityRelatedJointPain !== null) {
+    soapS.push(`${isCa ? 'Dolor activitat' : 'Dolor actividad'}: ${state.activityRelatedJointPain ? 'Sí' : 'No'}`);
+  }
+  if (soapS.length > 0) lines.push(`[SOAP - S] ${soapS.join(' | ')}.`);
+
+  const soapO: string[] = [];
+  if (ev.crossScreenHipForKnee) {
+    soapO.push(isCa ? 'Cribratge creuat maluc indicat.' : 'Cribado cruzado cadera indicado.');
+  }
+  if (ev.crossScreenLumbarLaslettForHip) {
+    soapO.push(isCa ? 'Cribratge creuat lumbar/Laslett indicat.' : 'Cribado cruzado lumbar/Laslett indicado.');
+  }
+  if (state.floorTestAutonomous !== null) {
+    soapO.push(`${isCa ? 'Sòl autònom' : 'Suelo autónomo'}: ${state.floorTestAutonomous ? 'Sí' : 'No'}.`);
+  }
+  if (soapO.length > 0) lines.push(`[SOAP - O] ${soapO.join(' ')}`);
+
+  lines.push(`[SOAP - A] ${(isCa ? ev.reasonsCa : ev.reasonsEs).join(' ')}`);
+  lines.push(
+    `[SOAP - P] ${ev.imagingBlockedRoutine ? (isCa ? 'Evitar RX/RM rutinària (Choosing Wisely).' : 'Evitar RX/RM rutinaria (Choosing Wisely).') : isCa ? 'Valorar imatge dirigida.' : 'Valorar imagen dirigida.'}${ev.trafficLight ? ` ${isCa ? 'Semàfor 24–48 h' : 'Semáforo 24–48 h'}: ${ev.trafficLight.color}.` : ''}`
+  );
 
   if (ev.bsa2026Status.required) {
     lines.push(

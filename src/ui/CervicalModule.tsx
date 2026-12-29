@@ -51,8 +51,10 @@ import {
   type CervicalDestination,
   type CervicalEvaluation,
   type CervicalLang,
+  type CervicalRomInput,
   type CervicalSessionId,
   type CervicalState,
+  type RomQuality,
   type Taula3Input,
 } from '../engine/cervicalEngine.ts';
 import { E as useLangRaw } from '../engine/i18n';
@@ -67,6 +69,7 @@ import {
   AppHeader as LegacyAppHeader,
   ClinicalBodyChart,
   ClinicalModal,
+  EvaSliderCard,
   ExpressCifFilter1D,
   GuideDrawer,
   HelpPopover,
@@ -134,11 +137,11 @@ interface CervicalDraftPayload {
 }
 
 const INITIAL_CIF_DOMAINS: CervicalCifDomains = {
-  bPain: 1,
-  bMobility: 1,
+  bPain: 0,
+  bMobility: 0,
   bSleep: 0,
-  sCervical: 1,
-  dWorkAvd: 1,
+  sCervical: 0,
+  dWorkAvd: 0,
   dCarryLift: 0,
   dDrivingRead: 0,
   eEnvironment: 0,
@@ -149,7 +152,7 @@ function createEmptyDraftSignature(): string {
     state: createInitialCervicalState(),
     bodyChartStrokes: [],
     sdmGoal: '',
-    workStatus: 'active_no_it',
+    workStatus: '',
     filter0ReviewedNormal: false,
     cifDomains: INITIAL_CIF_DOMAINS,
   });
@@ -210,7 +213,7 @@ async function generateCervicalPdfPack(
   fetchWarning: string | null;
 }> {
   const isCa = lang === 'ca';
-  const sessionId = state.selectedSessionId ?? ev.recommendedSessionId;
+  const sessionId = state.selectedSessionId ?? ev.recommendedSessionId ?? 'CERV_S02';
   const session =
     CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === sessionId) ??
     CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
@@ -277,13 +280,13 @@ async function generateCervicalPdfPack(
   const blocks = [
     {
       title: isCa ? 'DESTI I CRIBRATGE' : 'DESTINO Y CRIBADO',
-      text: `${isCa ? ev.titleCa : ev.titleEs} | CIM-10: ${state.cim10} | NPTF ${ev.nptfGrade} | NPQ: ${
+      text: `${isCa ? ev.titleCa : ev.titleEs} | CIM-10: ${state.cim10 || '—'} | NPTF ${ev.nptfGrade ?? '—'} | NPQ: ${
         ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : 'NR'
       } | Wainner: ${ev.wainner.positiveCount}/4`,
     },
     {
       title: isCa ? 'SEMAFOR 24-48 H I DOSIFICACIO' : 'SEMAFORO 24-48 H Y DOSIFICACION',
-      text: isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs,
+      text: ev.trafficLight ? (isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs) : (isCa ? 'Pendent de valorar' : 'Pendiente de valorar'),
     },
     {
       title: isCa ? 'PAUTA DE CRISI ("BOTO DE VOLUM")' : 'PAUTA DE CRISIS ("BOTON DE VOLUMEN")',
@@ -404,6 +407,8 @@ function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
 
 function getDestinationVisuals(dest: CervicalDestination): { color: string; badge: string } {
   switch (dest) {
+    case 'INSUFFICIENT_DATA':
+      return { color: '#E6F2FA', badge: 'PEND' };
     case 'URGENCIES':
       return { color: '#DC2626', badge: 'URG' };
     case 'COT_PREFERENT':
@@ -425,11 +430,30 @@ function getDestinationVisuals(dest: CervicalDestination): { color: string; badg
 
 function buildCompactEcap(state: CervicalState, ev: CervicalEvaluation, lang: CervicalLang, sdmGoal: string): string {
   const isCa = lang === 'ca';
+  if (ev.destination === 'INSUFFICIENT_DATA') {
+    return [
+      `[CERVICAL v1.0.0]`,
+      isCa ? 'Pendent de valorar — introduïu evolució, banderes vermelles i EVA.' : 'Pendiente de valorar — introduzca evolución, banderas rojas y EVA.',
+    ].join('\n');
+  }
+  const parts2 = [
+    ...(state.cim10 ? [`CIM-10: ${state.cim10}`] : []),
+    ...(ev.nptfGrade ? [`NPTF ${ev.nptfGrade}`] : []),
+    ...(ev.apPattern ? [`${isCa ? 'Quadre' : 'Cuadro'} ${ev.apPattern}`] : []),
+    ...(state.durationWeeks !== null ? [`${state.durationWeeks} ${isCa ? 'setm.' : 'sem'}`] : []),
+    ...(state.eva !== null ? [`EVA ${state.eva}/10`] : []),
+  ];
+  const parts3 = [
+    ...(ev.npq.percent !== null ? [`NPQ: ${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})`] : []),
+    `Wainner: ${ev.wainner.positiveCount}/4`,
+    ...(ev.painDetect ? [`painDETECT: ${ev.painDetect.total}`] : []),
+    ...(ev.taula3.total !== null ? [`${isCa ? 'Taula 3' : 'Tabla 3'}: ${ev.taula3.total}/19`] : []),
+  ];
   const lines = [
     `[CERVICAL v1.0.0 · ${isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente')}] ${isCa ? ev.titleCa : ev.titleEs}`,
-    `CIM-10: ${state.cim10} | NPTF ${ev.nptfGrade} | ${isCa ? 'Quadre' : 'Cuadro'} ${ev.apPattern} | ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} | EVA ${state.eva}/10`,
-    `NPQ: ${ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : 'NR'} | Wainner: ${ev.wainner.positiveCount}/4 | painDETECT: ${ev.painDetect.total} | ${isCa ? 'Taula 3' : 'Tabla 3'}: ${ev.taula3.total}/19`,
-    `${isCa ? 'Seguretat' : 'Seguridad'}: 5D-3N=${ev.manipulationContraindicated ? 'ALERTA' : '-'}, S13.4=${state.traumaS134 ? 'Sí' : 'No'}, ${isCa ? 'Imatge' : 'Imagen'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}.`,
+    ...(parts2.length ? [parts2.join(' | ')] : []),
+    ...(parts3.length ? [parts3.join(' | ')] : []),
+    `${isCa ? 'Seguretat' : 'Seguridad'}: 5D-3N=${ev.manipulationContraindicated ? 'ALERTA' : '-'}, Cook=${ev.cookMyelopathy.count}/5, S13.4=${state.traumaS134 ? 'Sí' : 'No'}, ${isCa ? 'Imatge' : 'Imagen'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}.`,
   ];
   if (sdmGoal.trim()) lines.push(`SDM: ${sdmGoal.trim()}`);
   return lines.join('\n');
@@ -437,19 +461,23 @@ function buildCompactEcap(state: CervicalState, ev: CervicalEvaluation, lang: Ce
 
 function buildVolant7(state: CervicalState, ev: CervicalEvaluation, lang: CervicalLang, sdmGoal: string): string {
   const isCa = lang === 'ca';
-  const session =
-    CANAL_SALUT_CERVICAL_CATALOG.sessions.find(
-      (s) => s.level_id === (state.selectedSessionId ?? ev.recommendedSessionId)
-    ) ?? CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
+  if (ev.destination === 'INSUFFICIENT_DATA') {
+    return [
+      isCa ? 'VOLANT 7 DADES — COLUMNA CERVICAL (ICS)' : 'VOLANTE 7 DATOS — COLUMNA CERVICAL (ICS)',
+      isCa ? 'Pendent de valorar' : 'Pendiente de valorar',
+    ].join('\n');
+  }
+  const recId = state.selectedSessionId ?? ev.recommendedSessionId;
+  const session = recId ? CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === recId) : undefined;
   return [
     isCa ? 'VOLANT 7 DADES — COLUMNA CERVICAL (ICS)' : 'VOLANTE 7 DATOS — COLUMNA CERVICAL (ICS)',
     `1. ${isCa ? 'Destí' : 'Destino'}: ${isCa ? ev.titleCa : ev.titleEs} [${isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente')}]`,
-    `2. CIM-10: ${state.cim10} (NPTF ${ev.nptfGrade}, ${isCa ? 'Quadre' : 'Cuadro'} ${ev.apPattern})`,
-    `3. ${isCa ? 'Cronologia / EVA' : 'Cronología / EVA'}: ${state.durationWeeks} ${isCa ? 'setm.' : 'sem'} · EVA ${state.eva}/10`,
-    `4. ${isCa ? 'Seguretat' : 'Seguridad'}: Red Flags=${ev.filterReached === 0 ? 'Sí' : 'No'} · 5D-3N/Mielop.=${ev.manipulationContraindicated ? 'Sí' : 'No'} · S13.4=${state.traumaS134 ? 'Sí' : 'No'}`,
-    `5. ${isCa ? 'Escales' : 'Escalas'}: NPQ ${ev.npq.percent ?? '—'}% (${ev.npq.rawScore}/${ev.npq.maxScore}) · EQ-VAS ${state.eq5dVas}/100 · Barthel ${state.barthel} · ${isCa ? 'Sòl' : 'Suelo'} ${state.floorTestAutonomous ? 'Sí' : 'No'}`,
-    `6. ${isCa ? 'Exploració' : 'Exploración'}: Wainner ${ev.wainner.positiveCount}/4 · Rot. ${state.aromRotationIpsiDeg ?? 'NR'}° · MRC mín. ${state.mrcMin}/5 · ASAS ${ev.asasCount}/7`,
-    `7. ${isCa ? 'Pla' : 'Plan'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs} · Canal Salut ${session.session_code}${sdmGoal.trim() ? ` · SDM: ${sdmGoal.trim()}` : ''}`,
+    `2. CIM-10: ${state.cim10 || '—'} (NPTF ${ev.nptfGrade ?? '—'}, ${isCa ? 'Quadre' : 'Cuadro'} ${ev.apPattern ?? '—'})`,
+    `3. ${isCa ? 'Cronologia / EVA' : 'Cronología / EVA'}: ${state.durationWeeks ?? '—'} ${isCa ? 'setm.' : 'sem'} · EVA ${state.eva ?? '—'}/10`,
+    `4. ${isCa ? 'Seguretat' : 'Seguridad'}: Red Flags=${ev.filterReached === 0 ? 'Sí' : 'No'} · 5D-3N/Mielop.=${ev.manipulationContraindicated ? 'Sí' : 'No'} · Cook=${ev.cookMyelopathy.count}/5 · S13.4=${state.traumaS134 ? 'Sí' : 'No'}`,
+    `5. ${isCa ? 'Escales' : 'Escalas'}: NPQ ${ev.npq.percent ?? '—'}%${ev.npq.rawScore !== null ? ` (${ev.npq.rawScore}/${ev.npq.maxScore})` : ''} · EQ-VAS ${state.eq5dVas ?? '—'}/100 · Barthel ${state.barthel ?? '—'} · ${isCa ? 'Sòl' : 'Suelo'} ${state.floorTestAutonomous === null ? '—' : state.floorTestAutonomous ? 'Sí' : 'No'}`,
+    `6. ${isCa ? 'Exploració' : 'Exploración'}: Wainner ${ev.wainner.positiveCount}/4 · Rot. ${state.aromRotationIpsiDeg ?? 'NR'}° · MRC mín. ${state.mrcMin ?? '—'}/5 · ASAS ${ev.asasCount}/7`,
+    `7. ${isCa ? 'Pla' : 'Plan'}: ${isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}${session ? ` · Canal Salut ${session.session_code}` : ''}${sdmGoal.trim() ? ` · SDM: ${sdmGoal.trim()}` : ''}`,
   ].join('\n');
 }
 
@@ -483,7 +511,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     () => initialDraft?.bodyChartStrokes ?? []
   );
   const [sdmGoal, setSdmGoal] = React.useState<string>(() => initialDraft?.sdmGoal ?? '');
-  const [workStatus, setWorkStatus] = React.useState<string>(() => initialDraft?.workStatus ?? 'active_no_it');
+  const [workStatus, setWorkStatus] = React.useState<string>(() => initialDraft?.workStatus ?? '');
   const [filter0ReviewedNormal, setFilter0ReviewedNormal] = React.useState<boolean>(
     () => initialDraft?.filter0ReviewedNormal ?? false
   );
@@ -601,24 +629,31 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   const visuals = getDestinationVisuals(ev.destination);
 
   const hasAnyFilter0Flag =
-    ev.filterReached === 0 ||
+    ev.blockedImmediately ||
     state.myelopathy.subacuteSymptomsOrSigns ||
+    state.myelopathy.fineMotorClumsiness === true ||
+    state.myelopathy.gaitDeviation === true ||
     state.myelopathy.hoffman ||
+    state.myelopathy.invertedSupinatorSign === true ||
     state.myelopathy.babinski ||
     state.myelopathy.ankleClonus ||
     state.myelopathy.lhermitte ||
+    ev.cookMyelopathy.highSuspicion ||
     state.upperInstability.sharpPurserPositive ||
     state.upperInstability.transverseLigamentPositive;
 
-  const activeSessionId: CervicalSessionId = state.selectedSessionId ?? ev.recommendedSessionId;
+  const activeSessionId: CervicalSessionId = state.selectedSessionId ?? ev.recommendedSessionId ?? 'CERV_S02';
   const activeSession =
     CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === activeSessionId) ??
     CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
   const recommendedSession =
-    CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === ev.recommendedSessionId) ??
-    CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
+    (ev.recommendedSessionId
+      ? CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === ev.recommendedSessionId)
+      : undefined) ?? CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
   const sessionDiffersFromRecommended =
-    state.selectedSessionId !== null && state.selectedSessionId !== ev.recommendedSessionId;
+    state.selectedSessionId !== null &&
+    ev.recommendedSessionId !== null &&
+    state.selectedSessionId !== ev.recommendedSessionId;
 
   const helpDict = isCa ? CERVICAL_HELP_CA : CERVICAL_HELP_ES;
   const help = (key: CervicalHelpKey): React.ReactNode => (
@@ -665,14 +700,14 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     const nextState = buildDemoCervicalState(found, lang);
     setState(nextState);
     setBodyChartStrokes([]);
-    setWorkStatus(nextState.activeIt ? 'active_it' : 'active_no_it');
+    setWorkStatus(nextState.workStatus ?? (nextState.activeIt ? 'active_it' : 'active_no_it'));
     setFilter0ReviewedNormal(
       !(
         nextState.systemicRedFlags.highEnergyTrauma ||
         nextState.systemicRedFlags.infectionSigns ||
         nextState.systemicRedFlags.oncologySigns ||
         Object.values(nextState.vbi5d3n).some(Boolean) ||
-        Object.values(nextState.myelopathy).some(Boolean) ||
+        (nextState.myelopathy.acuteOnsetOrSphincter || nextState.myelopathy.subacuteSymptomsOrSigns || nextState.myelopathy.fineMotorClumsiness || nextState.myelopathy.gaitDeviation || nextState.myelopathy.hoffman || nextState.myelopathy.invertedSupinatorSign || nextState.myelopathy.babinski || nextState.myelopathy.ankleClonus || nextState.myelopathy.lhermitte) ||
         nextState.upperInstability.acuteSevere
       )
     );
@@ -689,7 +724,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     );
     setCifDomains({
       ...INITIAL_CIF_DOMAINS,
-      dWorkAvd: nextState.cifActivitiesMax,
+      dWorkAvd: nextState.cifActivitiesMax ?? 0,
     });
     setActiveDemoId(id);
     setViewMode('sheet');
@@ -705,7 +740,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     setState(createInitialCervicalState());
     setBodyChartStrokes([]);
     setSdmGoal('');
-    setWorkStatus('active_no_it');
+    setWorkStatus('');
     setFilter0ReviewedNormal(false);
     setCerv1cOk(false);
     setCerv2bOk(false);
@@ -750,8 +785,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
         myelopathy: {
           acuteOnsetOrSphincter: false,
           subacuteSymptomsOrSigns: false,
+          fineMotorClumsiness: false,
+          gaitDeviation: false,
           hoffman: false,
+          invertedSupinatorSign: false,
           babinski: false,
+          ageGt45: prev.myelopathy.ageGt45 ?? null,
           ankleClonus: false,
           lhermitte: false,
         },
@@ -766,32 +805,32 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   };
 
   const handleAutoFillCif = (): void => {
-    const painD: 0 | 1 | 2 | 3 | 4 = state.eva >= 8 ? 3 : state.eva >= 5 ? 2 : state.eva >= 2 ? 1 : 0;
+    const painD: 0 | 1 | 2 | 3 | 4 = state.eva === null ? 0 : state.eva >= 8 ? 3 : state.eva >= 5 ? 2 : state.eva >= 2 ? 1 : 0;
     const mobD: 0 | 1 | 2 | 3 | 4 =
       state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 45
         ? 3
         : state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60
           ? 2
-          : 1;
+          : state.aromRotationIpsiDeg !== null ? 1 : 0;
     const actD: 0 | 1 | 2 | 3 | 4 =
       ev.npq.percent !== null && ev.npq.percent >= 50
         ? 3
         : ev.npq.percent !== null && ev.npq.percent >= 25
           ? 2
-          : 1;
+          : ev.npq.percent !== null ? 1 : 0;
     setCifDomains({
       bPain: painD,
       bMobility: mobD,
-      bSleep: state.npqItems[1] !== null && (state.npqItems[1] ?? 0) >= 3 ? 2 : 1,
-      sCervical: state.hasSpondylosis || ev.activeRadiculopathy ? 2 : 1,
+      bSleep: state.npqItems[1] !== null && (state.npqItems[1] ?? 0) >= 3 ? 2 : state.npqItems[1] !== null ? 1 : 0,
+      sCervical: state.hasSpondylosis || ev.activeRadiculopathy ? 2 : 0,
       dWorkAvd: actD,
-      dCarryLift: state.npqItems[4] !== null && (state.npqItems[4] ?? 0) >= 3 ? 3 : state.npqItems[4] !== null && (state.npqItems[4] ?? 0) >= 2 ? 2 : 1,
-      dDrivingRead: state.npqDrives && (state.npqItems[8] ?? 0) >= 3 ? 2 : 1,
+      dCarryLift: state.npqItems[4] !== null && (state.npqItems[4] ?? 0) >= 3 ? 3 : state.npqItems[4] !== null && (state.npqItems[4] ?? 0) >= 2 ? 2 : state.npqItems[4] !== null ? 1 : 0,
+      dDrivingRead: state.npqDrives && state.npqItems[8] !== null && (state.npqItems[8] ?? 0) >= 3 ? 2 : 0,
       eEnvironment: state.activeIt ? -2 : 0,
     });
     setState((prev) => ({
       ...prev,
-      cifActivitiesMax: Math.max(actD, prev.cifActivitiesMax) as 0 | 1 | 2 | 3 | 4,
+      cifActivitiesMax: Math.max(actD, prev.cifActivitiesMax ?? 0) as 0 | 1 | 2 | 3 | 4,
     }));
   };
 
@@ -854,6 +893,36 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     window.setTimeout(() => setReportCopied(false), 2000);
   };
 
+  const romObj: CervicalRomInput = state.rom ?? {
+    flexionDeg: null, extensionDeg: null, sideBendRightDeg: null, sideBendLeftDeg: null,
+    rotRightDeg: null, rotLeftDeg: null, flexionStatus: '', extensionStatus: '',
+    sideBendRightStatus: '', sideBendLeftStatus: '', rotRightStatus: '', rotLeftStatus: '',
+    chinTuckDirectional: '', ultt1Right: null, ultt1Left: null,
+  };
+  const hasAnyRom = [
+    romObj.flexionDeg, romObj.extensionDeg, romObj.sideBendRightDeg, romObj.sideBendLeftDeg,
+    romObj.rotRightDeg, romObj.rotLeftDeg, state.aromRotationIpsiDeg,
+  ].some((v) => v !== null);
+  const updateRom = (patch: Partial<CervicalRomInput>): void => {
+    setCerv1cOk(false);
+    setState((st) => {
+      const nextRom: CervicalRomInput = { ...(st.rom ?? romObj), ...patch };
+      const rots = [nextRom.rotRightDeg, nextRom.rotLeftDeg].filter((v): v is number => v !== null);
+      const minRot = rots.length > 0 ? Math.min(...rots) : st.aromRotationIpsiDeg;
+      const ultt1Pos = nextRom.ultt1Right === true || nextRom.ultt1Left === true ? true : nextRom.ultt1Right === false && nextRom.ultt1Left === false ? false : st.wainner.ultt1;
+      return {
+        ...st,
+        rom: nextRom,
+        aromRotationIpsiDeg: minRot,
+        wainner: {
+          ...st.wainner,
+          rotIpsiLt60: minRot !== null ? minRot < 60 : false,
+          ultt1: ultt1Pos,
+        },
+      };
+    });
+  };
+
   // Auditoría de 8 baremos para LiveSummarySidebar y Vista 2
   const cutoffAudit: CutoffAuditItem[] = [
     {
@@ -867,23 +936,23 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     {
       id: 'chrono_trauma',
       dimension: tr('Cronologia / Trauma S13.4', 'Cronología / Trauma S13.4'),
-      patientValue: `${state.durationWeeks} ${tr('setm.', 'sem')} · S13.4=${state.traumaS134 ? 'Sí' : 'No'}`,
-      verdictState: state.traumaS134 || state.cim10 === 'S13.4' ? 'FAIL_LOW' : state.durationWeeks >= 6 ? 'PASS_LOW' : 'PENDING',
+      patientValue: state.durationWeeks !== null ? `${state.durationWeeks} ${tr('setm.', 'sem')} · S13.4=${state.traumaS134 ? 'Sí' : 'No'}` : tr('Pendent', 'Pendiente'),
+      verdictState: state.traumaS134 || state.cim10 === 'S13.4' ? 'FAIL_LOW' : state.durationWeeks === null ? 'PENDING' : state.durationWeeks >= 6 ? 'PASS_LOW' : 'PENDING',
       jumpTier: 1,
       jumpCard: 'cerv_1a',
     },
     {
       id: 'eva',
       dimension: tr('EVA (llindar ≤ 6)', 'EVA (umbral ≤ 6)'),
-      patientValue: `${state.eva}/10`,
-      verdictState: state.eva > 6 ? 'FAIL_LOW' : 'PASS_LOW',
+      patientValue: state.eva !== null ? `${state.eva}/10` : tr('No valorat', 'No valorado'),
+      verdictState: state.eva === null ? 'PENDING' : state.eva > 6 ? 'FAIL_LOW' : 'PASS_LOW',
       jumpTier: 1,
       jumpCard: 'cerv_1a',
     },
     {
       id: 'npq',
       dimension: `NPQ (${state.npqDrives ? '/36' : '/32'})`,
-      patientValue: ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : tr('Incomplet', 'Incompleto'),
+      patientValue: ev.npq.percent !== null ? `${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})` : tr('Pendent', 'Pendiente'),
       verdictState: ev.npq.percent === null ? 'PENDING' : ev.npq.directSr || ev.npq.breaksLowComplexity ? 'FAIL_LOW' : 'PASS_LOW',
       jumpTier: 3,
       jumpCard: 'cerv_3a',
@@ -891,16 +960,16 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     {
       id: 'eq5d',
       dimension: 'EQ-5D-5L / EQ-VAS',
-      patientValue: `${tr('Màx.', 'Máx.')} ${state.eq5dMaxLevel} · VAS ${state.eq5dVas}`,
-      verdictState: state.eq5dMaxLevel >= 3 || state.eq5dVas < 60 ? 'FAIL_LOW' : 'PASS_LOW',
+      patientValue: state.eq5dMaxLevel !== null || state.eq5dVas !== null ? `${tr('Màx.', 'Máx.')} ${state.eq5dMaxLevel ?? '—'} · VAS ${state.eq5dVas ?? '—'}` : tr('Pendent', 'Pendiente'),
+      verdictState: state.eq5dMaxLevel === null && state.eq5dVas === null ? 'PENDING' : (state.eq5dMaxLevel !== null && state.eq5dMaxLevel >= 3) || (state.eq5dVas !== null && state.eq5dVas < 60) ? 'FAIL_LOW' : 'PASS_LOW',
       jumpTier: 3,
       jumpCard: 'cerv_3a',
     },
     {
       id: 'floor_barthel',
       dimension: tr('Sòl / Barthel (≥ 80)', 'Suelo / Barthel (≥ 80)'),
-      patientValue: `${state.floorTestAutonomous ? tr('Autònom', 'Autónomo') : tr('No autònom', 'No autónomo')} · B=${state.barthel}`,
-      verdictState: !state.floorTestAutonomous || state.barthel < 80 ? 'FAIL_LOW' : 'PASS_LOW',
+      patientValue: state.floorTestAutonomous !== null || state.barthel !== null ? `${state.floorTestAutonomous === null ? '—' : state.floorTestAutonomous ? tr('Autònom', 'Autónomo') : tr('No autònom', 'No autónomo')} · B=${state.barthel ?? '—'}` : tr('Pendent', 'Pendiente'),
+      verdictState: state.floorTestAutonomous === null && state.barthel === null ? 'PENDING' : state.floorTestAutonomous === false || (state.barthel !== null && state.barthel < 80) ? 'FAIL_LOW' : 'PASS_LOW',
       jumpTier: 1,
       jumpCard: 'cerv_1d',
     },
@@ -908,21 +977,24 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
       id: 'wainner',
       dimension: tr('Wainner / Radiculopatia', 'Wainner / Radiculopatía'),
       patientValue: `${ev.wainner.positiveCount}/4${ev.wainner.lrPlus ? ` (LR+ ${ev.wainner.lrPlus})` : ''}`,
-      verdictState: ev.activeRadiculopathy ? 'FAIL_LOW' : 'PASS_LOW',
+      verdictState: ev.activeRadiculopathy ? 'FAIL_LOW' : cerv2bOk ? 'PASS_LOW' : 'PENDING',
       jumpTier: 2,
       jumpCard: 'cerv_2b',
     },
     {
       id: 'taula3',
       dimension: tr('Taula 3 CatSalut (6–19)', 'Tabla 3 CatSalut (6–19)'),
-      patientValue: `${ev.taula3.total}/19 (${ev.taula3.band === 'LOW' ? tr('Baixa', 'Baja') : tr('Mitj.-Alta', 'Med.-Alta')})`,
-      verdictState: ev.taula3.total >= 11 ? 'FAIL_LOW' : 'PASS_LOW',
+      patientValue: ev.taula3.total !== null ? `${ev.taula3.total}/19 (${ev.taula3.band === 'LOW' ? tr('Baixa', 'Baja') : tr('Mitj.-Alta', 'Med.-Alta')})` : tr('Pendent', 'Pendiente'),
+      verdictState: ev.taula3.total === null ? 'PENDING' : ev.taula3.total >= 11 ? 'FAIL_LOW' : 'PASS_LOW',
       jumpTier: 4,
       jumpCard: 'cerv_4a',
     },
   ];
 
   const pendingReminders: PendingReminderItem[] = [];
+  if (state.durationWeeks === null || state.eva === null) {
+    pendingReminders.push({ id: 'rem_1a', text: tr('Evolució i EVA', 'Evolución y EVA'), jumpTier: 1, jumpCard: 'cerv_1a' });
+  }
   if (!hasAnyFilter0Flag && !filter0ReviewedNormal) {
     pendingReminders.push({ id: 'rem_f0', text: tr('Revisar Filtre 0', 'Revisar Filtro 0'), jumpTier: 1, jumpCard: 'cerv_1b' });
   }
@@ -938,51 +1010,95 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
 
   const passCount = cutoffAudit.filter((c) => c.verdictState === 'PASS_LOW').length;
 
-  // Estados visuales de las secciones 1A–4B
+  // Estados visuales de las secciones 1A–4B (siempre 'empty' en carga en blanco)
+  const s1aStatus: AccordionStatus =
+    state.traumaS134 || (state.eva !== null && state.eva > 6)
+      ? 'warn'
+      : state.durationWeeks !== null && state.eva !== null
+        ? 'ok'
+        : 'empty';
   const s1bStatus: AccordionStatus = hasAnyFilter0Flag ? 'critical' : filter0ReviewedNormal ? 'ok' : 'empty';
   const s1cStatus: AccordionStatus =
-    state.myelopathy.hoffman || state.myelopathy.babinski || state.myelopathy.ankleClonus || state.myelopathy.lhermitte || state.mrcMin < 4
+    ev.cookMyelopathy.highSuspicion ||
+    state.myelopathy.hoffman ||
+    state.myelopathy.babinski ||
+    state.myelopathy.ankleClonus ||
+    state.myelopathy.lhermitte ||
+    (state.mrcMin !== null && state.mrcMin < 4)
       ? 'critical'
       : state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60
         ? 'warn'
-        : 'ok';
+        : cerv1cOk || (hasAnyRom && state.mrcMin !== null)
+          ? 'ok'
+          : 'empty';
+  const has1dData =
+    state.floorTestAutonomous !== null ||
+    state.barthel !== null ||
+    state.groupCommitment !== null ||
+    state.priorGroupLast12m ||
+    state.failedFisioApicGroup ||
+    state.relapsePostSr3m;
   const s1dStatus: AccordionStatus =
-    !state.floorTestAutonomous || state.barthel < 80 || state.priorGroupLast12m || state.failedFisioApicGroup || state.relapsePostSr3m || !state.groupCommitment
+    state.floorTestAutonomous === false ||
+    (state.barthel !== null && state.barthel < 80) ||
+    state.priorGroupLast12m ||
+    state.failedFisioApicGroup ||
+    state.relapsePostSr3m ||
+    state.groupCommitment === false
       ? 'warn'
-      : 'ok';
-  const s2bStatus: AccordionStatus = ev.wainner.likelyRadiculopathy ? 'warn' : 'info';
-  const s2cStatus: AccordionStatus = ev.asasCount >= 3 ? 'warn' : 'empty';
-  const s3aStatus: AccordionStatus = ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect.category === 'likely' ? 'warn' : ev.npq.percent !== null ? 'ok' : 'empty';
-  const s3bStatus: AccordionStatus = state.cim10 !== 'M54.2' ? 'warn' : 'ok';
-  const s3cStatus: AccordionStatus = state.cifActivitiesMax >= 3 ? 'warn' : 'info';
+      : has1dData
+        ? 'ok'
+        : 'empty';
+  const s2aStatus: AccordionStatus =
+    state.highIrritability !== null || state.cervicogenicDizzinessActive || bodyChartStrokes.length > 0 || state.hasSpondylosis
+      ? 'info'
+      : 'empty';
+  const s2bStatus: AccordionStatus = ev.wainner.likelyRadiculopathy ? 'warn' : cerv2bOk || ev.wainner.positiveCount > 0 ? 'info' : 'empty';
+  const s2cStatus: AccordionStatus = ev.asasCount >= 3 ? 'warn' : cerv2cOk ? 'ok' : 'empty';
+  const s2dStatus: AccordionStatus = state.neuroDeficitC5T1 || state.progressiveMotorDeficit ? 'warn' : cerv2dOk ? 'ok' : 'empty';
+  const s3aStatus: AccordionStatus =
+    ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect?.category === 'likely'
+      ? 'warn'
+      : ev.npq.percent !== null || ev.painDetect !== null || state.eq5dVas !== null || state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount > 0
+        ? 'ok'
+        : 'empty';
+  const s3bStatus: AccordionStatus = state.cim10 === '' ? 'empty' : state.cim10 !== 'M54.2' ? 'warn' : 'ok';
+  const s3cStatus: AccordionStatus =
+    state.cifActivitiesMax !== null && state.cifActivitiesMax >= 3
+      ? 'warn'
+      : state.cifActivitiesMax !== null || Object.values(cifDomains).some((v) => v !== 0)
+        ? 'info'
+        : 'empty';
+  const s4aStatus: AccordionStatus = ev.taula3.total !== null || state.selectedSessionId !== null || ev.recommendedSessionId !== null ? 'info' : 'empty';
+  const s4bStatus: AccordionStatus = ev.trafficLight !== null ? 'ok' : 'empty';
 
   const tiers: TierDefinition[] = [
     {
       tier: 1,
       title: tr('Cribratge', 'Cribado'),
-      subtitle: tr('1A–1D · F0, 5D-3N i CIF exprés', '1A–1D · F0, 5D-3N y CIF exprés'),
-      badgeText: hasAnyFilter0Flag ? '!' : 'OK',
+      subtitle: tr('1A–1D · Seguretat i BA', '1A–1D · Seguridad y BA'),
+      badgeText: hasAnyFilter0Flag ? '!' : filter0ReviewedNormal ? 'OK' : undefined,
       suggestedDot: hasAnyFilter0Flag,
     },
     {
       tier: 2,
-      title: tr('Clústers', 'Clústeres'),
-      subtitle: tr('2A–2D · Wainner, ASAS i DDx', '2A–2D · Wainner, ASAS y DDx'),
-      badgeText: `${ev.wainner.positiveCount}/4`,
+      title: tr('Exploració', 'Exploración'),
+      subtitle: tr('2A–2D · Clústers i DDx', '2A–2D · Clústeres y DDx'),
+      badgeText: ev.wainner.positiveCount > 0 ? `${ev.wainner.positiveCount}/4` : undefined,
       suggestedDot: ev.wainner.likelyRadiculopathy || ev.asasCount >= 3,
     },
     {
       tier: 3,
-      title: tr('PROMs/CIF', 'PROMs/CIF'),
-      subtitle: tr('3A–3C · NPQ, CIM i CAL-CP', '3A–3C · NPQ, CIM y CAL-CP'),
-      badgeText: ev.npq.percent !== null ? `${ev.npq.percent}%` : '—',
+      title: 'PROMs / CIF',
+      subtitle: tr('3A–3C · Escales i CIF', '3A–3C · Escalas y CIF'),
+      badgeText: ev.npq.percent !== null ? `${ev.npq.percent}%` : undefined,
       suggestedDot: ev.npq.directSr || ev.npq.breaksLowComplexity,
     },
     {
       tier: 4,
-      title: tr('Pla i PDF', 'Plan y PDF'),
-      subtitle: tr('4A–4B · S02–S07 i seguretat', '4A–4B · S02–S07 y seguridad'),
-      badgeText: activeSession.session_code,
+      title: tr('Pla / PDF', 'Plan / PDF'),
+      subtitle: tr('4A–4B · Exercicis i seguretat', '4A–4B · Ejercicios y seguridad'),
+      badgeText: state.selectedSessionId || ev.recommendedSessionId ? activeSession.session_code : undefined,
     },
   ];
 
@@ -1044,23 +1160,29 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
               verdictTitle={tr(ev.titleCa, ev.titleEs)}
               verdictColor={visuals.color}
               resolvedDestination={tr(ev.imagingAdvice.labelCa, ev.imagingAdvice.labelEs)}
-              scoreBand={`T3: ${ev.taula3.total}/19`}
-              cimLabel={`${state.cim10} · NPTF ${ev.nptfGrade}`}
+              scoreBand={ev.taula3.total !== null ? `T3: ${ev.taula3.total}/19` : tr('Sense estratificar', 'Sin estratificar')}
+              cimLabel={state.cim10 ? `${state.cim10}${ev.nptfGrade ? ` · NPTF ${ev.nptfGrade}` : ''}` : tr('CIM-10 pendent', 'CIM-10 pendiente')}
               onJumpToCim={() => jumpTo(3, 'cerv_3b')}
-              trajectory={{
-                code: ev.apPattern,
-                badge: `${tr('Quadre', 'Cuadro')} ${ev.apPattern}`,
-                label: tr(ev.painMechanism, ev.painMechanism),
-                tone: ev.blockedImmediately ? 'red' : ev.destination === 'FISIOAPIC' ? 'green' : 'amber',
-              }}
+              trajectory={
+                ev.apPattern
+                  ? {
+                      code: ev.apPattern,
+                      badge: `${tr('Quadre', 'Cuadro')} ${ev.apPattern}`,
+                      label: ev.painMechanism ?? '',
+                      tone: ev.blockedImmediately ? 'red' : ev.destination === 'FISIOAPIC' ? 'green' : 'amber',
+                    }
+                  : null
+              }
               extraBadge={
-                ev.manipulationContraindicated
-                  ? { label: tr('NO HVLA', 'NO HVLA'), color: '#DC2626' }
-                  : ev.activeRadiculopathy
-                    ? { label: 'Thoomes', color: '#0D9488' }
-                    : state.cervicogenicDizzinessActive
-                      ? { label: 'VOR x1/x2', color: '#2563EB' }
-                      : null
+                ev.cookMyelopathy.highSuspicion
+                  ? { label: `Cook ${ev.cookMyelopathy.count}/5`, color: '#DC2626' }
+                  : ev.manipulationContraindicated
+                    ? { label: tr('NO HVLA', 'NO HVLA'), color: '#DC2626' }
+                    : ev.activeRadiculopathy
+                      ? { label: 'Thoomes', color: '#0D9488' }
+                      : state.cervicogenicDizzinessActive
+                        ? { label: 'VOR x1/x2', color: '#2563EB' }
+                        : null
               }
               groupInclusionSummary={{
                 compatibleCount: passCount,
@@ -1147,26 +1269,96 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_1a"
                   code="1A"
-                  title={tr(
-                    'Perfil, situació laboral / IT, evolució, trauma S13.4 i EVA',
-                    'Perfil, situación laboral / IT, evolución, trauma S13.4 y EVA'
-                  )}
-                  subtitle={tr(
-                    'Edat, sexe, costat, IT, inici/mecanisme, comportament nocturn, EVA i irritabilitat.',
-                    'Edad, sexo, lado, IT, inicio/mecanismo, comportamiento nocturno, EVA e irritabilidad.'
-                  )}
+                  title={tr('Perfil, evolució i EVA', 'Perfil, evolución y EVA')}
+                  subtitle={tr('Evolució, perfil, mecanisme i EVA 0–10.', 'Evolución, perfil, mecanismo y EVA 0–10.')}
                   isOpen={openSection === 'cerv_1a'}
                   onToggle={() => toggleSection('cerv_1a')}
-                  status={state.traumaS134 || state.eva > 6 ? 'warn' : 'ok'}
+                  status={s1aStatus}
                   badges={[
-                    ...(state.age ? [`${state.age} ${tr('anys', 'años')}`] : []),
-                    `${state.durationWeeks} ${tr('setm.', 'sem')}`,
-                    `EVA ${state.eva}/10`,
+                    ...(state.age !== null ? [`${state.age} ${tr('anys', 'años')}`] : []),
+                    ...(state.durationWeeks !== null ? [`${state.durationWeeks} ${tr('setm.', 'sem')}`] : []),
+                    ...(state.eva !== null ? [`EVA ${state.eva}/10`] : []),
                     ...(state.traumaS134 ? ['S13.4'] : []),
                   ]}
                   helpTip={help('section_1a')}
                 >
-                  <div className="space-y-3 text-xs">
+                  <div className="space-y-3.5 text-xs">
+                    {/* Fila 1: A - Temps d'evolució | A - Inici i mecanisme */}
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="text-xs font-semibold text-slate-700">
+                        <label className="block">
+                          {tr("A - Temps d'evolució", 'A - Tiempo de evolución')}
+                          <div className="mt-1 flex items-center gap-2">
+                            <select
+                              value={
+                                state.durationWeeks === null
+                                  ? ''
+                                  : state.durationWeeks < 6
+                                    ? 'acute'
+                                    : state.durationWeeks <= 12
+                                      ? 'subacute'
+                                      : 'chronic'
+                              }
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setState((st) => ({
+                                  ...st,
+                                  durationWeeks: v === '' ? null : v === 'acute' ? 3 : v === 'subacute' ? 8 : 16,
+                                }));
+                              }}
+                              className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold focus:border-[#0066A1] focus:outline-none"
+                            >
+                              <option value="">{tr('No especificat', 'No especificado')}</option>
+                              <option value="acute">{tr('Agut (< 6 setmanes)', 'Agudo (< 6 semanas)')}</option>
+                              <option value="subacute">{tr('Subagut (6–12 setmanes)', 'Subagudo (6–12 semanas)')}</option>
+                              <option value="chronic">{tr('Crònic (> 12 setmanes)', 'Crónico (> 12 semanas)')}</option>
+                            </select>
+                            <input
+                              type="number"
+                              min={0}
+                              max={260}
+                              value={state.durationWeeks ?? ''}
+                              placeholder={tr('setm.', 'sem')}
+                              aria-label={tr('Setmanes exactes', 'Semanas exactas')}
+                              onChange={(e) =>
+                                setState((st) => ({
+                                  ...st,
+                                  durationWeeks: e.target.value === '' ? null : Math.max(0, Number(e.target.value) || 0),
+                                }))
+                              }
+                              className="w-20 shrink-0 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
+                            />
+                          </div>
+                        </label>
+                      </div>
+                      <label className="text-xs font-semibold text-slate-700">
+                        {tr('A - Inici i mecanisme', 'A - Inicio y mecanismo')}
+                        <select
+                          value={state.onsetMechanism ?? (state.traumaS134 ? 'trauma' : '')}
+                          onChange={(e) => {
+                            const val = e.target.value as NonNullable<CervicalState['onsetMechanism']>;
+                            setState((st) => ({
+                              ...st,
+                              onsetMechanism: val,
+                              ...(val === 'trauma'
+                                ? { traumaS134: true, cim10: 'S13.4' }
+                                : val !== '' && st.traumaS134
+                                  ? { traumaS134: false, cim10: st.cim10 === 'S13.4' ? 'M54.2' : st.cim10 }
+                                  : {}),
+                            }));
+                          }}
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
+                        >
+                          <option value="">{tr('No especificat', 'No especificado')}</option>
+                          <option value="insidious">{tr('Insidiós / sense causa clara', 'Insidioso / sin causa clara')}</option>
+                          <option value="overload">{tr('Sobrecàrrega / postural', 'Sobrecarga / postural')}</option>
+                          <option value="sudden">{tr('Moviment brusc / gir', 'Movimiento brusco / giro')}</option>
+                          <option value="trauma">{tr('Traumatisme / fuetada (S13.4)', 'Traumatismo / latigazo (S13.4)')}</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    {/* Fila 2: Edat | Sexe | Situació laboral / IT | Recurrència (12m) */}
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                       <div className="text-xs font-semibold text-slate-700">
                         <label className="block">
@@ -1182,7 +1374,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                               const nextAge = raw === '' ? null : Math.max(0, Math.min(120, Number(raw)));
                               setState((st) => ({ ...st, age: nextAge }));
                             }}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
                           />
                         </label>
                         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -1209,28 +1401,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                           onChange={(e) =>
                             setState((st) => ({ ...st, sex: e.target.value as CervicalState['sex'] }))
                           }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
                         >
-                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
+                          <option value="">{tr('No especificat', 'No especificado')}</option>
                           <option value="female">{tr('Dona', 'Mujer')}</option>
                           <option value="male">{tr('Home', 'Hombre')}</option>
                           <option value="other">{tr('Altre / No especificat', 'Otro / No especificado')}</option>
-                        </select>
-                      </label>
-                      <label className="text-xs font-semibold text-slate-700">
-                        {tr('Costat afectat', 'Lado afectado')}
-                        <select
-                          value={state.affectedSide ?? ''}
-                          onChange={(e) =>
-                            setState((st) => ({ ...st, affectedSide: e.target.value as CervicalState['affectedSide'] }))
-                          }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
-                          <option value="central">{tr('Axial / Central', 'Axial / Central')}</option>
-                          <option value="right">{tr('Dret', 'Derecho')}</option>
-                          <option value="left">{tr('Esquerre', 'Izquierdo')}</option>
-                          <option value="bilateral">{tr('Bilateral', 'Bilateral')}</option>
                         </select>
                       </label>
                       <label className="text-xs font-semibold text-slate-700">
@@ -1238,108 +1414,66 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <select
                           value={workStatus}
                           onChange={(e) => {
-                            const val = e.target.value;
-                            setWorkStatus(val);
-                            setState((st) => ({ ...st, activeIt: val === 'active_it' }));
+                            const val = e.target.value as CervicalState['workStatus'];
+                            setWorkStatus(val ?? '');
+                            setState((st) => ({ ...st, workStatus: val, activeIt: val === 'active_it' }));
                           }}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
                         >
+                          <option value="">{tr('No valorada', 'No valorada')}</option>
                           <option value="active_no_it">{tr('Actiu sense IT', 'Activo sin IT')}</option>
                           <option value="active_it">{tr('En IT per dolor cervical', 'En IT por dolor cervical')}</option>
                           <option value="retired_other">{tr('Jubilat / altres', 'Jubilado / otros')}</option>
                         </select>
                       </label>
-                    </div>
-
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      <div className="text-xs font-semibold text-slate-700">
-                        <label className="block">
-                          {tr('Evolució (setmanes)', 'Evolución (semanas)')}
-                          <input
-                            type="number"
-                            min={0}
-                            max={260}
-                            value={state.durationWeeks}
-                            onChange={(e) => setState((st) => ({ ...st, durationWeeks: Math.max(0, Number(e.target.value) || 0) }))}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                          />
-                        </label>
-                        <div className="mt-1.5 flex flex-wrap gap-1">
-                          {([
-                            [3, '<6 s'],
-                            [8, '6–12 s'],
-                            [16, '>12 s'],
-                          ] as const).map(([wk, lbl]) => (
-                            <button
-                              key={wk}
-                              type="button"
-                              onClick={() => setState((st) => ({ ...st, durationWeeks: wk }))}
-                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold transition ${
-                                state.durationWeeks === wk
-                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
-                                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#0066A1]/40'
-                              }`}
-                            >
-                              {lbl}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
                       <label className="text-xs font-semibold text-slate-700">
-                        {tr('Recurrència 12 m (episodis/any)', 'Recurrencia 12 m (episodios/año)')}
+                        {tr('Recurrència (12m)', 'Recurrencia (12m)')}
                         <input
                           type="number"
                           min={1}
                           max={20}
-                          value={state.episodesPerYear}
-                          onChange={(e) => setState((st) => ({ ...st, episodesPerYear: Math.max(1, Number(e.target.value) || 1) }))}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                        />
-                      </label>
-                      <label className="text-xs font-semibold text-slate-700">
-                        {tr('Inici i mecanisme', 'Inicio y mecanismo')}
-                        <select
-                          value={state.onsetMechanism ?? (state.traumaS134 ? 'trauma' : '')}
-                          onChange={(e) => {
-                            const val = e.target.value as NonNullable<CervicalState['onsetMechanism']>;
+                          value={state.episodesPerYear ?? ''}
+                          placeholder="—"
+                          onChange={(e) =>
                             setState((st) => ({
                               ...st,
-                              onsetMechanism: val,
-                              ...(val === 'trauma'
-                                ? { traumaS134: true, cim10: 'S13.4' }
-                                : val !== '' && st.traumaS134
-                                  ? { traumaS134: false, cim10: st.cim10 === 'S13.4' ? 'M54.2' : st.cim10 }
-                                  : {}),
-                            }));
-                          }}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
-                          <option value="insidious">{tr('Insidiós / sense causa clara', 'Insidioso / sin causa clara')}</option>
-                          <option value="overload">{tr('Sobrecàrrega / postural', 'Sobrecarga / postural')}</option>
-                          <option value="sudden">{tr('Moviment brusc / gir', 'Movimiento brusco / giro')}</option>
-                          <option value="trauma">{tr('Traumatisme / fuetada (S13.4)', 'Traumatismo / latigazo (S13.4)')}</option>
-                        </select>
-                      </label>
-                      <label className="text-xs font-semibold text-slate-700">
-                        {tr('Comportament nocturn', 'Comportamiento nocturno')}
-                        <select
-                          value={state.nightBehavior ?? ''}
-                          onChange={(e) =>
-                            setState((st) => ({ ...st, nightBehavior: e.target.value as CervicalState['nightBehavior'] }))
+                              episodesPerYear: e.target.value === '' ? null : Math.max(1, Number(e.target.value) || 1),
+                            }))
                           }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                        >
-                          <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
-                          <option value="no_night">{tr('No molesta a la nit', 'No molesta por la noche')}</option>
-                          <option value="positional">{tr('Dolor en girar-se / postural', 'Dolor al girarse / postural')}</option>
-                          <option value="second_half">{tr('Desperta 2a meitat de nit (inflam.)', 'Despierta 2.ª mitad de noche (inflam.)')}</option>
-                          <option value="constant">{tr('Dolor nocturn constant / no calma', 'Dolor nocturno constante / no calma')}</option>
-                        </select>
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
+                        />
                       </label>
                     </div>
 
-                    <div className="grid gap-3 lg:grid-cols-2">
+                    {state.age != null && state.age > 45 && (
+                      <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBDCEB] bg-[#E6F2FA] px-3 py-1.5 text-[11px] font-semibold text-[#003B5C]">
+                        <span>
+                          {tr(
+                            'Edat > 45 anys (ít. informatiu Cook mielopatia: 1/5 — no genera alerta aïllada).',
+                            'Edad > 45 años (ítem informativo Cook mielopatía: 1/5 — no genera alerta aislada).'
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Fila 3: Extras regionales */}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <label className="text-xs font-semibold text-slate-700">
+                        {tr('Costat afectat', 'Lado afectado')}
+                        <select
+                          value={state.affectedSide ?? ''}
+                          onChange={(e) =>
+                            setState((st) => ({ ...st, affectedSide: e.target.value as CervicalState['affectedSide'] }))
+                          }
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
+                        >
+                          <option value="">{tr('No especificat', 'No especificado')}</option>
+                          <option value="central">{tr('Axial / Central', 'Axial / Central')}</option>
+                          <option value="right">{tr('Dret', 'Derecho')}</option>
+                          <option value="left">{tr('Esquerre', 'Izquierdo')}</option>
+                          <option value="bilateral">{tr('Bilateral', 'Bilateral')}</option>
+                        </select>
+                      </label>
                       <label className="text-xs font-semibold text-slate-700">
                         {tr('Localització predominant', 'Localización predominante')}
                         <select
@@ -1351,77 +1485,71 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                               radiatingPain: e.target.value === 'radicular_arm' || st.radiatingPain,
                             }))
                           }
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
                         >
+                          <option value="">{tr('No especificada', 'No especificada')}</option>
                           <option value="axial">{tr('Axial cervical', 'Axial cervical')}</option>
                           <option value="scapular">{tr('Escapular / dorsal alta', 'Escapular / dorsal alta')}</option>
                           <option value="radicular_arm">{tr('Irradiat a braç / EESS', 'Irradiado a brazo / EESS')}</option>
                           <option value="cervicogenic_headache">{tr('Cefalea cervicogènica (C2–C3)', 'Cefalea cervicogénica (C2–C3)')}</option>
                         </select>
                       </label>
-
-                      {/* Tarjeta EVA con Netejar EVA */}
-                      <div className="rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 font-extrabold text-[#003B5C]">
-                            <span>EVA {tr('basal', 'basal')}: {state.eva}/10</span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                state.eva >= 7
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : state.eva >= 4
-                                    ? 'bg-amber-100 text-amber-900'
-                                    : state.eva >= 1
-                                      ? 'bg-emerald-100 text-emerald-800'
-                                      : 'bg-slate-200 text-slate-700'
-                              }`}
-                            >
-                              {state.eva === 0
-                                ? tr('Sense dolor', 'Sin dolor')
-                                : state.eva <= 3
-                                  ? tr('Lleu (1–3)', 'Leve (1–3)')
-                                  : state.eva <= 6
-                                    ? tr('Moderat (4–6)', 'Moderado (4–6)')
-                                    : tr('Greu (≥ 7)', 'Grave (≥ 7)')}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setState((st) => ({ ...st, eva: 0 }))}
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10.5px] font-bold text-slate-600 hover:bg-slate-100"
-                          >
-                            {tr('Netejar EVA', 'Limpiar EVA')}
-                          </button>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={10}
-                          value={state.eva}
-                          onChange={(e) => setState((st) => ({ ...st, eva: Number(e.target.value) }))}
-                          className="clinical-slider mt-2 w-full"
-                        />
-                        <div className="mt-1 flex justify-between text-[10px] font-semibold text-slate-400">
-                          <span>0</span>
-                          <span>3</span>
-                          <span>6</span>
-                          <span>10</span>
-                        </div>
+                      <label className="text-xs font-semibold text-slate-700">
+                        {tr('Comportament nocturn', 'Comportamiento nocturno')}
+                        <select
+                          value={state.nightBehavior ?? ''}
+                          onChange={(e) =>
+                            setState((st) => ({ ...st, nightBehavior: e.target.value as CervicalState['nightBehavior'] }))
+                          }
+                          className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs focus:border-[#0066A1] focus:outline-none"
+                        >
+                          <option value="">{tr('No valorat', 'No valorado')}</option>
+                          <option value="no_night">{tr('No molesta a la nit', 'No molesta por la noche')}</option>
+                          <option value="positional">{tr('Dolor en girar-se / postural', 'Dolor al girarse / postural')}</option>
+                          <option value="second_half">{tr('Desperta 2a meitat de nit (inflam.)', 'Despierta 2.ª mitad de noche (inflam.)')}</option>
+                          <option value="constant">{tr('Dolor nocturn constant / no calma', 'Dolor nocturno constante / no calma')}</option>
+                        </select>
+                      </label>
+                      <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-950">
+                        <label className="flex flex-1 cursor-pointer items-start gap-2">
+                          <input
+                            type="checkbox"
+                            checked={state.traumaS134}
+                            onChange={(e) =>
+                              setState((st) => ({
+                                ...st,
+                                traumaS134: e.target.checked,
+                                onsetMechanism: e.target.checked ? 'trauma' : st.onsetMechanism === 'trauma' ? '' : st.onsetMechanism,
+                                cim10: e.target.checked ? 'S13.4' : st.cim10 === 'S13.4' ? '' : st.cim10,
+                              }))
+                            }
+                            className="mt-0.5"
+                          />
+                          <span className="font-semibold">{tr('Trauma / fuetada (S13.4)', 'Trauma / latigazo (S13.4)')}</span>
+                        </label>
+                        {help('trauma_s134')}
                       </div>
                     </div>
 
-                    {/* Banner de irritabilidad */}
+                    <EvaSliderCard
+                      value={state.eva}
+                      onChange={(val) => setState((st) => ({ ...st, eva: val, evaAssessed: val !== null }))}
+                      testId="cerv-eva-slider"
+                    />
+
                     <div
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                        state.highIrritability || state.eva >= 7
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                        state.highIrritability || (state.eva !== null && state.eva >= 7)
                           ? 'border-amber-300 bg-amber-50 text-amber-950'
-                          : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                          : state.eva === null && state.highIrritability === null
+                            ? 'border-[#CBDCEB] bg-[#F8FBFE] text-[#003B5C]'
+                            : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                       }`}
                     >
                       <label className="flex cursor-pointer items-center gap-2 font-bold">
                         <input
                           type="checkbox"
-                          checked={state.highIrritability}
+                          checked={state.highIrritability === true}
                           onChange={(e) => setState((st) => ({ ...st, highIrritability: e.target.checked }))}
                         />
                         <span>
@@ -1431,31 +1559,13 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                           )}
                         </span>
                       </label>
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase">
-                        {state.highIrritability || state.eva >= 7
+                      <span className="rounded-full border border-current/20 bg-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase">
+                        {state.highIrritability || (state.eva !== null && state.eva >= 7)
                           ? tr('Irritabilitat ALTA', 'Irritabilidad ALTA')
-                          : tr('Irritabilitat MODERADA–BAIXA', 'Irritabilidad MODERADA–BAJA')}
+                          : state.eva === null && state.highIrritability === null
+                            ? tr('Pendent de valorar', 'Pendiente de valorar')
+                            : tr('Irritabilitat MODERADA–BAIXA', 'Irritabilidad MODERADA–BAJA')}
                       </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-                      <label className="flex flex-1 items-start gap-2">
-                        <input
-                          type="checkbox"
-                          checked={state.traumaS134}
-                          onChange={(e) =>
-                            setState((st) => ({
-                              ...st,
-                              traumaS134: e.target.checked,
-                              onsetMechanism: e.target.checked ? 'trauma' : st.onsetMechanism === 'trauma' ? '' : st.onsetMechanism,
-                              cim10: e.target.checked ? 'S13.4' : st.cim10 === 'S13.4' ? 'M54.2' : st.cim10,
-                            }))
-                          }
-                          className="mt-0.5"
-                        />
-                        <span>{tr(cervicalSchema.filter_0.trauma_exclusion.label_ca, cervicalSchema.filter_0.trauma_exclusion.label_es)}</span>
-                      </label>
-                      {help('trauma_s134')}
                     </div>
                   </div>
                 </SectionAccordion>
@@ -1463,14 +1573,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_1b"
                   code="1B"
-                  title={tr(
-                    'Seguretat Filtre 0 — Red Flags, 5D-3N (VBI), mielopatia i C0–C2',
-                    'Seguridad Filtro 0 — Red Flags, 5D-3N (VBI), mielopatía y C0–C2'
-                  )}
-                  subtitle={tr(
-                    'Bloqueig immediat abans de puntuar o mobilitzar. Manipulació contraindicada si positiu.',
-                    'Bloqueo inmediato antes de puntuar o movilizar. Manipulación contraindicada si positivo.'
-                  )}
+                  title={tr('Banderes vermelles', 'Banderas rojas')}
+                  subtitle={tr('Descartar senyals d’alarma abans de continuar.', 'Descartar señales de alarma antes de continuar.')}
                   isOpen={openSection === 'cerv_1b'}
                   onToggle={() => toggleSection('cerv_1b')}
                   status={s1bStatus}
@@ -1497,13 +1601,21 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       (k) => state.systemicRedFlags[k]
                     ).length;
                     const vbiCount = Object.values(state.vbi5d3n).filter(Boolean).length;
-                    const myeloCount = (['acuteOnsetOrSphincter', 'subacuteSymptomsOrSigns'] as const).filter(
-                      (k) => state.myelopathy[k]
-                    ).length;
+                    const cookRes = ev.cookMyelopathy;
+                    const myeloClinicalCount =
+                      (state.myelopathy.acuteOnsetOrSphincter ? 1 : 0) +
+                      (state.myelopathy.subacuteSymptomsOrSigns ? 1 : 0) +
+                      (state.myelopathy.fineMotorClumsiness ? 1 : 0) +
+                      (state.myelopathy.gaitDeviation ? 1 : 0) +
+                      (state.myelopathy.hoffman ? 1 : 0) +
+                      (state.myelopathy.invertedSupinatorSign ? 1 : 0) +
+                      (state.myelopathy.babinski ? 1 : 0) +
+                      (state.myelopathy.ankleClonus ? 1 : 0) +
+                      (state.myelopathy.lhermitte ? 1 : 0);
                     const c0c2Count = Object.values(state.upperInstability).filter(Boolean).length;
                     const sysOpen = sysCount > 0 || openRfGroup === 'sys';
                     const vbiOpen = vbiCount > 0 || openRfGroup === 'vbi';
-                    const myeloOpen = myeloCount > 0 || openRfGroup === 'myelo';
+                    const myeloOpen = myeloClinicalCount > 0 || openRfGroup === 'myelo';
                     const c0c2Open = c0c2Count > 0 || openRfGroup === 'c0c2';
 
                     return (
@@ -1730,11 +1842,15 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                             )}
                           </div>
 
-                          {/* Bloque 3: Mielopatía */}
+                          {/* Bloque 3: Mielopatía + Clúster de Cook (5 ítems, Cook et al. 2010) */}
                           <div
                             data-rf-group="cerv_myelo"
                             className={`overflow-hidden rounded-xl border bg-white transition-colors ${
-                              myeloCount > 0 ? 'border-red-300 shadow-2xs' : 'border-amber-200'
+                              cookRes.highSuspicion || state.myelopathy.acuteOnsetOrSphincter
+                                ? 'border-red-400 shadow-2xs'
+                                : myeloClinicalCount > 0
+                                  ? 'border-amber-400 shadow-2xs'
+                                  : 'border-amber-200'
                             }`}
                           >
                             <div
@@ -1754,16 +1870,24 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                   }}
                                   className="cursor-pointer rounded text-left text-xs font-extrabold text-amber-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0066A1]"
                                 >
-                                  {tr('Mielopatia cervical (via llarga)', 'Mielopatía cervical (vía larga)')}
+                                  {tr('Mielopatia cervical (Clúster de Cook 5 ítems + signes)', 'Mielopatía cervical (Clúster de Cook 5 ítems + signos)')}
                                 </button>
                                 {help('myelopathy')}
-                                {myeloCount > 0 ? (
+                                <span
+                                  data-testid="cook-myelopathy-badge"
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                    cookRes.highSuspicion || state.myelopathy.acuteOnsetOrSphincter
+                                      ? 'bg-[#DC2626] text-white'
+                                      : cookRes.count === 2
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  Cook mielopatia: {cookRes.count}/5
+                                </span>
+                                {myeloClinicalCount > 0 && (
                                   <span className="rounded-full bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                                    {myeloCount} {tr('marcada(es)', 'marcada(s)')}
-                                  </span>
-                                ) : (
-                                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                                    2 ítems
+                                    {myeloClinicalCount} {tr('signe(s)', 'signo(s)')}
                                   </span>
                                 )}
                               </div>
@@ -1773,37 +1897,173 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                               />
                             </div>
                             {myeloOpen && (
-                              <div className="space-y-2 border-t border-slate-100 bg-[#F8FAFC]/60 p-3">
-                                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 font-semibold text-rose-800">
-                                  <input
-                                    type="checkbox"
-                                    checked={state.myelopathy.acuteOnsetOrSphincter}
-                                    onChange={(e) => {
-                                      setFilter0ReviewedNormal(false);
-                                      setState((s) => ({
-                                        ...s,
-                                        myelopathy: { ...s.myelopathy, acuteOnsetOrSphincter: e.target.checked },
-                                      }));
-                                    }}
-                                    className="mt-0.5 h-4 w-4 accent-[#DC2626]"
-                                  />
-                                  <span>{tr('Aparició aguda / esfínters (Urgències)', 'Aparición aguda / esfínteres (Urgencias)')}</span>
-                                </label>
-                                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={state.myelopathy.subacuteSymptomsOrSigns}
-                                    onChange={(e) => {
-                                      setFilter0ReviewedNormal(false);
-                                      setState((s) => ({
-                                        ...s,
-                                        myelopathy: { ...s.myelopathy, subacuteSymptomsOrSigns: e.target.checked },
-                                      }));
-                                    }}
-                                    className="mt-0.5 h-4 w-4 accent-[#DC2626]"
-                                  />
-                                  <span>{tr('Subaguda / torpesa fina / cotó (COT Pref.)', 'Subaguda / torpeza fina / algodón (COT Pref.)')}</span>
-                                </label>
+                              <div className="space-y-2.5 border-t border-slate-100 bg-[#F8FAFC]/60 p-3">
+                                <div className="rounded-xl border border-[#CBDCEB] bg-white p-2.5">
+                                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                    <span className="font-extrabold text-[#003B5C]">
+                                      {tr('Clúster de Cook (2010) — 5 ítems', 'Clúster de Cook (2010) — 5 ítems')}
+                                    </span>
+                                    <span
+                                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                        cookRes.highSuspicion
+                                          ? 'bg-rose-100 text-rose-800'
+                                          : cookRes.count === 2
+                                            ? 'bg-amber-100 text-amber-900'
+                                            : 'bg-emerald-50 text-emerald-800'
+                                      }`}
+                                    >
+                                      {cookRes.highSuspicion
+                                        ? tr('Alta sospita (≥3/5 → COT Pref. / Urg.)', 'Alta sospecha (≥3/5 → COT Pref. / Urg.)')
+                                        : cookRes.count === 2
+                                          ? tr('Sospita intermèdia (2/5 · valorar RM)', 'Sospecha intermedia (2/5 · valorar RM)')
+                                          : tr('Baixa probabilitat (≤1/5 · no alerta sol)', 'Baja probabilidad (≤1/5 · no alerta solo)')}
+                                    </span>
+                                  </div>
+                                  <div className="grid gap-1.5 sm:grid-cols-2">
+                                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-[#F8FBFE] px-2.5 py-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={state.myelopathy.gaitDeviation === true}
+                                        onChange={(e) => {
+                                          setFilter0ReviewedNormal(false);
+                                          setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, gaitDeviation: e.target.checked } }));
+                                        }}
+                                        className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                      />
+                                      <span>{tr('1. Alteració de la marxa (atàxia / inestabilitat)', '1. Alteración de la marcha (ataxia / inestabilidad)')}</span>
+                                    </label>
+                                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-[#F8FBFE] px-2.5 py-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={state.myelopathy.hoffman}
+                                        onChange={(e) => {
+                                          setFilter0ReviewedNormal(false);
+                                          setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, hoffman: e.target.checked } }));
+                                        }}
+                                        className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                      />
+                                      <span>2. Hoffman (+)</span>
+                                    </label>
+                                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-[#F8FBFE] px-2.5 py-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={state.myelopathy.invertedSupinatorSign === true}
+                                        onChange={(e) => {
+                                          setFilter0ReviewedNormal(false);
+                                          setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, invertedSupinatorSign: e.target.checked } }));
+                                        }}
+                                        className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                      />
+                                      <span>{tr('3. Reflex supinador invertit (+)', '3. Reflejo supinador invertido (+)')}</span>
+                                    </label>
+                                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-[#F8FBFE] px-2.5 py-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={state.myelopathy.babinski}
+                                        onChange={(e) => {
+                                          setFilter0ReviewedNormal(false);
+                                          setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, babinski: e.target.checked } }));
+                                        }}
+                                        className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                      />
+                                      <span>4. Babinski (+)</span>
+                                    </label>
+                                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[#CBDCEB] bg-[#E6F2FA]/60 px-2.5 py-2 sm:col-span-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={cookRes.ageGt45Effective}
+                                        onChange={(e) =>
+                                          setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, ageGt45: e.target.checked } }))
+                                        }
+                                        className="mt-0.5 h-4 w-4 accent-[#0066A1]"
+                                      />
+                                      <span>
+                                        {tr(
+                                          '5. Edat > 45 anys (auto-marcat informatiu si edat > 45 · MAI alerta aïllat 1/5)',
+                                          '5. Edad > 45 años (auto-marcado informativo si edad > 45 · NUNCA alerta aislado 1/5)'
+                                        )}
+                                      </span>
+                                    </label>
+                                  </div>
+                                </div>
+
+                                <div className="grid gap-1.5 sm:grid-cols-2">
+                                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 font-semibold text-rose-800 sm:col-span-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.myelopathy.acuteOnsetOrSphincter}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({
+                                          ...s,
+                                          myelopathy: { ...s.myelopathy, acuteOnsetOrSphincter: e.target.checked },
+                                        }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{tr('Aparició aguda / alteració esfínters (Urgències)', 'Aparición aguda / alteración esfínteres (Urgencias)')}</span>
+                                  </label>
+                                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.myelopathy.subacuteSymptomsOrSigns}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({
+                                          ...s,
+                                          myelopathy: { ...s.myelopathy, subacuteSymptomsOrSigns: e.target.checked },
+                                        }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{tr('Subaguda / sensació cotó (COT Pref.)', 'Subaguda / sensación algodón (COT Pref.)')}</span>
+                                  </label>
+                                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.myelopathy.fineMotorClumsiness === true}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({
+                                          ...s,
+                                          myelopathy: { ...s.myelopathy, fineMotorClumsiness: e.target.checked },
+                                        }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{tr('Torpesa manual fina (botons / escriptura)', 'Torpeza manual fina (botones / escritura)')}</span>
+                                  </label>
+                                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.myelopathy.ankleClonus}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({
+                                          ...s,
+                                          myelopathy: { ...s.myelopathy, ankleClonus: e.target.checked },
+                                        }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>{tr('Clonus aquíl·lic (+)', 'Clonus aquíleo (+)')}</span>
+                                  </label>
+                                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state.myelopathy.lhermitte}
+                                      onChange={(e) => {
+                                        setFilter0ReviewedNormal(false);
+                                        setState((s) => ({
+                                          ...s,
+                                          myelopathy: { ...s.myelopathy, lhermitte: e.target.checked },
+                                        }));
+                                      }}
+                                      className="mt-0.5 h-4 w-4 accent-[#DC2626]"
+                                    />
+                                    <span>Lhermitte (+)</span>
+                                  </label>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1888,23 +2148,17 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_1c"
                   code="1C"
-                  title={tr(
-                    'AROM cervical (< 60°) i cribratge ràpid neurològic / via llarga',
-                    'AROM cervical (< 60°) y cribado rápido neurológico / vía larga'
-                  )}
-                  subtitle={tr(
-                    'Rotació ipsilateral activa, MRC mínim C5–T1 i signes de 1a motoneurona.',
-                    'Rotación ipsilateral activa, MRC mínimo C5–T1 y signos de 1.ª motoneurona.'
-                  )}
+                  title={tr('Balanç Articular (BA / ROM) i Neurodinàmica', 'Balance Articular (BA / ROM) y Neurodinamia')}
+                  subtitle={tr('6 moviments actius, preferència direccional, ULTT1 i MRC.', '6 movimientos activos, preferencia direccional, ULTT1 y MRC.')}
                   isOpen={openSection === 'cerv_1c'}
                   onToggle={() => toggleSection('cerv_1c')}
                   status={s1cStatus}
                   badges={[
-                    `Rot. ${state.aromRotationIpsiDeg ?? 'NR'}°`,
-                    `MRC ${state.mrcMin}/5`,
+                    ...(state.aromRotationIpsiDeg !== null ? [`Rot. ${state.aromRotationIpsiDeg}°`] : []),
+                    ...(state.mrcMin !== null ? [`MRC ${state.mrcMin}/5`] : []),
                   ]}
                   helpTip={help('section_1c')}
-                  guideIds={[{ id: 'cerv_c5_t1', label: 'C5–T1' }]}
+                  guideIds={[{ id: 'cerv_c5_t1', label: 'C5–T1' }, { id: 'cerv_ultt1', label: 'ULTT1' }]}
                   onOpenGuide={openGuide}
                   normalAction={{
                     testId: 'normal-btn-cerv_1c',
@@ -1924,7 +2178,24 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       setState((s) => ({
                         ...s,
                         aromRotationIpsiDeg: 75,
-                        wainner: { ...s.wainner, rotIpsiLt60: false },
+                        rom: {
+                          flexionDeg: 50,
+                          extensionDeg: 60,
+                          sideBendRightDeg: 40,
+                          sideBendLeftDeg: 40,
+                          rotRightDeg: 75,
+                          rotLeftDeg: 75,
+                          flexionStatus: 'Normal',
+                          extensionStatus: 'Normal',
+                          sideBendRightStatus: 'Normal',
+                          sideBendLeftStatus: 'Normal',
+                          rotRightStatus: 'Normal',
+                          rotLeftStatus: 'Normal',
+                          chinTuckDirectional: 'no_effect',
+                          ultt1Right: false,
+                          ultt1Left: false,
+                        },
+                        wainner: { ...s.wainner, rotIpsiLt60: false, ultt1: false },
                         mrcMin: 5,
                         myelopathy: {
                           ...s.myelopathy,
@@ -1939,63 +2210,116 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   }}
                 >
                   {(() => {
+                    const filledRoms = [
+                      romObj.flexionDeg,
+                      romObj.extensionDeg,
+                      romObj.sideBendRightDeg,
+                      romObj.sideBendLeftDeg,
+                      romObj.rotRightDeg,
+                      romObj.rotLeftDeg,
+                    ].filter((v) => v !== null).length;
                     const longTractCount = (['hoffman', 'babinski', 'ankleClonus', 'lhermitte'] as const).filter(
                       (k) => state.myelopathy[k]
                     ).length;
+                    const romRows: Array<{
+                      degKey: 'flexionDeg' | 'extensionDeg' | 'sideBendRightDeg' | 'sideBendLeftDeg' | 'rotRightDeg' | 'rotLeftDeg';
+                      stKey: 'flexionStatus' | 'extensionStatus' | 'sideBendRightStatus' | 'sideBendLeftStatus' | 'rotRightStatus' | 'rotLeftStatus';
+                      label: string;
+                      norm: string;
+                    }> = [
+                      { degKey: 'flexionDeg', stKey: 'flexionStatus', label: tr('Flexió', 'Flexión'), norm: '45–50°' },
+                      { degKey: 'extensionDeg', stKey: 'extensionStatus', label: tr('Extensió', 'Extensión'), norm: '50–60°' },
+                      { degKey: 'sideBendRightDeg', stKey: 'sideBendRightStatus', label: tr('Inclinació dreta', 'Inclinación derecha'), norm: '40–45°' },
+                      { degKey: 'sideBendLeftDeg', stKey: 'sideBendLeftStatus', label: tr('Inclinació esquerra', 'Inclinación izquierda'), norm: '40–45°' },
+                      { degKey: 'rotRightDeg', stKey: 'rotRightStatus', label: tr('Rotació dreta (<60° Wainner)', 'Rotación derecha (<60° Wainner)'), norm: '70–80°' },
+                      { degKey: 'rotLeftDeg', stKey: 'rotLeftStatus', label: tr('Rotació esquerra (<60° Wainner)', 'Rotación izquierda (<60° Wainner)'), norm: '70–80°' },
+                    ];
                     return (
                       <div className="space-y-2.5 text-xs">
                         <SubAccordion
                           id="sub_cerv_1c_arom"
                           dataTestId="sub-cerv-1c-arom"
-                          title={tr('AROM cervical (< 60°) i força MRC mínima C5–T1', 'AROM cervical (< 60°) y fuerza MRC mínima C5–T1')}
-                          subtitle={tr('Rotació ipsilateral activa i força clau', 'Rotación ipsilateral activa y fuerza clave')}
-                          pill={`${state.aromRotationIpsiDeg ?? 'NR'}° · ${state.mrcMin}/5`}
+                          title={tr('Balanç Articular cervical complet (6 moviments)', 'Balance Articular cervical completo (6 movimientos)')}
+                          subtitle={tr('Graus (°) i qualitat del moviment. Auto-sincronitza Wainner (<60°).', 'Grados (°) y calidad del movimiento. Auto-sincroniza Wainner (<60°).')}
+                          pill={`${filledRoms}/6`}
                           isOpen={openSub === '1c_arom'}
                           onToggle={() => toggleSub('1c_arom')}
                           tone={
-                            state.mrcMin < 4
-                              ? 'critical'
-                              : state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60
-                                ? 'warning'
-                                : 'info'
+                            state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60
+                              ? 'warning'
+                              : filledRoms > 0
+                                ? 'info'
+                                : 'default'
                           }
                         >
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <label className="text-xs font-semibold text-slate-700">
-                              {tr('Rotació cervical ipsilateral activa (°)', 'Rotación cervical ipsilateral activa (°)')}
-                              <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                value={state.aromRotationIpsiDeg ?? ''}
+                          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {romRows.map((row) => (
+                              <div key={row.degKey} className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-2.5">
+                                <div className="mb-1 flex items-center justify-between gap-1 font-bold text-[#003B5C]">
+                                  <span>{row.label}</span>
+                                  <span className="text-[10px] font-normal text-slate-500">{row.norm}</span>
+                                </div>
+                                <div className="flex gap-1.5">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={120}
+                                    placeholder="—"
+                                    value={romObj[row.degKey] ?? ''}
+                                    onChange={(e) => {
+                                      const v = e.target.value === '' ? null : Math.max(0, Math.min(120, Number(e.target.value)));
+                                      updateRom({ [row.degKey]: v });
+                                    }}
+                                    className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                                  />
+                                  <select
+                                    value={romObj[row.stKey] ?? ''}
+                                    onChange={(e) => updateRom({ [row.stKey]: e.target.value as RomQuality })}
+                                    className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px]"
+                                  >
+                                    <option value="">{tr('No valorat', 'No valorado')}</option>
+                                    <option value="Normal">Normal</option>
+                                    <option value="Limitado">{tr('Limitat', 'Limitado')}</option>
+                                    <option value="Doloroso">{tr('Dolorós', 'Doloroso')}</option>
+                                  </select>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          {state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60 && (
+                            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-800">
+                              {tr('⚠ Rotació < 60°: punt positiu automàtic a Wainner.', '⚠ Rotación < 60°: punto positivo automático en Wainner.')}
+                            </div>
+                          )}
+                          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                            <label className="font-semibold text-slate-700">
+                              {tr('Chin tuck / retracció repetida (preferència direccional)', 'Chin tuck / retracción repetida (preferencia direccional)')}
+                              <select
+                                value={romObj.chinTuckDirectional ?? ''}
+                                onChange={(e) => updateRom({ chinTuckDirectional: e.target.value as CervicalRomInput['chinTuckDirectional'] })}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">{tr('No valorat', 'No valorado')}</option>
+                                <option value="centralization">{tr('Centralitza / alleuja', 'Centraliza / alivia')}</option>
+                                <option value="peripheralization">{tr('Periferalitza / empitjora', 'Periferaliza / empeora')}</option>
+                                <option value="no_effect">{tr('Sense efecte', 'Sin efecto')}</option>
+                                <option value="not_tested">{tr('No realitzat', 'No realizado')}</option>
+                              </select>
+                            </label>
+                            <label className="font-semibold text-slate-700">
+                              {tr('Força MRC mínima C5–T1 (0–5)', 'Fuerza MRC mínima C5–T1 (0–5)')}
+                              <select
+                                value={state.mrcMin ?? ''}
                                 onChange={(e) => {
-                                  const raw = e.target.value;
-                                  const deg = raw === '' ? null : Number(raw);
                                   setCerv1cOk(false);
                                   setState((s) => ({
                                     ...s,
-                                    aromRotationIpsiDeg: deg,
-                                    wainner: { ...s.wainner, rotIpsiLt60: deg !== null && deg < 60 },
+                                    mrcMin: e.target.value === '' ? null : (Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5),
                                   }));
                                 }}
-                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
-                              />
-                              {state.aromRotationIpsiDeg !== null && state.aromRotationIpsiDeg < 60 && (
-                                <span className="mt-1 block text-[11px] font-bold text-amber-700">
-                                  {tr('⚠ < 60°: punt positiu automàtic a Wainner.', '⚠ < 60°: punto positivo automático en Wainner.')}
-                                </span>
-                              )}
-                            </label>
-                            <label className="text-xs font-semibold text-slate-700">
-                              {tr('Força MRC mínima C5–T1 (0–5)', 'Fuerza MRC mínima C5–T1 (0–5)')}
-                              <select
-                                value={state.mrcMin}
-                                onChange={(e) => {
-                                  setCerv1cOk(false);
-                                  setState((s) => ({ ...s, mrcMin: Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5 }));
-                                }}
-                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
                               >
+                                <option value="">{tr('No valorat', 'No valorado')}</option>
                                 {[5, 4, 3, 2, 1, 0].map((v) => (
                                   <option key={v} value={v}>
                                     MRC {v}/5 {v < 4 ? tr('(→ COT Pref.)', '(→ COT Pref.)') : ''}
@@ -2003,6 +2327,40 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                 ))}
                               </select>
                             </label>
+                          </div>
+                        </SubAccordion>
+
+                        <SubAccordion
+                          id="sub_cerv_1c_ultt1"
+                          dataTestId="sub-cerv-1c-ultt1"
+                          title={tr('Neurodinàmia ULTT1 (nervi medià bilateral)', 'Neurodinamia ULTT1 (nervio mediano bilateral)')}
+                          subtitle={tr('Auto-sincronitza ítem ULTT1 del Clúster de Wainner', 'Auto-sincroniza ítem ULTT1 del Clúster de Wainner')}
+                          pill={`${(romObj.ultt1Right === true ? 1 : 0) + (romObj.ultt1Left === true ? 1 : 0)}/2`}
+                          isOpen={openSub === '1c_ultt1'}
+                          onToggle={() => toggleSub('1c_ultt1')}
+                          tone={romObj.ultt1Right === true || romObj.ultt1Left === true ? 'warning' : 'default'}
+                        >
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            {([
+                              ['ultt1Right', tr('ULTT1 Dret', 'ULTT1 Derecho')],
+                              ['ultt1Left', tr('ULTT1 Esquerre', 'ULTT1 Izquierdo')],
+                            ] as const).map(([key, label]) => (
+                              <label key={key} className="font-semibold text-slate-700">
+                                {label}
+                                <select
+                                  value={romObj[key] === null || romObj[key] === undefined ? '' : romObj[key] ? 'pos' : 'neg'}
+                                  onChange={(e) => {
+                                    const val = e.target.value === '' ? null : e.target.value === 'pos';
+                                    updateRom({ [key]: val });
+                                  }}
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                >
+                                  <option value="">{tr('No valorat', 'No valorado')}</option>
+                                  <option value="neg">{tr('Negatiu / simètric', 'Negativo / simétrico')}</option>
+                                  <option value="pos">{tr('Positiu (reprodueix símptomes)', 'Positivo (reproduce síntomas)')}</option>
+                                </select>
+                              </label>
+                            ))}
                           </div>
                         </SubAccordion>
 
@@ -2048,20 +2406,14 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_1d"
                   code="1D"
-                  title={tr(
-                    'Filtre CIF exprés (< 30 s) — Idoneïtat APiC vs. SR',
-                    'Filtro CIF exprés (< 30 s) — Idoneidad APiC vs. SR'
-                  )}
-                  subtitle={tr(
-                    'Gest-clau CIF, PEG-3, compromís actiu, tractaments previs, proves i trajectòria A–D.',
-                    'Gesto-clave CIF, PEG-3, compromiso activo, tratamientos previos, pruebas y trayectoria A–D.'
-                  )}
+                  title={tr('Filtre CIF exprés', 'Filtro CIF exprés')}
+                  subtitle={tr('6 passos ràpids (< 30 s).', '6 pasos rápidos (< 30 s).')}
                   isOpen={openSection === 'cerv_1d'}
                   onToggle={() => toggleSection('cerv_1d')}
                   status={s1dStatus}
                   badges={[
-                    state.floorTestAutonomous ? tr('Sòl OK', 'Suelo OK') : tr('No sòl', 'No suelo'),
-                    `B=${state.barthel}`,
+                    ...(state.floorTestAutonomous !== null ? [state.floorTestAutonomous ? tr('Sòl OK', 'Suelo OK') : tr('No sòl', 'No suelo')] : []),
+                    ...(state.barthel !== null ? [`B=${state.barthel}`] : []),
                     ev.npq.percent !== null ? `NPQ ${ev.npq.percent}%` : 'NPQ —',
                   ]}
                   helpTip={help('section_1d')}
@@ -2070,9 +2422,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                     <ExpressCifFilter1D
                       pathology="cervical"
                       gestureValue={state.floorTestAutonomous}
-                      onGestureChange={(val) =>
-                        setState((s) => ({ ...s, floorTestAutonomous: val === false ? false : true }))
-                      }
+                      onGestureChange={(val) => setState((s) => ({ ...s, floorTestAutonomous: val }))}
                       eva={state.eva}
                       peg3={
                         state.peg3PManual
@@ -2084,9 +2434,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         setState((s) => ({ ...s, peg3, peg3PManual }))
                       }
                       commitment={state.groupCommitment}
-                      onCommitmentChange={(val) =>
-                        setState((s) => ({ ...s, groupCommitment: val === false ? false : true }))
-                      }
+                      onCommitmentChange={(val) => setState((s) => ({ ...s, groupCommitment: val }))}
                       priorTreatments={state.priorTreatments ?? []}
                       onPriorTreatmentsChange={(priorTreatments) =>
                         setState((s) => ({ ...s, priorTreatments }))
@@ -2104,7 +2452,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         setState((s) => ({ ...s, diagnosticNote }))
                       }
                       trajectoryOverride={state.trajectoryOverride ?? ''}
-                      autoTrajectoryLabel={`${tr('Quadre', 'Cuadro')} ${ev.apPattern}`}
+                      autoTrajectoryLabel={ev.apPattern ? `${tr('Quadre', 'Cuadro')} ${ev.apPattern}` : tr('Pendent', 'Pendiente')}
                       onTrajectoryOverrideChange={(trajectoryOverride) =>
                         setState((s) => ({
                           ...s,
@@ -2122,8 +2470,9 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                           type="number"
                           min={0}
                           max={100}
-                          value={state.barthel}
-                          onChange={(e) => setState((s) => ({ ...s, barthel: Number(e.target.value) || 0 }))}
+                          value={state.barthel ?? ''}
+                          placeholder="—"
+                          onChange={(e) => setState((s) => ({ ...s, barthel: e.target.value === '' ? null : Number(e.target.value) || 0 }))}
                           className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
                         />
                       </label>
@@ -2177,8 +2526,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       {help('taula3_golden_rule')}
                       <span>
                         {tr(
-                          `Taula 3 actual: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? 'Baixa complexitat' : 'Mitjana-Alta'}).`,
-                          `Tabla 3 actual: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? 'Baja complejidad' : 'Media-Alta'}).`
+                          ev.taula3.total !== null ? `Taula 3 actual: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? 'Baixa complexitat' : 'Mitjana-Alta'}).` : 'Taula 3: pendent de completar els 6 ítems.',
+                          ev.taula3.total !== null ? `Tabla 3 actual: ${ev.taula3.total}/19 pts (${ev.taula3.band === 'LOW' ? 'Baja complejidad' : 'Media-Alta'}).` : 'Tabla 3: pendiente de completar los 6 ítems.'
                         )}
                       </span>
                     </div>
@@ -2193,18 +2542,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_2a"
                   code="2A"
-                  title={tr(
-                    'Patró 24 h, Body Chart cervical/EESS, NPTF / Quadres i factors',
-                    'Patrón 24 h, Body Chart cervical/EESS, NPTF / Cuadros y factores'
-                  )}
-                  subtitle={tr(
-                    'Irritabilitat, mapa corporal interactiu imprimible i factors modificables.',
-                    'Irritabilidad, mapa corporal interactivo imprimible y factores modificables.'
-                  )}
+                  title={tr('Anamnesi completa', 'Anamnesis completa')}
+                  subtitle={tr('ALÍCIA, mapa corporal i factors modificables.', 'ALÍCIA, mapa corporal y factores modificables.')}
                   isOpen={openSection === 'cerv_2a'}
                   onToggle={() => toggleSection('cerv_2a')}
-                  status="info"
-                  badges={[`NPTF ${ev.nptfGrade}`, `${tr('Quadre', 'Cuadro')} ${ev.apPattern}`]}
+                  status={s2aStatus}
+                  badges={ev.nptfGrade ? [`NPTF ${ev.nptfGrade}`, `${tr('Quadre', 'Cuadro')} ${ev.apPattern}`] : []}
                   helpTip={help('section_2a')}
                 >
                   {(() => {
@@ -2217,7 +2560,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                           dataTestId="sub-cerv-2a-pattern"
                           title={tr('ALÍCIA / Localització, patró 24 h i NPTF / Quadres', 'ALÍCIA / Localización, patrón 24 h y NPTF / Cuadros')}
                           subtitle={tr('Irritabilitat tissular, mareig cervicogènic i classificació integrada', 'Irritabilidad tisular, mareo cervicogénico y clasificación integrada')}
-                          pill={`${patCount}/2 · NPTF ${ev.nptfGrade}`}
+                          pill={`${patCount}/2 · NPTF ${ev.nptfGrade ?? '—'}`}
                           isOpen={openSub === '2a_pattern'}
                           onToggle={() => toggleSub('2a_pattern')}
                           tone="info"
@@ -2227,7 +2570,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                               <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
                                 <input
                                   type="checkbox"
-                                  checked={state.highIrritability}
+                                  checked={state.highIrritability === true}
                                   onChange={(e) => setState((s) => ({ ...s, highIrritability: e.target.checked }))}
                                 />
                                 <span>{tr('Alta irritabilitat tissular / nocturn constant', 'Alta irritabilidad tisular / nocturno constante')}</span>
@@ -2244,7 +2587,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#CBDCEB] bg-white p-3">
                               {help('nptf_ap_patterns')}
                               <span className="font-bold text-[#003B5C]">
-                                NPTF {tr('Grau', 'Grado')} {ev.nptfGrade} · {tr('Quadre AP', 'Cuadro AP')} {ev.apPattern}
+                                NPTF {tr('Grau', 'Grado')} {ev.nptfGrade ?? '—'} · {tr('Quadre AP', 'Cuadro AP')} {ev.apPattern ?? '—'}
                               </span>
                               <span className="text-slate-600">
                                 {tr(
@@ -2325,14 +2668,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_2b"
                   code="2B"
-                  title={tr(
-                    'Clúster de Wainner, Arm Squeeze, Davidson i Valsalva',
-                    'Clúster de Wainner, Arm Squeeze, Davidson y Valsalva'
-                  )}
-                  subtitle={tr(
-                    'Bateria diagnòstica de síndrome radicular cervical (3/4 LR+ 6.1 · 4/4 LR+ 30.3).',
-                    'Batería diagnóstica de síndrome radicular cervical (3/4 LR+ 6.1 · 4/4 LR+ 30.3).'
-                  )}
+                  title={tr('Mapa neurològic, neurodinàmia i clústers', 'Mapa neurológico, neurodinamia y clústeres')}
+                  subtitle={tr('Wainner, Arm Squeeze, Davidson i Valsalva.', 'Wainner, Arm Squeeze, Davidson y Valsalva.')}
                   isOpen={openSection === 'cerv_2b'}
                   onToggle={() => toggleSection('cerv_2b')}
                   status={s2bStatus}
@@ -2483,10 +2820,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   id="cerv_2c"
                   code="2C"
                   title={tr('Cribratge inflamatori axial ASAS / Braun', 'Cribado inflamatorio axial ASAS / Braun')}
-                  subtitle={tr(
-                    '≥ 3–4/7 criteris (o ≥ 2 amb VSG/PCR o HLA-B27+) → Reumatologia (OC AD00001).',
-                    '≥ 3–4/7 criterios (o ≥ 2 con VSG/PCR o HLA-B27+) → Reumatología (OC AD00001).'
-                  )}
+                  subtitle={tr('7 criteris i biomarcadors VSG/PCR.', '7 criterios y biomarcadores VSG/PCR.')}
                   isOpen={openSection === 'cerv_2c'}
                   onToggle={() => toggleSection('cerv_2c')}
                   status={s2cStatus}
@@ -2615,17 +2949,11 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_2d"
                   code="2D"
-                  title={tr(
-                    'Mapa neurològic C5–T1, via llarga i matriu DDx braquial',
-                    'Mapa neurológico C5–T1, vía larga y matriz DDx braquial'
-                  )}
-                  subtitle={tr(
-                    'Miotomes, ROT, avís de variabilitat dermatomètrica i diagnòstics diferencials perifèrics.',
-                    'Miotomas, ROT, aviso de variabilidad dermatomérica y diagnósticos diferenciales periféricos.'
-                  )}
+                  title={tr('Diagnòstic diferencial i fenotip', 'Diagnóstico diferencial y fenotipo')}
+                  subtitle={tr('C5–T1, via llarga i DDx braquial.', 'C5–T1, vía larga y DDx braquial.')}
                   isOpen={openSection === 'cerv_2d'}
                   onToggle={() => toggleSection('cerv_2d')}
-                  status={state.neuroDeficitC5T1 || state.progressiveMotorDeficit ? 'warn' : 'info'}
+                  status={s2dStatus}
                   badges={[ev.activeRadiculopathy ? tr('Radic. activa', 'Radic. activa') : 'C5–T1']}
                   helpTip={help('section_2d')}
                   guideIds={[{ id: 'cerv_ddx_peripheral', label: 'DDx' }]}
@@ -2802,21 +3130,15 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_3a"
                   code="3A"
-                  title={tr(
-                    'Banderes, painDETECT (-1..38), Mode Pacient NPQ (/36 vs /32) i EQ-5D',
-                    'Banderas, painDETECT (-1..38), Modo Paciente NPQ (/36 vs /32) y EQ-5D'
-                  )}
-                  subtitle={tr(
-                    'Cribatge biopsicosocial, neuropàtic (Freynhagen 2006) i discapacitat funcional oficial.',
-                    'Cribado biopsicosocial, neuropático (Freynhagen 2006) y discapacidad funcional oficial.'
-                  )}
+                  title={tr('Filtre biopsicosocial i escales', 'Filtro biopsicosocial y escalas')}
+                  subtitle={tr('Banderes, PROMs i Mode Pacient.', 'Banderas, PROMs y Modo Paciente.')}
                   isOpen={openSection === 'cerv_3a'}
                   onToggle={() => toggleSection('cerv_3a')}
                   status={s3aStatus}
                   badges={[
-                    `NPQ ${ev.npq.percent ?? '—'}%`,
-                    `PD ${ev.painDetect.total}`,
-                    `VAS ${state.eq5dVas}`,
+                    ...(ev.npq.percent !== null ? [`NPQ ${ev.npq.percent}%`] : []),
+                    ...(ev.painDetect ? [`PD ${ev.painDetect.total}`] : []),
+                    ...(state.eq5dVas !== null ? [`VAS ${state.eq5dVas}`] : []),
                   ]}
                   helpTip={help('section_3a')}
                   guideIds={[{ id: 'cerv_npq_calcp', label: 'NPQ / PD' }]}
@@ -2928,7 +3250,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       title={tr('Escales Clíniques i PROMs (NPQ · painDETECT · EQ-5D · Barthel)', 'Escalas Clínicas y PROMs (NPQ · painDETECT · EQ-5D · Barthel)')}
                       subtitle={tr('Tall oficial NPQ (/36 o /32), Freynhagen 2006 (-1..38) i escalons previs', 'Corte oficial NPQ (/36 o /32), Freynhagen 2006 (-1..38) y escalones previos')}
                       pill={`${state.npqItems.slice(0, state.npqDrives ? 9 : 8).filter((v) => v !== null).length}/${state.npqDrives ? 9 : 8} NPQ`}
-                      tone={ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect.category === 'likely' ? 'warning' : 'default'}
+                      tone={ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect?.category === 'likely' ? 'warning' : 'default'}
                       isOpen={openSub === '3a_proms'}
                       onToggle={() => toggleSub('3a_proms')}
                     >
@@ -2936,8 +3258,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
                           {([
                             ['npq', `NPQ (${ev.npq.percent ?? '—'}%)`],
-                            ['paindetect', `painDETECT (${ev.painDetect.total}/38)`],
-                            ['eq5d', `EQ-5D / Barthel (${state.eq5dVas})`],
+                            ['paindetect', `painDETECT (${ev.painDetect ? `${ev.painDetect.total}/38` : '—'})`],
+                            ['eq5d', `EQ-5D / Barthel (${state.eq5dVas ?? '—'})`],
                           ] as const).map(([tabKey, tabLbl]) => (
                             <button
                               key={tabKey}
@@ -2984,15 +3306,15 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                     <span className="min-w-0 leading-snug">{tr(item.ca, item.es)}</span>
                                     <select
                                       disabled={disabled}
-                                      value={state.npqItems[idx] ?? 0}
+                                      value={state.npqItems[idx] ?? ''}
                                       onChange={(e) => {
                                         const next = [...state.npqItems];
-                                        next[idx] = Number(e.target.value);
+                                        next[idx] = e.target.value === '' ? null : Number(e.target.value);
                                         setState((st) => ({ ...st, npqItems: next }));
                                       }}
                                       className="shrink-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
                                     >
-                                      {npqScaleLabels.map((opt) => (
+                                      <option value="">—</option>{npqScaleLabels.map((opt) => (
                                         <option key={opt.value} value={opt.value}>
                                           {opt.value}
                                         </option>
@@ -3004,7 +3326,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                             </div>
                             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#E6F2FA] px-3 py-2 font-bold text-[#003B5C]">
                               <span>
-                                NPQ: {ev.npq.rawScore}/{ev.npq.maxScore} = {ev.npq.percent ?? '—'}% · CIF {ev.npq.cifQualifier}
+                                NPQ: {ev.npq.rawScore ?? '—'}/{ev.npq.maxScore} = {ev.npq.percent ?? '—'}%{ev.npq.cifQualifier ? ` · CIF ${ev.npq.cifQualifier}` : ''}
                               </span>
                               <span className={ev.npq.directSr || ev.npq.breaksLowComplexity ? 'text-amber-800' : 'text-emerald-800'}>
                                 {ev.npq.directSr
@@ -3087,7 +3409,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                 <span>{tr('Irradiació (+2)', 'Irradiación (+2)')}</span>
                               </label>
                               <span className="ml-auto font-extrabold text-[#003B5C]">
-                                Total: {ev.painDetect.total}/38 ({ev.painDetect.category})
+                                Total: {ev.painDetect ? `${ev.painDetect.total}/38 (${ev.painDetect.category})` : tr('No valorat', 'No valorado')}
                               </span>
                             </div>
                           </div>
@@ -3099,11 +3421,11 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                               <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
                                 EQ-5D-5L {tr('màx. (1–5)', 'máx. (1–5)')}
                                 <select
-                                  value={state.eq5dMaxLevel}
-                                  onChange={(e) => setState((st) => ({ ...st, eq5dMaxLevel: Number(e.target.value) as 1 | 2 | 3 | 4 | 5 }))}
+                                  value={state.eq5dMaxLevel ?? ''}
+                                  onChange={(e) => setState((st) => ({ ...st, eq5dMaxLevel: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2 | 3 | 4 | 5) }))}
                                   className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
                                 >
-                                  {[1, 2, 3, 4, 5].map((v) => (
+                                  <option value="">{tr('No valorat', 'No valorado')}</option>{[1, 2, 3, 4, 5].map((v) => (
                                     <option key={v} value={v}>
                                       {v} {v >= 3 ? tr('(trenca APiC)', '(rompe APiC)') : ''}
                                     </option>
@@ -3116,8 +3438,9 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                   type="number"
                                   min={0}
                                   max={100}
-                                  value={state.eq5dVas}
-                                  onChange={(e) => setState((st) => ({ ...st, eq5dVas: Number(e.target.value) || 0 }))}
+                                  value={state.eq5dVas ?? ''}
+                                  placeholder="—"
+                                  onChange={(e) => setState((st) => ({ ...st, eq5dVas: e.target.value === '' ? null : Number(e.target.value) || 0 }))}
                                   className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
                                 />
                               </label>
@@ -3127,8 +3450,9 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                   type="number"
                                   min={0}
                                   max={100}
-                                  value={state.barthel}
-                                  onChange={(e) => setState((st) => ({ ...st, barthel: Number(e.target.value) || 0 }))}
+                                  value={state.barthel ?? ''}
+                                  placeholder="—"
+                                  onChange={(e) => setState((st) => ({ ...st, barthel: e.target.value === '' ? null : Number(e.target.value) || 0 }))}
                                   className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
                                 />
                               </label>
@@ -3163,18 +3487,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_3b"
                   code="3B"
-                  title={tr(
-                    'CIM-10, CIE-11 CAL-CP (> 3 mesos) i Objectiu Pactat (SDM)',
-                    'CIM-10, CIE-11 CAL-CP (> 3 meses) y Objetivo Pactado (SDM)'
-                  )}
-                  subtitle={tr(
-                    'Codificació diagnòstica precisa per a eCAP i presa de decisions compartida.',
-                    'Codificación diagnóstica precisa para eCAP y toma de decisiones compartida.'
-                  )}
+                  title={tr('Codificació CIM i objectius pactats', 'Codificación CIM y objetivos pactados')}
+                  subtitle={tr('Diagnòstic i objectiu compartit (SDM).', 'Diagnóstico y objetivo compartido (SDM).')}
                   isOpen={openSection === 'cerv_3b'}
                   onToggle={() => toggleSection('cerv_3b')}
                   status={s3bStatus}
-                  badges={[state.cim10, ...(ev.calCpActive ? ['CAL-CP'] : [])]}
+                  badges={[...(state.cim10 ? [state.cim10] : []), ...(ev.calCpActive ? ['CAL-CP'] : [])]}
                   helpTip={help('section_3b')}
                 >
                   <div className="space-y-3 text-xs">
@@ -3183,12 +3501,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       <select
                         value={state.cim10}
                         onChange={(e) => {
-                          const code = e.target.value as CervicalCim10;
+                          const code = e.target.value as '' | CervicalCim10;
                           setState((s) => ({ ...s, cim10: code, traumaS134: code === 'S13.4' ? true : s.traumaS134 }));
                         }}
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
                       >
-                        {cervicalSchema.cim10_options.map((opt) => (
+                        <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>{cervicalSchema.cim10_options.map((opt) => (
                           <option key={opt.code} value={opt.code}>
                             {tr(opt.label_ca, opt.label_es)}
                           </option>
@@ -3211,31 +3529,31 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       ) : !ev.calCpActive ? (
                         <p className="text-slate-600">
                           {tr(
-                            `No actiu: evolució de ${state.durationWeeks} setm. (cal > 12 setm. / 3 mesos).`,
-                            `No activo: evolución de ${state.durationWeeks} sem (requiere > 12 sem / 3 meses).`
+                            state.durationWeeks === null ? 'No actiu: evolució pendent de registrar (cal > 12 setm. / 3 mesos).' : `No actiu: evolució de ${state.durationWeeks} setm. (cal > 12 setm. / 3 mesos).`,
+                            state.durationWeeks === null ? 'No activo: evolución pendiente de registrar (requiere > 12 sem / 3 meses).' : `No activo: evolución de ${state.durationWeeks} sem (requiere > 12 sem / 3 meses).`
                           )}
                         </p>
                       ) : (
                         <div className="space-y-2">
                           <div className="grid gap-3 sm:grid-cols-2">
                             <label className="font-semibold">
-                              Distress (NRS 0–10): {state.calCpDistress}
+                              Distress (NRS 0–10): {state.calCpDistress ?? '—'}
                               <input
                                 type="range"
                                 min={0}
                                 max={10}
-                                value={state.calCpDistress}
+                                value={state.calCpDistress ?? 0}
                                 onChange={(e) => setState((s) => ({ ...s, calCpDistress: Number(e.target.value) }))}
                                 className="clinical-slider mt-1.5 w-full"
                               />
                             </label>
                             <label className="font-semibold">
-                              {tr('Interferència (NRS 0–10)', 'Interferencia (NRS 0–10)')}: {state.calCpInterference}
+                              {tr('Interferència (NRS 0–10)', 'Interferencia (NRS 0–10)')}: {state.calCpInterference ?? '—'}
                               <input
                                 type="range"
                                 min={0}
                                 max={10}
-                                value={state.calCpInterference}
+                                value={state.calCpInterference ?? 0}
                                 onChange={(e) => setState((s) => ({ ...s, calCpInterference: Number(e.target.value) }))}
                                 className="clinical-slider mt-1.5 w-full"
                               />
@@ -3278,14 +3596,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_3c"
                   code="3C"
-                  title={tr(
-                    'Matriu Funcional CIF Explicada (b · s · d · e)',
-                    'Matriz Funcional CIF Explicada (b · s · d · e)'
-                  )}
-                  subtitle={tr(
-                    'Cada domini desplegat per separat. Qualsevol Activitat d ≥ .3 trenca baixa complexitat.',
-                    'Cada dominio desplegado por separado. Cualquier Actividad d ≥ .3 rompe baja complejidad.'
-                  )}
+                  title={tr('Matriu CIF', 'Matriz CIF')}
+                  subtitle={tr('Dominis b · s · d · e (tall ≥ .3).', 'Dominios b · s · d · e (corte ≥ .3).')}
                   isOpen={openSection === 'cerv_3c'}
                   onToggle={() => toggleSection('cerv_3c')}
                   status={s3cStatus}
@@ -3421,18 +3733,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_4a"
                   code="4A"
-                  title={tr(
-                    'Taula 3 (6–19), Prescriptor PDF S02–S07 i Submòduls',
-                    'Tabla 3 (6–19), Prescriptor PDF S02–S07 y Submódulos'
-                  )}
-                  subtitle={tr(
-                    'Portada ICS + pdf-lib + QR oficial, 3 pilars, Radiculopatia (Thoomes) i Mareig (VOR).',
-                    'Portada ICS + pdf-lib + QR oficial, 3 pilares, Radiculopatía (Thoomes) y Mareo (VOR).'
-                  )}
+                  title={tr('Prescriptor i PDF', 'Prescriptor y PDF')}
+                  subtitle={tr('Taula 3, S02–S07 i submòduls.', 'Tabla 3, S02–S07 y submódulos.')}
                   isOpen={openSection === 'cerv_4a'}
                   onToggle={() => toggleSection('cerv_4a')}
-                  status="info"
-                  badges={[activeSession.session_code, `T3 ${ev.taula3.total}/19`]}
+                  status={s4aStatus}
+                  badges={[...(state.selectedSessionId || ev.recommendedSessionId ? [activeSession.session_code] : []), ...(ev.taula3.total !== null ? [`T3 ${ev.taula3.total}/19`] : [])]}
                   helpTip={help('section_4a')}
                   guideIds={[
                     { id: 'cerv_three_pillars', label: '3 Pilars' },
@@ -3445,10 +3751,10 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                     <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-extrabold text-[#003B5C]">
-                          {tr('Taula 3 CatSalut (6–19 pts)', 'Tabla 3 CatSalut (6–19 pts)')}: {ev.taula3.total}/19
+                          {tr('Taula 3 CatSalut (6–19 pts)', 'Tabla 3 CatSalut (6–19 pts)')}: {ev.taula3.total ?? '—'}/19
                         </span>
                         <span className="rounded-full bg-[#E6F2FA] px-2.5 py-0.5 text-[10.5px] font-bold text-[#003B5C]">
-                          {ev.taula3.band === 'LOW' ? tr('7–10 Baixa', '7–10 Baja') : tr('11–19 Mitjana-Alta', '11–19 Media-Alta')}
+                          {ev.taula3.band === null ? tr('Pendent (6 ítems)', 'Pendiente (6 ítems)') : ev.taula3.band === 'LOW' ? tr('7–10 Baixa', '7–10 Baja') : tr('11–19 Mitjana-Alta', '11–19 Media-Alta')}
                         </span>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -3458,16 +3764,16 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                             <label key={dim.key} className="text-[11px] font-semibold text-slate-700">
                               {tr(dim.label_ca, dim.label_es)}
                               <select
-                                value={state.taula3[key]}
+                                value={state.taula3[key] ?? ''}
                                 onChange={(e) =>
                                   setState((s) => ({
                                     ...s,
-                                    taula3: { ...s.taula3, [key]: Number(e.target.value) as 1 | 2 | 3 | 4 },
+                                    taula3: { ...s.taula3, [key]: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2 | 3 | 4) },
                                   }))
                                 }
                                 className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
                               >
-                                {dim.options.map((opt) => (
+                                <option value="">{tr('No valorat', 'No valorado')}</option>{dim.options.map((opt) => (
                                   <option key={opt.value} value={opt.value}>
                                     {tr(opt.label_ca, opt.label_es)}
                                   </option>
@@ -3634,18 +3940,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <SectionAccordion
                   id="cerv_4b"
                   code="4B"
-                  title={tr(
-                    'Factors Modificables, Choosing Wisely, Història Natural i Xarxa de Seguretat',
-                    'Factores Modificables, Choosing Wisely, Historia Natural y Red de Seguridad'
-                  )}
-                  subtitle={tr(
-                    'Consells actius, gestió de càrregues 24–48 h, alta SEFID i senyals d’alarma.',
-                    'Consejos activos, gestión de cargas 24–48 h, alta SEFID y señales de alarma.'
-                  )}
+                  title={tr('Factors modificables i xarxa de seguretat', 'Factores modificables y red de seguridad')}
+                  subtitle={tr('Consells actius i senyals d’alarma.', 'Consejos activos y señales de alarma.')}
                   isOpen={openSection === 'cerv_4b'}
                   onToggle={() => toggleSection('cerv_4b')}
-                  status="ok"
-                  badges={[ev.trafficLight.color]}
+                  status={s4bStatus}
+                  badges={ev.trafficLight ? [ev.trafficLight.color] : []}
                   helpTip={help('section_4b')}
                 >
                   <div className="space-y-3 text-xs">
@@ -3696,17 +3996,17 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
 
                     <div className="rounded-xl border border-slate-200 bg-white p-3">
                       <div className="mb-2 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                        <span>{tr('Semàfor de càrrega 24–48 h', 'Semáforo de carga 24–48 h')}: {ev.trafficLight.color}</span>
+                        <span>{tr('Semàfor de càrrega 24–48 h', 'Semáforo de carga 24–48 h')}: {ev.trafficLight?.color ?? tr('Pendent', 'Pendiente')}</span>
                         {help('traffic_light_24h')}
                       </div>
                       <div className="grid gap-2 sm:grid-cols-3">
                         <label className="font-semibold">
-                          EVA {tr('durant exercici', 'durante ejercicio')}: {state.trafficLightInput.evaDuring}/10
+                          EVA {tr('durant exercici', 'durante ejercicio')}: {state.trafficLightInput.evaDuring ?? '—'}/10
                           <input
                             type="range"
                             min={0}
                             max={10}
-                            value={state.trafficLightInput.evaDuring}
+                            value={state.trafficLightInput.evaDuring ?? 0}
                             onChange={(e) =>
                               setState((st) => ({
                                 ...st,
@@ -3719,7 +4019,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <label className="flex items-center gap-2">
                           <input
                             type="checkbox"
-                            checked={state.trafficLightInput.returnedToBaselineWithin24h}
+                            checked={state.trafficLightInput.returnedToBaselineWithin24h === true}
                             onChange={(e) =>
                               setState((st) => ({
                                 ...st,
@@ -3735,7 +4035,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <label className="flex items-center gap-2">
                           <input
                             type="checkbox"
-                            checked={state.trafficLightInput.extraMorningStiffnessOrSwelling}
+                            checked={state.trafficLightInput.extraMorningStiffnessOrSwelling === true}
                             onChange={(e) =>
                               setState((st) => ({
                                 ...st,
@@ -3750,7 +4050,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         </label>
                       </div>
                       <p className="mt-2 rounded-lg bg-[#F4F8FB] px-2.5 py-1.5 text-[11px] text-slate-700">
-                        {isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs}
+                        {ev.trafficLight ? (isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs) : tr('Introduïu la resposta a l’exercici per calcular el semàfor.', 'Introduzca la respuesta al ejercicio para calcular el semáforo.')}
                       </p>
                     </div>
 
@@ -3807,7 +4107,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   </h3>
                 </div>
                 <span className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-white" style={{ backgroundColor: visuals.color }}>
-                  {ev.ecapCode} · T3 {ev.taula3.total}/19
+                  {ev.ecapCode}{ev.taula3.total !== null ? ` · T3 ${ev.taula3.total}/19` : ''}
                 </span>
               </div>
               <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-700">
@@ -3846,12 +4146,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 {tr('2. Resum de dades registrades, perfil CIF i CIE-11 CAL-CP', '2. Resumen de datos registrados, perfil CIF y CIE-11 CAL-CP')}
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>CIM-10:</strong> {state.cim10}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPTF / {tr('Quadre', 'Cuadro')}:</strong> {ev.nptfGrade} / {ev.apPattern}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>EVA / {tr('Evolució', 'Evolución')}:</strong> {state.eva}/10 · {state.durationWeeks} {tr('setm.', 'sem')}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPQ ({state.npqDrives ? '/36' : '/32'}):</strong> {ev.npq.percent ?? '—'}% ({ev.npq.rawScore}/{ev.npq.maxScore})</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>Wainner / MRC:</strong> {ev.wainner.positiveCount}/4 · MRC {state.mrcMin}/5</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>painDETECT:</strong> {ev.painDetect.total}/38 ({ev.painDetect.category})</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>CIM-10:</strong> {state.cim10 || '—'}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPTF / {tr('Quadre', 'Cuadro')}:</strong> {ev.nptfGrade ?? '—'} / {ev.apPattern ?? '—'}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>EVA / {tr('Evolució', 'Evolución')}:</strong> {state.eva ?? '—'}/10 · {state.durationWeeks ?? '—'} {tr('setm.', 'sem')}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPQ ({state.npqDrives ? '/36' : '/32'}):</strong> {ev.npq.percent ?? '—'}%{ev.npq.rawScore !== null ? ` (${ev.npq.rawScore}/${ev.npq.maxScore})` : ''}</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>Wainner / MRC:</strong> {ev.wainner.positiveCount}/4 · MRC {state.mrcMin ?? '—'}/5</div>
+                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>painDETECT:</strong> {ev.painDetect ? `${ev.painDetect.total}/38 (${ev.painDetect.category})` : '—'}</div>
               </div>
               <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
                 <strong>{tr('Perfil CIF decodificat:', 'Perfil CIF decodificado:')}</strong>{' '}
@@ -4161,8 +4461,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
             <div className="flex gap-1.5 border-b border-slate-200 bg-[#F4F8FB] px-4 py-2.5">
               {([
                 ['npq', `NPQ (${ev.npq.percent ?? '—'}%)`],
-                ['paindetect', `painDETECT (${ev.painDetect.total})`],
-                ['eq5d', `EQ-VAS (${state.eq5dVas})`],
+                ['paindetect', `painDETECT (${ev.painDetect?.total ?? '—'})`],
+                ['eq5d', `EQ-VAS (${state.eq5dVas ?? '—'})`],
               ] as const).map(([tk, tl]) => (
                 <button
                   key={tk}
@@ -4274,13 +4574,13 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 <div className="space-y-4">
                   <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-4">
                     <div className="mb-2 font-bold text-[#003B5C]">
-                      {tr('Estat de salut avui (0 = pitjor, 100 = millor):', 'Estado de salud hoy (0 = peor, 100 = mejor):')} {state.eq5dVas}/100
+                      {tr('Estat de salut avui (0 = pitjor, 100 = millor):', 'Estado de salud hoy (0 = peor, 100 = mejor):')} {state.eq5dVas ?? '—'}/100
                     </div>
                     <input
                       type="range"
                       min={0}
                       max={100}
-                      value={state.eq5dVas}
+                      value={state.eq5dVas ?? 50}
                       onChange={(e) => setState((st) => ({ ...st, eq5dVas: Number(e.target.value) }))}
                       className="clinical-slider w-full"
                     />
@@ -4313,10 +4613,10 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
             <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-[#F8FBFE] px-4 py-3">
               <div className="text-xs font-extrabold text-[#003B5C]">
                 {patientModeTab === 'npq'
-                  ? `NPQ: ${ev.npq.rawScore}/${ev.npq.maxScore} (${ev.npq.percent ?? '—'}%)`
+                  ? `NPQ: ${ev.npq.rawScore ?? '—'}/${ev.npq.maxScore} (${ev.npq.percent ?? '—'}%)`
                   : patientModeTab === 'paindetect'
-                    ? `painDETECT: ${ev.painDetect.total}/38`
-                    : `EQ-VAS: ${state.eq5dVas}/100`}
+                    ? `painDETECT: ${ev.painDetect?.total ?? '—'}/38`
+                    : `EQ-VAS: ${state.eq5dVas ?? '—'}/100`}
               </div>
               <button
                 type="button"
@@ -4364,7 +4664,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
               ))}
               {patientPrintJob.filled && (
                 <div className="pt-2 font-extrabold text-[#003B5C]">
-                  NPQ Total: {ev.npq.rawScore}/{ev.npq.maxScore} ({ev.npq.percent ?? '—'}%)
+                  NPQ Total: {ev.npq.rawScore ?? '—'}/{ev.npq.maxScore} ({ev.npq.percent ?? '—'}%)
                 </div>
               )}
             </div>
@@ -4380,7 +4680,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 </div>
               ))}
               {patientPrintJob.filled && (
-                <div className="pt-2 font-extrabold text-[#003B5C]">painDETECT: {ev.painDetect.total}/38</div>
+                <div className="pt-2 font-extrabold text-[#003B5C]">painDETECT: {ev.painDetect?.total ?? '—'}/38</div>
               )}
             </div>
           )}

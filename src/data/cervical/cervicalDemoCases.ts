@@ -45,8 +45,41 @@ export function buildDemoCervicalState(demo: CervicalDemoCase, lang: 'ca' | 'es'
   const base = createInitialCervicalState();
   const p = demo.patch;
   const note = demo.clinicianNoteBi ? demo.clinicianNoteBi[lang] : p.clinicianNote;
+  const demoDefaults: Partial<CervicalState> = {
+    durationWeeks: 8,
+    episodesPerYear: 1,
+    painLocation: 'axial',
+    eva: 4,
+    highIrritability: false,
+    aromRotationIpsiDeg: 75,
+    mrcMin: 5,
+    npqItems: [1, 1, 0, 1, 1, 1, 1, 0, 0],
+    barthel: 100,
+    floorTestAutonomous: true,
+    eq5dMaxLevel: 1,
+    eq5dVas: 75,
+    cim10: 'M54.2',
+    cifActivitiesMax: 1,
+    calCpDistress: 2,
+    calCpInterference: 2,
+    groupCommitment: true,
+    taula3: {
+      expertise: 1,
+      profiles: 1,
+      equipment: 1,
+      modality: 3,
+      intensityHours: 1,
+      format: 1,
+    },
+    trafficLightInput: {
+      evaDuring: 2,
+      returnedToBaselineWithin24h: true,
+      extraMorningStiffnessOrSwelling: false,
+    },
+  };
   return {
     ...base,
+    ...demoDefaults,
     ...p,
     ...(note !== undefined ? { clinicianNote: note } : {}),
     systemicRedFlags: { ...base.systemicRedFlags, ...p.systemicRedFlags },
@@ -56,8 +89,8 @@ export function buildDemoCervicalState(demo: CervicalDemoCase, lang: 'ca' | 'es'
     asasCriteria: { ...base.asasCriteria, ...p.asasCriteria },
     painDetect: { ...base.painDetect, ...p.painDetect },
     wainner: { ...base.wainner, ...p.wainner },
-    taula3: { ...base.taula3, ...p.taula3 },
-    trafficLightInput: { ...base.trafficLightInput, ...p.trafficLightInput },
+    taula3: { ...demoDefaults.taula3!, ...p.taula3 },
+    trafficLightInput: { ...demoDefaults.trafficLightInput!, ...p.trafficLightInput },
   };
 }
 

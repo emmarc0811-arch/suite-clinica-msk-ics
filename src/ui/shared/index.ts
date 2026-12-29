@@ -77,3 +77,9 @@ export {
   type ExpressCifFilter1DProps,
 } from './ExpressCifFilter1D';
 
+export {
+  EvaSliderCard,
+  type EvaSliderCardProps,
+} from './EvaSliderCard';
+
+
