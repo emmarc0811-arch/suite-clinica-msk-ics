@@ -2650,49 +2650,66 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   helpTip={help('section_2a')}
                 >
                   {(() => {
-                    const patCount = (state.highIrritability ? 1 : 0) + (state.cervicogenicDizzinessActive ? 1 : 0);
+                    const aliciaCount =
+                      (state.painLocation ? 1 : 0) +
+                      (state.radiatingPain ? 1 : 0) +
+                      (state.cervicogenicDizzinessActive ? 1 : 0);
+                    const mechCount =
+                      (state.highIrritability ? 1 : 0) +
+                      (state.nightBehavior ? 1 : 0) +
+                      (state.onsetMechanism ? 1 : 0);
                     const facCount = (state.hasSpondylosis ? 1 : 0) + (state.headacheOrOrofacialPrimary ? 1 : 0);
                     return (
                       <div className="space-y-2.5 text-xs">
                         <SubAccordion
-                          id="sub_cerv_2a_pattern"
-                          dataTestId="sub-cerv-2a-pattern"
-                          title={tr('ALÍCIA / Localització, patró 24 h i NPTF / Quadres', 'ALÍCIA / Localización, patrón 24 h y NPTF / Cuadros')}
-                          subtitle={tr('Irritabilitat tissular, mareig cervicogènic i classificació integrada', 'Irritabilidad tisular, mareo cervicogénico y clasificación integrada')}
-                          pill={`${patCount}/2 · NPTF ${ev.nptfGrade ?? '—'}`}
-                          isOpen={openSub === '2a_pattern'}
-                          onToggle={() => toggleSub('2a_pattern')}
-                          tone="info"
+                          id="sub_cerv_2a_alicia"
+                          dataTestId="sub-cerv-2a-alicia"
+                          title={tr('Anamnesi ALÍCIA (Localització, Irradiació i Característiques)', 'Anamnesis ALÍCIA (Localización, Irradiación y Características)')}
+                          subtitle={tr('Distribució axial/escapular/radicular, mareig cervicogènic i NPTF', 'Distribución axial/escapular/radicular, mareo cervicogénico y NPTF')}
+                          pill={`${aliciaCount}/3 · NPTF ${ev.nptfGrade ?? '—'}`}
+                          isOpen={openSub === '2a_alicia'}
+                          onToggle={() => toggleSub('2a_alicia')}
+                          tone={aliciaCount > 0 ? 'info' : 'default'}
                         >
-                          <div className="space-y-3">
+                          <div className="space-y-2.5">
                             <div className="grid gap-2 sm:grid-cols-2">
-                              <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                                <input
-                                  type="checkbox"
-                                  checked={state.highIrritability === true}
-                                  onChange={(e) => setState((s) => ({ ...s, highIrritability: e.target.checked }))}
-                                />
-                                <span>{tr('Alta irritabilitat tissular / nocturn constant', 'Alta irritabilidad tisular / nocturno constante')}</span>
+                              <label className="block font-semibold text-slate-800">
+                                {tr('Localització dominant', 'Localización dominante')}
+                                <select
+                                  value={state.painLocation}
+                                  onChange={(e) => setState((s) => ({ ...s, painLocation: e.target.value as CervicalState['painLocation'] }))}
+                                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                >
+                                  <option value="">{tr('Sense especificar', 'Sin especificar')}</option>
+                                  <option value="axial">{tr('Axial / cervicalgia', 'Axial / cervicalgia')}</option>
+                                  <option value="scapular">{tr('Escapular / dorsal alta', 'Escapular / dorsal alta')}</option>
+                                  <option value="radicular_arm">{tr('Irradiat a braç / EESS', 'Irradiado a brazo / EESS')}</option>
+                                  <option value="cervicogenic_headache">{tr('Cefalea cervicogènica (C2–C3)', 'Cefalea cervicogénica (C2–C3)')}</option>
+                                </select>
                               </label>
-                              <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
-                                <input
-                                  type="checkbox"
-                                  checked={state.cervicogenicDizzinessActive}
-                                  onChange={(e) => setState((s) => ({ ...s, cervicogenicDizzinessActive: e.target.checked }))}
-                                />
-                                <span>{tr('Mareig cervicogènic (activa submòdul VOR)', 'Mareo cervicogénico (activa submódulo VOR)')}</span>
-                              </label>
+                              <div className="flex flex-col justify-end gap-1.5">
+                                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                                  <input
+                                    type="checkbox"
+                                    checked={state.radiatingPain}
+                                    onChange={(e) => setState((s) => ({ ...s, radiatingPain: e.target.checked }))}
+                                  />
+                                  <span>{tr('Irradiació distal a extremitat superior', 'Irradiación distal a extremidad superior')}</span>
+                                </label>
+                                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 font-semibold">
+                                  <input
+                                    type="checkbox"
+                                    checked={state.cervicogenicDizzinessActive}
+                                    onChange={(e) => setState((s) => ({ ...s, cervicogenicDizzinessActive: e.target.checked }))}
+                                  />
+                                  <span>{tr('Mareig cervicogènic (activa submòdul VOR)', 'Mareo cervicogénico (activa submódulo VOR)')}</span>
+                                </label>
+                              </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#CBDCEB] bg-white p-3">
+                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-2.5 text-[11px]">
                               {help('nptf_ap_patterns')}
                               <span className="font-bold text-[#003B5C]">
                                 NPTF {tr('Grau', 'Grado')} {ev.nptfGrade ?? '—'} · {tr('Quadre AP', 'Cuadro AP')} {ev.apPattern ?? '—'}
-                              </span>
-                              <span className="text-slate-600">
-                                {tr(
-                                  cervicalSchema.classifications.nptf_grades.find((g) => g.grade === ev.nptfGrade)?.label_ca ?? '',
-                                  cervicalSchema.classifications.nptf_grades.find((g) => g.grade === ev.nptfGrade)?.label_es ?? ''
-                                )}
                               </span>
                             </div>
                           </div>
@@ -2701,8 +2718,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <SubAccordion
                           id="sub_bodychart_cerv"
                           dataTestId="sub-bodychart-cerv"
-                          title={tr('Mapa Corporal Cervical i EESS (Body Chart interactiu)', 'Mapa Corporal Cervical y EESS (Body Chart interactivo)')}
-                          subtitle={tr('Dibuixar dolor sord, descàrrega, parestèsies o adormiment (anterior/posterior).', 'Dibujar dolor sordo, descarga, parestesias o adormecimiento (anterior/posterior).')}
+                          title={tr('Mapa Corporal de Símptomes (Body Chart en 1 clic)', 'Mapa Corporal de Síntomas (Body Chart en 1 clic)')}
+                          subtitle={tr('Cervical i EESS: dolor sord, descàrrega, parestèsies o adormiment.', 'Cervical y EESS: dolor sordo, descarga, parestesias o adormecimiento.')}
                           pill={`${bodyChartStrokes.length} ${tr('traços', 'trazos')}`}
                           isOpen={openSub === 'bodychart'}
                           onToggle={() => toggleSub('bodychart')}
@@ -2716,10 +2733,60 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         </SubAccordion>
 
                         <SubAccordion
+                          id="sub_cerv_2a_pattern"
+                          dataTestId="sub-cerv-2a-pattern"
+                          title={tr('Comportament Mecànic (Agreujants / Alleujants i patró 24 h)', 'Comportamiento Mecánico (Agravantes / Aliviantes y patrón 24 h)')}
+                          subtitle={tr('Irritabilitat tissular, mecanisme d’inici i comportament nocturn', 'Irritabilidad tisular, mecanismo de inicio y comportamiento nocturno')}
+                          pill={`${mechCount}/3`}
+                          isOpen={openSub === '2a_pattern'}
+                          onToggle={() => toggleSub('2a_pattern')}
+                          tone={state.highIrritability ? 'warning' : 'default'}
+                        >
+                          <div className="grid gap-2.5 sm:grid-cols-2">
+                            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5 font-semibold">
+                              <input
+                                type="checkbox"
+                                checked={state.highIrritability === true}
+                                onChange={(e) => setState((s) => ({ ...s, highIrritability: e.target.checked }))}
+                              />
+                              <span>{tr('Alta irritabilitat tissular / brot > 24 h', 'Alta irritabilidad tisular / brote > 24 h')}</span>
+                            </label>
+                            <label className="block font-semibold text-slate-800">
+                              {tr('Comportament nocturn', 'Comportamiento nocturno')}
+                              <select
+                                value={state.nightBehavior ?? ''}
+                                onChange={(e) => setState((s) => ({ ...s, nightBehavior: e.target.value as CervicalState['nightBehavior'] }))}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">{tr('No valorat', 'No valorado')}</option>
+                                <option value="no_night">{tr('Sense dolor nocturn', 'Sin dolor nocturno')}</option>
+                                <option value="positional">{tr('Posicional / en girar el coll', 'Posicional / al girar el cuello')}</option>
+                                <option value="second_half">{tr('2a meitat de la nit (vigilar ASAS)', '2.ª mitad de la noche (vigilar ASAS)')}</option>
+                                <option value="constant">{tr('Constant / no millora en repòs', 'Constante / no mejora en reposo')}</option>
+                              </select>
+                            </label>
+                            <label className="block font-semibold text-slate-800 sm:col-span-2">
+                              {tr('Inici i mecanisme', 'Inicio y mecanismo')}
+                              <select
+                                value={state.onsetMechanism ?? ''}
+                                onChange={(e) => setState((s) => ({ ...s, onsetMechanism: e.target.value as CervicalState['onsetMechanism'] }))}
+                                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <option value="">{tr('No valorat', 'No valorado')}</option>
+                                <option value="insidious">{tr('Insidiós / progressiu (pantalles, postura)', 'Insidioso / progresivo (pantallas, postura)')}</option>
+                                <option value="overload">{tr('Sobrecàrrega postural o laboral', 'Sobrecarga postural o laboral')}</option>
+                                <option value="sudden">{tr('Sobtat sense traumatisme', 'Súbito sin traumatismo')}</option>
+                                <option value="trauma">{tr('Traumàtic / fuetada cervical (S13.4)', 'Traumático / latigazo cervical (S13.4)')}</option>
+                              </select>
+                            </label>
+                          </div>
+                        </SubAccordion>
+
+                        <SubAccordion
                           id="sub_cerv_2a_factors"
                           dataTestId="sub-cerv-2a-factors"
-                          title={tr('Factors modificables / comorbilitats contextuals', 'Factores modificables / comorbilidades contextuales')}
-                          subtitle={tr('Espondilosi, cefalea/orofacial primària i enllaç a banderes biopsicosocials', 'Espondilosis, cefalea/orofacial primaria y enlace a banderas biopsicosociales')}
+                          title={tr('Factors de Risc Modificables', 'Factores de Riesgo Modificables')}
+                          subtitle={tr('Espondilosi, cefalea/orofacial primària i factors contextuals (enllaç 4B)', 'Espondilosis, cefalea/orofacial primaria y factores contextuales (enlace 4B)')}
                           pill={`${facCount}/2`}
                           isOpen={openSub === '2a_factors'}
                           onToggle={() => toggleSub('2a_factors')}
@@ -2727,7 +2794,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         >
                           <div className="space-y-2.5">
                             <div className="grid gap-2 sm:grid-cols-2">
-                              <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
                                 <input
                                   type="checkbox"
                                   checked={state.hasSpondylosis}
@@ -2735,7 +2802,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                 />
                                 <span>{tr('Espondilosi / canvis degeneratius rellevants', 'Espondilosis / cambios degenerativos relevantes')}</span>
                               </label>
-                              <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2.5">
                                 <input
                                   type="checkbox"
                                   checked={state.headacheOrOrofacialPrimary}

@@ -202,14 +202,26 @@ export interface EeiiState {
   nightBehavior?: '' | 'no_night' | 'positional' | 'second_half' | 'constant';
 
   // Registro informativo de checklist DDx A.–E. (2D), fenotipo y marcadores de soporte ASAS (2C)
-  ddxStatusKnee?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', '' | 'discarded' | 'suspect'>>;
-  ddxStatusHip?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', '' | 'discarded' | 'suspect'>>;
+  ddxStatusKnee?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F', '' | 'discarded' | 'suspect'>>;
+  ddxStatusHip?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F', '' | 'discarded' | 'suspect'>>;
   dominantPhenotype?: '' | 'OA' | 'DFP' | 'TR' | 'LMD' | 'GTPS' | 'FAI' | 'DOHA' | 'HAMSTRING';
   asasSupportFlags?: {
     psoriasis?: boolean;
     ibd?: boolean;
     enthesitis?: boolean;
     peripheralArthritis?: boolean;
+  };
+  // Registro informativo Fase B1: ALÍCIA, comportamiento mecánico 24h, 5 bloques de riesgo y cribado periférico 2C
+  aliciaZones?: string[];
+  aliciaIrradiation?: string[];
+  aliciaCharacteristics?: string[];
+  mechActivities24h?: string[];
+  riskFactors5?: string[];
+  peripheralInflam?: {
+    acrAr?: string[];
+    caspar?: string[];
+    asasPeriph?: string[];
+    microcrystal?: string[];
   };
 }
 

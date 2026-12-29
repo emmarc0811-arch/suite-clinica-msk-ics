@@ -49,6 +49,7 @@ export interface ExpressCifFilter1DProps {
   onTrajectoryOverrideChange: (next: string) => void;
   onOpenGuide: (guideId: string) => void;
   informativeOnlyNote?: boolean;
+  portfolioExclusions?: React.ReactNode;
 }
 
 const PRIOR_TREATMENT_OPTIONS: ReadonlyArray<{ key: string; ca: string; es: string }> = [
@@ -209,6 +210,7 @@ export const ExpressCifFilter1D: React.FC<ExpressCifFilter1DProps> = ({
   onTrajectoryOverrideChange,
   onOpenGuide,
   informativeOnlyNote = false,
+  portfolioExclusions,
 }) => {
   const { lang, tr } = useLangRaw() as LangHookValue;
   const isCa = lang === 'ca';
@@ -610,6 +612,8 @@ export const ExpressCifFilter1D: React.FC<ExpressCifFilter1DProps> = ({
           </p>
         )}
       </div>
+
+      {portfolioExclusions}
     </div>
   );
 };
