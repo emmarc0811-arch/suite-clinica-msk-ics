@@ -74,8 +74,21 @@ import {
   GuideDrawer,
   HelpPopover,
   LiveSummarySidebar,
+  ReportBaremsAudit,
+  ReportChecklistCard,
+  ReportCifBlock,
+  ReportEcapPreview,
+  ReportKeyValueGrid,
+  ReportPlanSafetyCard,
+  ReportPrintBanner,
+  ReportSectionCard,
+  ReportVerdictBanner,
   ReportViewShell,
   SectionAccordion,
+  type ReportAuditRow,
+  type ReportCifItem,
+  type ReportSummaryCard,
+  type ReportThresholdRow,
   StratifiedLayout,
   SubAccordion,
   TierBarHeader,
@@ -541,7 +554,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   // eCAP en vivo
   const [meapFormat, setMeapFormat] = React.useState<'minims' | 'full' | 'volant'>('full');
   const [meapOutputLang, setMeapOutputLang] = React.useState<CervicalLang>(lang);
-  const [reportCopied, setReportCopied] = React.useState<boolean>(false);
+  const [reportChecklist, setReportChecklist] = React.useState<Record<number, boolean>>({});
   const [demoNotice, setDemoNotice] = React.useState<string | null>(null);
 
   // Estado del prescriptor PDF
@@ -740,6 +753,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     setState(createInitialCervicalState());
     setBodyChartStrokes([]);
     setSdmGoal('');
+    setReportChecklist({});
     setWorkStatus('');
     setFilter0ReviewedNormal(false);
     setCerv1cOk(false);
@@ -877,21 +891,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     if (meapFormat === 'volant') return buildVolant7(state, ev, meapOutputLang, sdmGoal);
     return fullEcapText;
   }, [meapFormat, state, ev, meapOutputLang, sdmGoal, fullEcapText]);
-
-  const handleCopyFullReport = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(fullEcapText);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = fullEcapText;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
-    setReportCopied(true);
-    window.setTimeout(() => setReportCopied(false), 2000);
-  };
 
   const romObj: CervicalRomInput = state.rom ?? {
     flexionDeg: null, extensionDeg: null, sideBendRightDeg: null, sideBendLeftDeg: null,
@@ -4076,203 +4075,310 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
           </TierFlowBar>
         </StratifiedLayout>
       ) : (
-        /* ================= VISTA 2 — INFORME COMPLETO eCAP (5 SECCIONES ESTÁNDAR) ================= */
-        <ReportViewShell
-          title={tr('Informe Clínic eCAP — Columna Cervical v1.0.0', 'Informe Clínico eCAP — Columna Cervical v1.0.0')}
-          subtitle={`${tr(ev.titleCa, ev.titleEs)} · ${ev.ecapCode}`}
-          onBackToSheet={() => {
-            setViewMode('sheet');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          ecapText={fullEcapText}
-          onPrintClinicalReport={() => window.print()}
-          onPrintPatientSheet={() => void handleGeneratePdf()}
-        >
-          {pdfNotice && (
-            <div className="no-print rounded-xl border border-[#CBDCEB] bg-[#E6F2FA] px-3.5 py-2 text-xs text-[#003B5C]">
-              {pdfNotice}
-            </div>
-          )}
+        /* ================= VISTA 2 — INFORME COMPLETO eCAP (MOLDE MAESTRO LUMBAR) ================= */
+        (() => {
+          const isInsufficient = ev.destination === 'INSUFFICIENT_DATA';
+          const isUrgent = ev.destination === 'URGENCIES';
+          const dateStr = new Date().toLocaleDateString(isCa ? 'ca-ES' : 'es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const profileStr = `${state.age !== null ? `${state.age}a` : tr('Edat N/V', 'Edad N/V')} · ${state.sex ? tr(state.sex === 'female' ? 'Dona' : state.sex === 'male' ? 'Home' : 'Altre', state.sex === 'female' ? 'Mujer' : state.sex === 'male' ? 'Hombre' : 'Otro') : tr('Sexe N/V', 'Sexo N/V')}`;
+          const ecapCodeDisplay = isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente');
 
-          <div className="print-container space-y-4">
-            {/* 1. Dictamen de complejidad y auditoría */}
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                    {tr('1. Dictamen de complexitat (Taula 3 + Regla d’Or)', '1. Dictamen de complejidad (Tabla 3 + Regla de Oro)')}
-                  </div>
-                  <h3 className="mt-0.5 text-base font-extrabold text-[#003B5C]">
-                    {tr(ev.titleCa, ev.titleEs)}
-                  </h3>
-                </div>
-                <span className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-white" style={{ backgroundColor: visuals.color }}>
-                  {ev.ecapCode}{ev.taula3.total !== null ? ` · T3 ${ev.taula3.total}/19` : ''}
-                </span>
-              </div>
-              <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-700">
-                {(isCa ? ev.reasonsCa : ev.reasonsEs).map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-              </ul>
-              {ev.manipulationContraindicated && (
-                <div className="mt-3 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-800">
-                  {tr(
-                    '⚠ Contraindicació absoluta de manipulació cervical (5D-3N / mielopatia / inestabilitat C0–C2).',
-                    '⚠ Contraindicación absoluta de manipulación cervical (5D-3N / mielopatía / inestabilidad C0–C2).'
-                  )}
+          const auditRows: ReportAuditRow[] = cutoffAudit.map((row) => ({
+            id: row.id,
+            dimension: row.dimension,
+            patientValue: row.patientValue,
+            verdictState: row.verdictState === 'PENDING' ? 'INSUFFICIENT_DATA' : (row.verdictState as ReportAuditRow['verdictState']),
+            verdictLabel:
+              row.verdictState === 'PASS_LOW'
+                ? tr('Compleix baixa complexitat', 'Cumple baja complejidad')
+                : row.verdictState === 'FAIL_LOW'
+                  ? isUrgent && row.id === 'filter0'
+                    ? tr('Alerta crítica / Urgent', 'Alerta crítica / Urgente')
+                    : tr('No compleix baixa complexitat', 'No cumple baja complejidad')
+                  : tr('Dades insuficients per valorar', 'Datos insuficientes para valorar'),
+            isUrgent: isUrgent && row.id === 'filter0',
+            onJump: () => jumpTo(row.jumpTier ?? 1, row.jumpCard),
+          }));
+
+          const thresholdRows: ReportThresholdRow[] = [
+            { id: 't_f0', dimension: tr('Seguretat Filtre 0 (5D-3N / Mielop. Cook)', 'Seguridad Filtro 0 (5D-3N / Mielop. Cook)'), lowCutoff: tr('0 alertes · Cook ≤ 1/5', '0 alertas · Cook ≤ 1/5'), highCutoff: tr('≥ 1 bandera, 5D-3N o Cook ≥ 3/5 (Urgències / COT Pref.)', '≥ 1 bandera, 5D-3N o Cook ≥ 3/5 (Urgencias / COT Pref.)') },
+            { id: 't_chr', dimension: tr('Cronologia i trauma S13.4', 'Cronología y trauma S13.4'), lowCutoff: tr('≥ 6 setm. · sense S13.4', '≥ 6 sem · sin S13.4'), highCutoff: tr('< 6 setm. (EAP) o fuetada S13.4 (fora FisioAPiC)', '< 6 sem (EAP) o latigazo S13.4 (fuera FisioAPiC)') },
+            { id: 't_eva', dimension: 'EVA (0–10)', lowCutoff: 'EVA ≤ 6/10', highCutoff: 'EVA > 6/10 (SR)' },
+            { id: 't_npq', dimension: 'NPQ (/36 o /32)', lowCutoff: tr('0–24% (.1) · 25–39% (.2 baixa)', '0–24% (.1) · 25–39% (.2 baja)'), highCutoff: tr('40–49% (frontera) · ≥ 50% (SR directe)', '40–49% (frontera) · ≥ 50% (SR directo)') },
+            { id: 't_eq', dimension: 'EQ-5D-5L / EQ-VAS', lowCutoff: tr('Màx. 1–2 · VAS ≥ 60', 'Máx. 1–2 · VAS ≥ 60'), highCutoff: tr('Màx. ≥ 3 · VAS < 60', 'Máx. ≥ 3 · VAS < 60') },
+            { id: 't_flr', dimension: tr('Prova del sòl i Barthel', 'Prueba de suelo y Barthel'), lowCutoff: tr('Autònom · Barthel ≥ 80', 'Autónomo · Barthel ≥ 80'), highCutoff: tr('No autònom o Barthel < 80', 'No autónomo o Barthel < 80') },
+            { id: 't_wai', dimension: tr('Wainner / Radiculopatia / ASAS', 'Wainner / Radiculopatía / ASAS'), lowCutoff: tr('Wainner 0–2/4 · MRC 5/5 · ASAS < 3', 'Wainner 0–2/4 · MRC 5/5 · ASAS < 3'), highCutoff: tr('Wainner ≥ 3/4 · dèficit C5–T1 o ASAS ≥ 3–4 (Reuma)', 'Wainner ≥ 3/4 · déficit C5–T1 o ASAS ≥ 3–4 (Reuma)') },
+            { id: 't_t3', dimension: tr('Taula 3 CatSalut (6–19 pts)', 'Tabla 3 CatSalut (6–19 pts)'), lowCutoff: tr('7–10 pts (Baixa complexitat)', '7–10 pts (Baja complejidad)'), highCutoff: tr('11–19 pts (Mitjana–Alta / SR)', '11–19 pts (Media–Alta / SR)') },
+          ];
+
+          const summaryCards: ReportSummaryCard[] = [];
+          const p1Items: string[] = [];
+          if (state.age !== null) p1Items.push(`${tr('Edat:', 'Edad:')} ${state.age} ${tr('anys', 'años')}`);
+          if (state.durationWeeks !== null) p1Items.push(`${tr('Evolució:', 'Evolución:')} ${state.durationWeeks} ${tr('setm.', 'sem')}`);
+          if (state.eva !== null) p1Items.push(`EVA: ${state.eva}/10`);
+          if (state.traumaS134) p1Items.push('Trauma / fuetada S13.4');
+          if (state.painLocation) {
+            const locMap: Record<typeof state.painLocation, string> = {
+              axial: tr('Axial / cervicalgia', 'Axial / cervicalgia'),
+              scapular: tr('Escapular / dorsal alta', 'Escapular / dorsal alta'),
+              radicular_arm: tr('Irradiat a braç / EESS', 'Irradiado a brazo / EESS'),
+              cervicogenic_headache: tr('Cefalea cervicogènica (C2–C3)', 'Cefalea cervicogénica (C2–C3)'),
+            };
+            p1Items.push(`${tr('Localització:', 'Localización:')} ${locMap[state.painLocation] || state.painLocation}`);
+          }
+          if (p1Items.length) summaryCards.push({ id: '1a', title: tr('1A · Perfil, evolució i EVA', '1A · Perfil, evolución y EVA'), items: p1Items, onEdit: () => jumpTo(1, 'cerv_1a') });
+
+          const p1bItems: string[] = [];
+          if (filter0ReviewedNormal && !hasAnyFilter0Flag) p1bItems.push(tr('Filtre 0 revisat negatiu (5D-3N, mielopatia, C0–C2)', 'Filtro 0 revisado negativo (5D-3N, mielopatía, C0–C2)'));
+          if (hasAnyFilter0Flag) p1bItems.push(tr('Alertes actives al Filtre 0', 'Alertas activas en Filtro 0'));
+          if (ev.cookMyelopathy.count > 0) p1bItems.push(`Cook mielopatia: ${ev.cookMyelopathy.count}/5`);
+          if (p1bItems.length) summaryCards.push({ id: '1b', title: tr('1B · Banderes vermelles', '1B · Banderas rojas'), items: p1bItems, onEdit: () => jumpTo(1, 'cerv_1b') });
+
+          const p1cItems: string[] = [];
+          if (state.aromRotationIpsiDeg !== null) p1cItems.push(`${tr('Rotació ipsi.:', 'Rotación ipsi.:')} ${state.aromRotationIpsiDeg}°`);
+          if (state.mrcMin !== null) p1cItems.push(`MRC mín.: ${state.mrcMin}/5`);
+          if (ev.wainner.positiveCount > 0 || cerv2bOk) p1cItems.push(`Wainner: ${ev.wainner.positiveCount}/4`);
+          if (ev.asasCount > 0 || cerv2cOk) p1cItems.push(`ASAS/Braun: ${ev.asasCount}/7`);
+          if (p1cItems.length) summaryCards.push({ id: '1c', title: tr('1C/2B · Exploració i Clústers', '1C/2B · Exploración y Clústeres'), items: p1cItems, onEdit: () => jumpTo(1, 'cerv_1c') });
+
+          const p3Items: string[] = [];
+          if (ev.npq.percent !== null) p3Items.push(`NPQ (${state.npqDrives ? '/36' : '/32'}): ${ev.npq.percent}% (${ev.npq.rawScore}/${ev.npq.maxScore})`);
+          if (ev.painDetect) p3Items.push(`painDETECT: ${ev.painDetect.total}/38 (${ev.painDetect.category})`);
+          if (state.eq5dMaxLevel !== null || state.eq5dVas !== null) p3Items.push(`EQ-5D ${tr('màx.', 'máx.')} ${state.eq5dMaxLevel ?? '—'} · VAS ${state.eq5dVas ?? '—'}/100`);
+          if (state.barthel !== null) p3Items.push(`Barthel: ${state.barthel}/100`);
+          if (sdmGoal.trim()) p3Items.push(`SDM: ${sdmGoal.trim()}`);
+          if (p3Items.length) summaryCards.push({ id: '3a', title: tr('3A/3B · PROMs i objectius', '3A/3B · PROMs y objetivos'), items: p3Items, onEdit: () => jumpTo(3, 'cerv_3a') });
+
+          const cifItems: ReportCifItem[] = [
+            { code: 'b280', value: cifDomains.bPain, name: tr('Dolor cervical', 'Dolor cervical'), affects: tr('Tolerància postural i descans', 'Tolerancia postural y descanso') },
+            { code: 'b710', value: cifDomains.bMobility, name: tr('Mobilitat cervical', 'Movilidad cervical'), affects: tr('Gir cervical i conducció', 'Giro cervical y conducción') },
+            { code: 'b134', value: cifDomains.bSleep, name: tr('Son', 'Sueño'), affects: tr('Descans nocturn reparador', 'Descanso nocturno reparador') },
+            { code: 's7600', value: cifDomains.sCervical, name: tr('Columna cervical', 'Columna cervical'), affects: tr('Estructura axial / radicular', 'Estructura axial / radicular') },
+            { code: 'd850', value: cifDomains.dWorkAvd, name: tr('Feina i AVD', 'Trabajo y AVD'), affects: tr('Jornada laboral i autocura', 'Jornada laboral y autocuidado'), isAct: true },
+            { code: 'd430', value: cifDomains.dCarryLift, name: tr('Aixecar / carregar pes', 'Levantar / cargar peso'), affects: tr('Manipulació de càrregues', 'Manipulación de cargas'), isAct: true },
+            { code: 'd475', value: cifDomains.dDrivingRead, name: tr('Conduir / llegir', 'Conducir / leer'), affects: tr('Pantalla, lectura i retrovisors', 'Pantalla, lectura y retrovisores'), isAct: true },
+          ]
+            .filter((x) => x.value > 0)
+            .map((x) => ({
+              code: x.code,
+              formattedCodeValue: `${x.code}.${x.value}`,
+              name: x.name,
+              qualifierLabel: getCifLabel(x.value, isCa),
+              affects: x.affects,
+              severityTone: x.value >= 3 ? 'severe' : x.value === 2 ? 'moderate' : 'mild',
+              breaksLowComplexity: !!x.isAct && x.value >= 3,
+            }));
+
+          const serviceLabel = isInsufficient ? tr('Pendent', 'Pendiente') : ecapCodeDisplay;
+          const reqSummary = isInsufficient
+            ? tr('Completeu evolució, banderes vermelles (1B) i EVA per obtenir els requisits del destí.', 'Complete evolución, banderas rojas (1B) y EVA para obtener los requisitos del destino.')
+            : ev.destination === 'FISIOAPIC'
+              ? tr('Checklist 9E CONS / FIS01 sense imatge prèvia (Choosing Wisely).', 'Checklist 9E CONS / FIS01 sin imagen previa (Choosing Wisely).')
+              : tr('Checklist OC AD00001 / Destí AE amb justificació clínica completa.', 'Checklist OC AD00001 / Destino AE con justificación clínica completa.');
+          const reqItems = isInsufficient
+            ? []
+            : ev.destination === 'FISIOAPIC'
+              ? [
+                  tr('CIM-10 M54.2 registrat sense traumatisme responsable (S13.4)', 'CIM-10 M54.2 registrado sin traumatismo responsable (S13.4)'),
+                  tr('EVA ≤ 6/10 i NPQ < 40% registrats', 'EVA ≤ 6/10 y NPQ < 40% registrados'),
+                  tr('EQ-5D-5L, prova de sòl autònoma i Barthel ≥ 80', 'EQ-5D-5L, prueba de suelo autónoma y Barthel ≥ 80'),
+                  tr('Grup MEA[P] assignat sense prova d’imatge prèvia', 'Grupo MEA[P] asignado sin prueba de imagen previa'),
+                ]
+              : [
+                  tr('CIM-10 i exclusió explícita de banderes vermelles / 5D-3N / mielopatia', 'CIM-10 y exclusión explícita de banderas rojas / 5D-3N / mielopatía'),
+                  tr('Cronologia + EVA + exploració neurològica C5–T1 / via llarga', 'Cronología + EVA + exploración neurológica C5–T1 / vía larga'),
+                  tr('Desglossament CIF, NPQ, EQ-5D-5L, prova de sòl i Barthel', 'Desglose CIF, NPQ, EQ-5D-5L, prueba de suelo y Barthel'),
+                  isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs,
+                ];
+
+          const planRecs = isInsufficient
+            ? []
+            : [
+                ...(ev.activeRadiculopathy
+                  ? [{
+                      id: 'thoomes',
+                      title: tr('Submòdul Radiculopatia (Thoomes)', 'Submódulo Radiculopatía (Thoomes)'),
+                      body: tr('Sliders suaus, descàrrega i analogia de les brases. Bloqueig: NO HVLA cervical, NO tracció axial mecànica, NO basar maneig en kinesiotape/punció seca.', 'Sliders suaves, descarga y analogía de las brasas. Bloqueo: NO HVLA cervical, NO tracción axial mecánica, NO basar manejo en kinesiotape/punción seca.'),
+                    }]
+                  : []),
+                ...(state.cervicogenicDizzinessActive
+                  ? [{
+                      id: 'vor',
+                      title: tr('Submòdul Mareig Cervicogènic (VOR)', 'Submódulo Mareo Cervicogénico (VOR)'),
+                      body: tr(cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_ca, cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_es),
+                    }]
+                  : []),
+                {
+                  id: 'crisis',
+                  title: tr('Pauta de crisi («botó de volum»)', 'Pauta de crisis («botón de volumen»)'),
+                  body: tr(cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca, cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es),
+                },
+              ];
+
+          return (
+            <ReportViewShell
+              title={tr('Informe Clínic eCAP — Columna Cervical v1.0.0', 'Informe Clínico eCAP — Columna Cervical v1.0.0')}
+              subtitle={isInsufficient ? tr('Pendent de valorar', 'Pendiente de valorar') : `${tr(ev.titleCa, ev.titleEs)} · ${ecapCodeDisplay}`}
+              onBackToSheet={() => {
+                setViewMode('sheet');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              ecapText={fullEcapText}
+              onPrintClinicalReport={() => window.print()}
+              onPrintPatientSheet={() => void handleGeneratePdf()}
+              patientSheetLabel={tr('Imprimir Full / PDF Pacient', 'Imprimir Hoja / PDF Paciente')}
+              printBanner={
+                <ReportPrintBanner
+                  title={tr('Informe Clínic de Cribratge — Columna Cervical', 'Informe Clínico de Cribado — Columna Cervical')}
+                  version="1.0.0"
+                  dateText={dateStr}
+                  profileText={profileStr}
+                />
+              }
+            >
+              {pdfNotice && (
+                <div className="no-print rounded-xl border border-[#CBDCEB] bg-[#E6F2FA] px-3.5 py-2 text-xs text-[#003B5C]">
+                  {pdfNotice}
                 </div>
               )}
-              <details className="mt-3 rounded-xl border border-slate-200 bg-[#F8FBFE] p-3 text-xs">
-                <summary className="cursor-pointer font-bold text-[#003B5C]">
-                  {tr(`Auditoria de barems (${passCount}/${cutoffAudit.length} compleixen baixa complexitat)`, `Auditoría de baremos (${passCount}/${cutoffAudit.length} cumplen baja complejidad)`)}
-                </summary>
-                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                  {cutoffAudit.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 border border-slate-100">
-                      <span className="font-semibold text-slate-700">{item.dimension}</span>
-                      <span className={item.verdictState === 'FAIL_LOW' ? 'font-bold text-rose-700' : item.verdictState === 'PASS_LOW' ? 'font-bold text-emerald-700' : 'text-slate-500'}>
-                        {item.patientValue}
+
+              <ReportVerdictBanner
+                verdictLabel={isInsufficient ? tr('Dades insuficients — introduïu evolució, banderes vermelles i EVA', 'Datos insuficientes — introduzca evolución, banderas rojas y EVA') : tr(ev.titleCa, ev.titleEs)}
+                verdictColor={visuals.color}
+                isInsufficientData={isInsufficient}
+                isUrgent={isUrgent}
+                trajectoryBadge={ev.apPattern ? `${tr('Quadre', 'Cuadro')} ${ev.apPattern}` : null}
+                extraBadges={[
+                  ...(ev.nptfGrade ? [`NPTF ${ev.nptfGrade}`] : []),
+                  ...(ev.cookMyelopathy.highSuspicion ? [`Cook ${ev.cookMyelopathy.count}/5`] : []),
+                  ...(ev.manipulationContraindicated ? ['NO HVLA'] : []),
+                ]}
+                ecapCode={isInsufficient ? null : ecapCodeDisplay}
+                scoreBand={ev.taula3.total !== null ? `T3: ${ev.taula3.total}/19` : tr('Sense estratificar', 'Sin estratificar')}
+                destinationText={isInsufficient ? tr('Completar mòduls clínics per calcular complexitat i circuit', 'Completar módulos clínicos para calcular complejidad y circuito') : tr(ev.imagingAdvice.labelCa, ev.imagingAdvice.labelEs)}
+                rationaleItems={isInsufficient ? [] : (isCa ? ev.reasonsCa : ev.reasonsEs)}
+                principleNote={tr(
+                  'Algoritme estratificat ICS · APiC / CatSalut amb Filtre 0 (5D-3N, mielopatia Cook, C0–C2), Wainner, NPQ (/36 o /32) i Taula 3 (6–19 pts).',
+                  'Algoritmo estratificado ICS · APiC / CatSalut con Filtro 0 (5D-3N, mielopatía Cook, C0–C2), Wainner, NPQ (/36 o /32) y Tabla 3 (6–19 pts).'
+                )}
+                topAlerts={
+                  ev.manipulationContraindicated ? (
+                    <div className="flex items-start gap-2.5 rounded-xl border-2 border-red-300 bg-red-50 p-3.5 text-xs font-extrabold text-red-900">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                      <span>
+                        {tr(
+                          'CONTRAINDICACIÓ ABSOLUTA DE MANIPULACIÓ CERVICAL (5D-3N / mielopatia / inestabilitat C0–C2).',
+                          'CONTRAINDICACIÓN ABSOLUTA DE MANIPULACIÓN CERVICAL (5D-3N / mielopatía / inestabilidad C0–C2).'
+                        )}
                       </span>
                     </div>
-                  ))}
-                </div>
-              </details>
-            </section>
+                  ) : null
+                }
+              >
+                <ReportBaremsAudit rows={auditRows} thresholds={thresholdRows} />
+              </ReportVerdictBanner>
 
-            {/* 2. Resumen de datos, CIF y CAL-CP */}
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs text-xs">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                {tr('2. Resum de dades registrades, perfil CIF i CIE-11 CAL-CP', '2. Resumen de datos registrados, perfil CIF y CIE-11 CAL-CP')}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>CIM-10:</strong> {state.cim10 || '—'}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPTF / {tr('Quadre', 'Cuadro')}:</strong> {ev.nptfGrade ?? '—'} / {ev.apPattern ?? '—'}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>EVA / {tr('Evolució', 'Evolución')}:</strong> {state.eva ?? '—'}/10 · {state.durationWeeks ?? '—'} {tr('setm.', 'sem')}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NPQ ({state.npqDrives ? '/36' : '/32'}):</strong> {ev.npq.percent ?? '—'}%{ev.npq.rawScore !== null ? ` (${ev.npq.rawScore}/${ev.npq.maxScore})` : ''}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>Wainner / MRC:</strong> {ev.wainner.positiveCount}/4 · MRC {state.mrcMin ?? '—'}/5</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>painDETECT:</strong> {ev.painDetect ? `${ev.painDetect.total}/38 (${ev.painDetect.category})` : '—'}</div>
-              </div>
-              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                <strong>{tr('Perfil CIF decodificat:', 'Perfil CIF decodificado:')}</strong>{' '}
-                b280.{cifDomains.bPain} · b710.{cifDomains.bMobility} · b134.{cifDomains.bSleep} · s7600.{cifDomains.sCervical} · d850.{cifDomains.dWorkAvd} · d430.{cifDomains.dCarryLift} · d475.{cifDomains.dDrivingRead} · e.{cifDomains.eEnvironment}
-              </div>
-              {ev.calCpActive && ev.cie11Suggestions.length > 0 && (
-                <div className="mt-2 rounded-xl border border-sky-200 bg-[#E6F2FA] p-3">
-                  <strong>CIE-11 CAL-CP (&gt; 3 mesos):</strong>{' '}
-                  {ev.cie11Suggestions.map((s) => `${s.code}${s.foundationId ? ` (ID ${s.foundationId})` : ''}`).join(' · ')}
-                </div>
-              )}
-              {sdmGoal.trim() && (
-                <div className="mt-2 text-slate-700">
-                  <strong>{tr('Objectiu SDM pactat:', 'Objetivo SDM pactado:')}</strong> {sdmGoal}
-                </div>
-              )}
-            </section>
-
-            {/* 3. Requisitos y pruebas obligatorias */}
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs text-xs">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                {tr('3. Requisits i proves obligatòries (Choosing Wisely / eCAP)', '3. Requisitos y pruebas obligatorias (Choosing Wisely / eCAP)')}
-              </div>
-              <p className="mt-2 font-bold text-[#003B5C]">
-                {isCa ? ev.imagingAdvice.labelCa : ev.imagingAdvice.labelEs}
-              </p>
-              <p className="mt-0.5 text-slate-700">{isCa ? ev.imagingAdvice.detailCa : ev.imagingAdvice.detailEs}</p>
-              <div className="mt-3 rounded-xl border border-slate-200 bg-[#F8FBFE] p-3 text-slate-700">
-                {ev.destination === 'FISIOAPIC'
-                  ? tr(
-                      'Checklist 9E CONS / FIS01: CIM-10 (M54.2), EVA ≤ 6, EQ-5D, NPQ < 40%, prova de sòl autònoma, Barthel ≥ 80, grup MEA[P], sense imatge prèvia.',
-                      'Checklist 9E CONS / FIS01: CIM-10 (M54.2), EVA ≤ 6, EQ-5D, NPQ < 40%, prueba de suelo autónoma, Barthel ≥ 80, grupo MEA[P], sin imagen previa.'
-                    )
-                  : tr(
-                      'Checklist OC AD00001 / Destí AE: CIM-10, exclusió de red flags, cronologia + EVA, exploració neuro C5–T1 / via llarga, sòl/Barthel, desglossament CIF + NPQ + EQ-5D.',
-                      'Checklist OC AD00001 / Destino AE: CIM-10, exclusión de red flags, cronología + EVA, exploración neuro C5–T1 / vía larga, suelo/Barthel, desglose CIF + NPQ + EQ-5D.'
-                    )}
-              </div>
-            </section>
-
-            {/* 4. Plan de acción */}
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs text-xs space-y-2.5">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                {tr('4. Pla d’acció, prescripció Canal Salut i xarxa de seguretat', '4. Plan de acción, prescripción Canal Salut y red de seguridad')}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
-                <div>
-                  <div className="font-extrabold text-[#003B5C]">
-                    {activeSession.session_code} — {tr(activeSession.title_ca, activeSession.title_es)} (RPE {activeSession.rpe_target})
+              <ReportSectionCard
+                title={tr('2. Resum de Dades Registrades i Perfil Funcional CIF Decodificat', '2. Resumen de Datos Registrados y Perfil Funcional CIF Decodificado')}
+                icon="summary"
+                rightSlot={
+                  <span className="rounded-lg bg-[#E6F2FA] px-2.5 py-1 font-mono text-xs font-bold text-[#0066A1]">
+                    CIM-10: {state.cim10 || '—'}
+                  </span>
+                }
+              >
+                <ReportKeyValueGrid cards={summaryCards} />
+                {ev.calCpActive && ev.cie11Suggestions.length > 0 && (
+                  <div className="mt-3.5 rounded-xl border border-[#0066A1]/30 bg-[#E6F2FA] p-3.5 text-xs text-[#003B5C]">
+                    <div className="font-extrabold uppercase tracking-wider text-[#0066A1]">
+                      CIE-11 CAL-CP (&gt; 3 {tr('mesos', 'meses')})
+                    </div>
+                    <p className="mt-1 font-semibold">
+                      {ev.cie11Suggestions.map((sg) => `${sg.code}${sg.foundationId ? ` (ID ${sg.foundationId})` : ''} — ${tr(sg.labelCa, sg.labelEs)}`).join(' · ')}
+                    </p>
                   </div>
-                  <div className="text-[11px] text-slate-600">{tr(activeSession.focus_ca, activeSession.focus_es)}</div>
-                </div>
-                <button
-                  type="button"
-                  disabled={pdfBusy}
-                  onClick={() => void handleGeneratePdf()}
-                  className="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3 py-2 text-[11px] font-extrabold text-white hover:bg-[#003B5C]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>PDF {activeSession.session_code}</span>
-                </button>
-              </div>
-              {ev.activeRadiculopathy && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
-                  <strong>{tr('Submòdul Radiculopatia (Thoomes):', 'Submódulo Radiculopatía (Thoomes):')}</strong>{' '}
-                  {tr(
-                    'Sliders suaus, descàrrega i analogia de les brases. Bloqueig: NO HVLA cervical, NO tracció axial mecànica, NO basar maneig en kinesiotape/punció seca.',
-                    'Sliders suaves, descarga y analogía de las brasas. Bloqueo: NO HVLA cervical, NO tracción axial mecánica, NO basar manejo en kinesiotape/punción seca.'
-                  )}
-                </div>
-              )}
-              {state.cervicogenicDizzinessActive && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-[#003B5C]">
-                  <strong>{tr('Submòdul Mareig Cervicogènic (VOR):', 'Submódulo Mareo Cervicogénico (VOR):')}</strong>{' '}
-                  {tr(
-                    cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_ca,
-                    cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_es
-                  )}
-                </div>
-              )}
-              <div className="text-[11px] text-slate-700">
-                <strong>{tr('Pauta de crisi:', 'Pauta de crisis:')}</strong>{' '}
-                {tr(cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca, cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es)}
-              </div>
-            </section>
+                )}
+                <ReportCifBlock
+                  items={cifItems}
+                  onAutoFill={handleAutoFillCif}
+                  onAdjust={() => jumpTo(3, 'cerv_3c')}
+                />
+              </ReportSectionCard>
 
-            {/* 5. Texto eCAP / SOAP */}
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>{tr('5. Text estructurat eCAP / SOAP', '5. Texto estructurado eCAP / SOAP')}</span>
-                </div>
-                <div className="no-print flex items-center gap-2">
-                  <div className="inline-flex rounded-lg border border-[#CBDCEB] bg-[#F4F8FB] p-0.5 text-[10px] font-bold">
-                    {(['ca', 'es'] as const).map((l) => (
-                      <button
-                        key={l}
-                        type="button"
-                        onClick={() => setMeapOutputLang(l)}
-                        className={`rounded px-2 py-0.5 ${meapOutputLang === l ? 'bg-[#0066A1] text-white' : 'text-[#003B5C]'}`}
-                      >
-                        {l.toUpperCase()}
-                      </button>
+              <ReportChecklistCard
+                serviceLabel={serviceLabel}
+                summaryText={reqSummary}
+                items={reqItems}
+                checkedMap={reportChecklist}
+                onToggleItem={(idx) => setReportChecklist((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+              >
+                {!isInsufficient && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
+                    <strong>Choosing Wisely:</strong> {isCa ? ev.imagingAdvice.detailCa : ev.imagingAdvice.detailEs}
+                  </div>
+                )}
+              </ReportChecklistCard>
+
+              <ReportPlanSafetyCard
+                recommendations={planRecs}
+                naturalHistoryTitle={tr(cervicalEducation.naturalHistory.title.ca, cervicalEducation.naturalHistory.title.es)}
+                naturalHistoryBody={
+                  <ul className="list-disc space-y-1 pl-4">
+                    {cervicalEducation.naturalHistory.points.map((pt, i) => (
+                      <li key={i}>{tr(pt.ca, pt.es)}</li>
                     ))}
+                  </ul>
+                }
+                safetyNetText={
+                  tr(
+                    'Reconsultar urgentment si apareixen mareig amb visió doble, dificultat per parlar o empassar, caigudes sobtades (5D-3N), torpesa fina a les mans, inestabilitat en caminar, alteració d’esfínters, febre o pèrdua de força progressiva.',
+                    'Reconsultar urgentemente si aparecen mareo con visión doble, dificultad para hablar o tragar, caídas súbitas (5D-3N), torpeza fina en las manos, inestabilidad al caminar, alteración de esfínteres, fiebre o pérdida de fuerza progresiva.'
+                  )
+                }
+              >
+                {!isInsufficient && !ev.blockedImmediately && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3.5 text-xs">
+                    <div>
+                      <div className="font-extrabold text-[#003B5C]">
+                        {activeSession.session_code} — {tr(activeSession.title_ca, activeSession.title_es)} (RPE {activeSession.rpe_target})
+                      </div>
+                      <div className="text-[11px] text-slate-600">{tr(activeSession.focus_ca, activeSession.focus_es)}</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={pdfBusy}
+                      onClick={() => void handleGeneratePdf()}
+                      className="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#003B5C] disabled:opacity-60"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>PDF {activeSession.session_code}</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyFullReport()}
-                    className="rounded-lg bg-[#0066A1] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#003B5C]"
-                  >
-                    {reportCopied ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" /> {tr('Copiat!', '¡Copiado!')}</span> : tr('Copiar', 'Copiar')}
-                  </button>
-                </div>
-              </div>
-              <pre className="whitespace-pre-wrap rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3.5 font-mono text-[11px] leading-relaxed text-slate-800">
-                {fullEcapText}
-              </pre>
-            </section>
-          </div>
-        </ReportViewShell>
+                )}
+                {ev.blockedImmediately && (
+                  <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-900">
+                    {tr('Derivació urgent/preferent activa: no lliurar pauta d’exercicis fins a la valoració especialitzada.', 'Derivación urgente/preferente activa: no entregar pauta de ejercicios hasta la valoración especializada.')}
+                  </div>
+                )}
+              </ReportPlanSafetyCard>
+
+              <ReportEcapPreview
+                preTestId="cervical-report-ecap-pre"
+                ecapText={liveMeapText}
+                formats={[
+                  { id: 'minims', label: tr('Resum Ràpid', 'Resumen Rápido') },
+                  { id: 'full', label: tr('Informe Complet', 'Informe Completo') },
+                  { id: 'volant', label: tr('Volant 7 Dades', 'Volante 7 Datos') },
+                ]}
+                activeFormat={meapFormat}
+                onChangeFormat={(f) => setMeapFormat(f as 'minims' | 'full' | 'volant')}
+                outputLang={meapOutputLang}
+                onChangeOutputLang={(l) => setMeapOutputLang(l)}
+                onPrintClinicalReport={() => window.print()}
+              />
+            </ReportViewShell>
+          );
+        })()
       )}
 
       {/* Cajón lateral de 12 esquemas SVG animados */}

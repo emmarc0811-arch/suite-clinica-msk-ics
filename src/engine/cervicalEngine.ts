@@ -1254,7 +1254,7 @@ export function buildCervicalEcapText(
   if (lineScales.length > 0) lines.push(lineScales.join(' | '));
 
   const lineFunc: string[] = [];
-  if (state.eq5dMaxLevel !== null) lineFunc.push(`EQ-5D-5L máx.: ${state.eq5dMaxLevel}`);
+  if (state.eq5dMaxLevel !== null) lineFunc.push(`EQ-5D-5L ${isCa ? 'màx.' : 'máx.'}: ${state.eq5dMaxLevel}`);
   if (state.eq5dVas !== null) lineFunc.push(`EQ-VAS: ${state.eq5dVas}/100`);
   if (state.barthel !== null) lineFunc.push(`Barthel: ${state.barthel}`);
   if (state.floorTestAutonomous !== null) {

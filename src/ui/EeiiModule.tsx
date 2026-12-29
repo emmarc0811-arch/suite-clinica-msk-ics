@@ -71,8 +71,21 @@ import {
   GuideDrawer,
   HelpPopover,
   LiveSummarySidebar,
+  ReportBaremsAudit,
+  ReportChecklistCard,
+  ReportCifBlock,
+  ReportEcapPreview,
+  ReportKeyValueGrid,
+  ReportPlanSafetyCard,
+  ReportPrintBanner,
+  ReportSectionCard,
+  ReportVerdictBanner,
   ReportViewShell,
   SectionAccordion,
+  type ReportAuditRow,
+  type ReportCifItem,
+  type ReportSummaryCard,
+  type ReportThresholdRow,
   StratifiedLayout,
   SubAccordion,
   TierBarHeader,
@@ -556,7 +569,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
   // eCAP en vivo
   const [meapFormat, setMeapFormat] = React.useState<'minims' | 'full' | 'volant'>('full');
   const [meapOutputLang, setMeapOutputLang] = React.useState<EeiiLang>(lang);
-  const [reportCopied, setReportCopied] = React.useState<boolean>(false);
+  const [reportChecklist, setReportChecklist] = React.useState<Record<number, boolean>>({});
   const [demoNotice, setDemoNotice] = React.useState<string | null>(null);
 
   // PDF
@@ -768,6 +781,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     setState(createInitialEeiiState('knee'));
     setBodyChartStrokes([]);
     setSdmGoal('');
+    setReportChecklist({});
     setYellowMythsCount(0);
     setPinkFlagsCount(0);
     setFilter0ReviewedNormal(false);
@@ -900,21 +914,6 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     if (meapFormat === 'volant') return buildVolant7(state, ev, meapOutputLang, sdmGoal);
     return fullEcapText;
   }, [meapFormat, state, ev, meapOutputLang, sdmGoal, fullEcapText]);
-
-  const handleCopyFullReport = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(fullEcapText);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = fullEcapText;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
-    setReportCopied(true);
-    window.setTimeout(() => setReportCopied(false), 2000);
-  };
 
   // Auditoría de 8 baremos (siempre PENDING en blanco)
   const cutoffAudit: CutoffAuditItem[] = [
@@ -3706,143 +3705,294 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
           </TierFlowBar>
         </StratifiedLayout>
       ) : (
-        /* ================= VISTA 2 — INFORME COMPLETO eCAP ================= */
-        <ReportViewShell
-          title={tr('Informe Clínic eCAP — Extremitat Inferior (EEII v1.0.0)', 'Informe Clínico eCAP — Extremidad Inferior (EEII v1.0.0)')}
-          subtitle={`${tr(ev.titleCa, ev.titleEs)} · ${ev.ecapCode}`}
-          onBackToSheet={() => {
-            setViewMode('sheet');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          ecapText={fullEcapText}
-          onPrintClinicalReport={() => window.print()}
-          onPrintPatientSheet={() => void handleGeneratePdf()}
-        >
-          {pdfNotice && (
-            <div className="no-print rounded-xl border border-[#CBDCEB] bg-[#E6F2FA] px-3.5 py-2 text-xs text-[#003B5C]">
-              {pdfNotice}
-            </div>
-          )}
-          <div className="print-container space-y-4">
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                    {tr('1. Dictamen de complexitat (Taula 3 + Regla d’Or)', '1. Dictamen de complejidad (Tabla 3 + Regla de Oro)')}
-                  </div>
-                  <h3 className="mt-0.5 text-base font-extrabold text-[#003B5C]">{tr(ev.titleCa, ev.titleEs)}</h3>
+        /* ================= VISTA 2 — INFORME COMPLETO eCAP (MOLDE MAESTRO LUMBAR) ================= */
+        (() => {
+          const isInsufficient = ev.destination === 'INSUFFICIENT_DATA';
+          const isUrgent = ev.destination === 'URGENCIES';
+          const dateStr = new Date().toLocaleDateString(isCa ? 'ca-ES' : 'es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          const profileStr = `${state.age !== null ? `${state.age}a` : tr('Edat N/V', 'Edad N/V')} · ${formatJointMode(state.jointMode, isCa)}`;
+          const ecapCodeDisplay = isCa ? ev.ecapCode : ev.ecapCode.replace('Ordinària', 'Ordinaria').replace('Preferent', 'Preferente');
+
+          const auditRows: ReportAuditRow[] = cutoffAudit.map((row) => ({
+            id: row.id,
+            dimension: row.dimension,
+            patientValue: row.patientValue,
+            verdictState: row.verdictState === 'PENDING' ? 'INSUFFICIENT_DATA' : (row.verdictState as ReportAuditRow['verdictState']),
+            verdictLabel:
+              row.verdictState === 'PASS_LOW'
+                ? tr('Compleix baixa complexitat', 'Cumple baja complejidad')
+                : row.verdictState === 'FAIL_LOW'
+                  ? isUrgent && row.id === 'filter0'
+                    ? tr('Alerta crítica / Urgent', 'Alerta crítica / Urgente')
+                    : tr('No compleix baixa complexitat', 'No cumple baja complejidad')
+                  : tr('Dades insuficients per valorar', 'Datos insuficientes para valorar'),
+            isUrgent: isUrgent && row.id === 'filter0',
+            onJump: () => jumpTo(row.jumpTier ?? 1, row.jumpCard),
+          }));
+
+          const thresholdRows: ReportThresholdRow[] = [
+            { id: 't_f0', dimension: tr('Seguretat Filtre 0 (Sèptica / Ottawa / Wells)', 'Seguridad Filtro 0 (Séptica / Ottawa / Wells)'), lowCutoff: tr('0 alertes · Ottawa/Wells negatius', '0 alertas · Ottawa/Wells negativos'), highCutoff: tr('≥ 1 bandera o exclusió cartera APiC', '≥ 1 bandera o exclusión cartera APiC') },
+            { id: 't_chr', dimension: tr('Cronologia i trauma', 'Cronología y trauma'), lowCutoff: tr('≥ 6 setm. · sense trauma agut', '≥ 6 sem · sin trauma agudo'), highCutoff: tr('< 6 setm. (EAP) o trauma agut', '< 6 sem (EAP) o trauma agudo') },
+            { id: 't_eva', dimension: 'EVA (0–10)', lowCutoff: 'EVA ≤ 6/10', highCutoff: 'EVA > 6/10 (SR)' },
+            { id: 't_wom', dimension: 'WOMAC (0–96)', lowCutoff: tr('≤ 23 (.1) · 24–35 (.2 baixa)', '≤ 23 (.1) · 24–35 (.2 baja)'), highCutoff: tr('36–47 (SR) · ≥ 48 (exclusió directa APiC)', '36–47 (SR) · ≥ 48 (exclusión directa APiC)') },
+            { id: 't_eq', dimension: 'EQ-5D-5L / EQ-VAS', lowCutoff: tr('Màx. 1–2 · VAS ≥ 60', 'Máx. 1–2 · VAS ≥ 60'), highCutoff: tr('Màx. ≥ 3 · VAS < 60', 'Máx. ≥ 3 · VAS < 60') },
+            { id: 't_flr', dimension: tr('Prova del sòl i Barthel', 'Prueba de suelo y Barthel'), lowCutoff: tr('Autònom · Barthel ≥ 80', 'Autónomo · Barthel ≥ 80'), highCutoff: tr('No autònom o Barthel < 80', 'No autónomo o Barthel < 80') },
+            { id: 't_rom', dimension: tr('Flexió (90°/95°) i MRC', 'Flexión (90°/95°) y MRC'), lowCutoff: tr('Genoll ≥ 90° · Maluc ≥ 95° · MRC 5/5', 'Rodilla ≥ 90° · Cadera ≥ 95° · MRC 5/5'), highCutoff: tr('< 90° / < 95° · MRC ≤ 4 o Trendelenburg', '< 90° / < 95° · MRC ≤ 4 o Trendelenburg') },
+            { id: 't_t3', dimension: tr('Taula 3 (6–19 pts) i BSA 2026', 'Tabla 3 (6–19 pts) y BSA 2026'), lowCutoff: tr('7–10 pts (Baixa complexitat)', '7–10 pts (Baja complejidad)'), highCutoff: tr('11–19 pts (SR) · RX + conservador previ COT maluc', '11–19 pts (SR) · RX + conservador previo COT cadera') },
+          ];
+
+          const summaryCards: ReportSummaryCard[] = [];
+          const p1Items: string[] = [];
+          if (state.age !== null) p1Items.push(`${tr('Edat:', 'Edad:')} ${state.age} ${tr('anys', 'años')}`);
+          p1Items.push(`${tr('Articulació:', 'Articulación:')} ${formatJointMode(state.jointMode, isCa)}`);
+          if (state.durationWeeks !== null) p1Items.push(`${tr('Evolució:', 'Evolución:')} ${state.durationWeeks} ${tr('setm.', 'sem')}`);
+          if (state.eva !== null) p1Items.push(`EVA: ${state.eva}/10`);
+          if (state.healthSeekingQuestion.trim()) p1Items.push(`RPS: ${state.healthSeekingQuestion.trim()}`);
+          if (p1Items.length > 1 || !isInsufficient) summaryCards.push({ id: '1a', title: tr('1A · Perfil, evolució i EVA', '1A · Perfil, evolución y EVA'), items: p1Items, onEdit: () => jumpTo(1, 'eeii_1a') });
+
+          const p1bItems: string[] = [];
+          if (filter0ReviewedNormal && !hasAnyFilter0Flag) p1bItems.push(tr('Filtre 0 revisat negatiu (sèptica, Ottawa, Wells, exclusions)', 'Filtro 0 revisado negativo (séptica, Ottawa, Wells, exclusiones)'));
+          if (hasAnyFilter0Flag) p1bItems.push(tr('Alertes actives al Filtre 0', 'Alertas activas en Filtro 0'));
+          if (p1bItems.length) summaryCards.push({ id: '1b', title: tr('1B · Banderes vermelles', '1B · Banderas rojas'), items: p1bItems, onEdit: () => jumpTo(1, 'eeii_1b') });
+
+          const p1cItems: string[] = [];
+          if (state.kneeFlexionDeg !== null) p1cItems.push(`${tr('Flexió genoll:', 'Flexión rodilla:')} ${state.kneeFlexionDeg}°`);
+          if (state.hipFlexionDeg !== null) p1cItems.push(`${tr('Flexió maluc:', 'Flexión cadera:')} ${state.hipFlexionDeg}°`);
+          if (state.mrcMin !== null) p1cItems.push(`MRC mín.: ${state.mrcMin}/5`);
+          if (ev.niceNg226Met) p1cItems.push('NICE NG226 OA+');
+          if (state.asasCount > 0) p1cItems.push(`ASAS: ${state.asasCount}/5`);
+          if (p1cItems.length) summaryCards.push({ id: '1c', title: tr('1C/2B–2D · BA/ROM i Clústers', '1C/2B–2D · BA/ROM y Clústeres'), items: p1cItems, onEdit: () => jumpTo(1, 'eeii_1c') });
+
+          const p3Items: string[] = [];
+          if (ev.womac.answeredItems > 0) p3Items.push(`WOMAC: ${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}%)`);
+          if (ev.painDetect) p3Items.push(`painDETECT: ${ev.painDetect.total}/38 (${ev.painDetect.category})`);
+          if (state.eq5dMaxLevel !== null || state.eq5dVas !== null) p3Items.push(`EQ-5D ${tr('màx.', 'máx.')} ${state.eq5dMaxLevel ?? '—'} · VAS ${state.eq5dVas ?? '—'}/100`);
+          if (state.barthel !== null) p3Items.push(`Barthel: ${state.barthel}/100`);
+          if (sdmGoal.trim()) p3Items.push(`SDM: ${sdmGoal.trim()}`);
+          if (p3Items.length) summaryCards.push({ id: '3a', title: tr('3A/3B · PROMs i objectius', '3A/3B · PROMs y objetivos'), items: p3Items, onEdit: () => jumpTo(3, 'eeii_3a') });
+
+          const cifItems: ReportCifItem[] = [
+            { code: 'b280', value: cifDomains.bPain, name: tr('Dolor articular', 'Dolor articular'), affects: tr('Càrrega i tolerància postural', 'Carga y tolerancia postural') },
+            { code: 'b710', value: cifDomains.bMobility, name: tr('Mobilitat articular', 'Movilidad articular'), affects: tr('Flexió / rotació funcional', 'Flexión / rotación funcional') },
+            { code: 'b730', value: cifDomains.bStrength, name: tr('Força muscular', 'Fuerza muscular'), affects: tr('Control de genoll i pelvis', 'Control de rodilla y pelvis') },
+            { code: 's750', value: cifDomains.sJoint, name: tr('Extremitat inferior', 'Extremidad inferior'), affects: tr('Cartílag, tendó o càpsula', 'Cartílago, tendón o cápsula') },
+            { code: 'd450', value: cifDomains.dWalking, name: tr('Caminar', 'Caminar'), affects: tr('Distància i tolerància a la marxa', 'Distancia y tolerancia a la marcha'), isAct: true },
+            { code: 'd4551', value: cifDomains.dStairs, name: tr('Pujar i baixar escales', 'Subir y bajar escaleras'), affects: tr('Control en càrrega excèntrica', 'Control en carga excéntrica'), isAct: true },
+            { code: 'd850', value: cifDomains.dAvdWork, name: tr('Feina i AVD', 'Trabajo y AVD'), affects: tr('Jornada laboral i autonomia', 'Jornada laboral y autonomía'), isAct: true },
+          ]
+            .filter((x) => x.value > 0)
+            .map((x) => ({
+              code: x.code,
+              formattedCodeValue: `${x.code}.${x.value}`,
+              name: x.name,
+              qualifierLabel: getCifLabel(x.value, isCa),
+              affects: x.affects,
+              severityTone: x.value >= 3 ? 'severe' : x.value === 2 ? 'moderate' : 'mild',
+              breaksLowComplexity: !!x.isAct && x.value >= 3,
+            }));
+
+          const serviceLabel = isInsufficient ? tr('Pendent', 'Pendiente') : ecapCodeDisplay;
+          const reqSummary = isInsufficient
+            ? tr('Completeu evolució, banderes vermelles (1B) i EVA per obtenir els requisits del destí.', 'Complete evolución, banderas rojas (1B) y EVA para obtener los requisitos del destino.')
+            : ev.imagingBlockedRoutine
+              ? tr('Evitar RX/RM rutinària (Choosing Wisely). Documentar criteris clínics NICE / WOMAC / CIF.', 'Evitar RX/RM rutinaria (Choosing Wisely). Documentar criterios clínicos NICE / WOMAC / CIF.')
+              : tr('Valorar imatge dirigida segons sospita clínica o protocol BSA 2026.', 'Valorar imagen dirigida según sospecha clínica o protocolo BSA 2026.');
+          const reqItems = isInsufficient
+            ? []
+            : [
+                tr('CIM-10 i exclusió explícita de sèptica / Ottawa / Wells / bloqueig meniscal', 'CIM-10 y exclusión explícita de séptica / Ottawa / Wells / bloqueo meniscal'),
+                tr('Cronologia + EVA + WOMAC (0–96) + EQ-5D-5L + prova de sòl + Barthel', 'Cronología + EVA + WOMAC (0–96) + EQ-5D-5L + prueba de suelo + Barthel'),
+                tr('BA/ROM funcional (genoll 90° / maluc 95°), MRC i cribratge creuat', 'BA/ROM funcional (rodilla 90° / cadera 95°), MRC y cribado cruzado'),
+                ...(ev.bsa2026Status.required
+                  ? [tr('BSA 2026 COT maluc: RX pelvis en càrrega + RX axial + tractament conservador previ', 'BSA 2026 COT cadera: RX pelvis en carga + RX axial + tratamiento conservador previo')]
+                  : []),
+              ];
+
+          const planRecs = isInsufficient
+            ? []
+            : (showKnee ? kneeSchema.phenotype_protocols : [])
+                .concat(showHip ? hipSchema.phenotype_protocols : [])
+                .slice(0, 4)
+                .map((p) => ({
+                  id: p.id,
+                  title: tr(p.title_ca, p.title_es),
+                  body: tr(p.detail_ca, p.detail_es),
+                }));
+
+          return (
+            <ReportViewShell
+              title={tr('Informe Clínic eCAP — Extremitat Inferior (EEII v1.0.0)', 'Informe Clínico eCAP — Extremidad Inferior (EEII v1.0.0)')}
+              subtitle={isInsufficient ? tr('Pendent de valorar', 'Pendiente de valorar') : `${tr(ev.titleCa, ev.titleEs)} · ${ecapCodeDisplay}`}
+              onBackToSheet={() => {
+                setViewMode('sheet');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              ecapText={fullEcapText}
+              onPrintClinicalReport={() => window.print()}
+              onPrintPatientSheet={() => void handleGeneratePdf()}
+              patientSheetLabel={tr('Imprimir Full / PDF Pacient', 'Imprimir Hoja / PDF Paciente')}
+              printBanner={
+                <ReportPrintBanner
+                  title={tr('Informe Clínic de Cribratge — Extremitat Inferior (EEII)', 'Informe Clínico de Cribado — Extremidad Inferior (EEII)')}
+                  version="1.0.0"
+                  dateText={dateStr}
+                  profileText={profileStr}
+                />
+              }
+            >
+              {pdfNotice && (
+                <div className="no-print rounded-xl border border-[#CBDCEB] bg-[#E6F2FA] px-3.5 py-2 text-xs text-[#003B5C]">
+                  {pdfNotice}
                 </div>
-                <span className="rounded-xl px-3 py-1.5 text-xs font-extrabold text-white" style={{ backgroundColor: visuals.color }}>
-                  {ev.ecapCode}{ev.taula3.total !== null ? ` · T3 ${ev.taula3.total}/19` : ''}
-                </span>
-              </div>
-              <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-slate-700">
-                {(isCa ? ev.reasonsCa : ev.reasonsEs).map((r, i) => <li key={i}>{r}</li>)}
-              </ul>
-              <details className="mt-3 rounded-xl border border-slate-200 bg-[#F8FBFE] p-3 text-xs">
-                <summary className="cursor-pointer font-bold text-[#003B5C]">
-                  {tr(`Auditoria de barems (${passCount}/${cutoffAudit.length} compleixen baixa complexitat)`, `Auditoría de baremos (${passCount}/${cutoffAudit.length} cumplen baja complejidad)`)}
-                </summary>
-                <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                  {cutoffAudit.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-2 rounded border border-slate-100 bg-white px-2.5 py-1.5">
-                      <span className="font-semibold text-slate-700">{item.dimension}</span>
-                      <span className={item.verdictState === 'FAIL_LOW' ? 'font-bold text-rose-700' : item.verdictState === 'PASS_LOW' ? 'font-bold text-emerald-700' : 'text-slate-500'}>
-                        {item.patientValue}
+              )}
+
+              <ReportVerdictBanner
+                verdictLabel={isInsufficient ? tr('Dades insuficients — introduïu evolució, banderes vermelles i EVA', 'Datos insuficientes — introduzca evolución, banderas rojas y EVA') : tr(ev.titleCa, ev.titleEs)}
+                verdictColor={visuals.color}
+                isInsufficientData={isInsufficient}
+                isUrgent={isUrgent}
+                trajectoryBadge={ev.painMechanism ? formatJointMode(state.jointMode, isCa) : null}
+                extraBadges={[
+                  ...(ev.bsa2026Status.required && !ev.bsa2026Status.complete ? ['BSA 2026!'] : []),
+                  ...(ev.womac.directExclusionApic ? ['WOMAC ≥48'] : []),
+                  ...(ev.niceNg226Met && showKnee ? ['NICE OA+'] : []),
+                ]}
+                ecapCode={isInsufficient ? null : ecapCodeDisplay}
+                scoreBand={ev.taula3.total !== null ? `T3: ${ev.taula3.total}/19` : tr('Sense estratificar', 'Sin estratificar')}
+                destinationText={
+                  isInsufficient
+                    ? tr('Completar mòduls clínics per calcular complexitat i circuit', 'Completar módulos clínicos para calcular complejidad y circuito')
+                    : ev.bsa2026Status.required && !ev.bsa2026Status.complete
+                      ? tr('ALERTA BSA 2026: pendent RX / conservador', 'ALERTA BSA 2026: pendiente RX / conservador')
+                      : ev.imagingBlockedRoutine
+                        ? tr('Sense imatge rutinària (Choosing Wisely)', 'Sin imagen rutinaria (Choosing Wisely)')
+                        : tr('Valorar imatge dirigida', 'Valorar imagen dirigida')
+                }
+                rationaleItems={isInsufficient ? [] : (isCa ? ev.reasonsCa : ev.reasonsEs)}
+                principleNote={tr(
+                  'Algoritme estratificat ICS · APiC / CatSalut amb Filtre 0 (sèptica, Ottawa, Wells), NICE NG226, WOMAC (0–96), protocol BSA 2026 i Taula 3 (6–19 pts).',
+                  'Algoritmo estratificado ICS · APiC / CatSalut con Filtro 0 (séptica, Ottawa, Wells), NICE NG226, WOMAC (0–96), protocolo BSA 2026 y Tabla 3 (6–19 pts).'
+                )}
+                topAlerts={
+                  ev.bsa2026Status.required && !ev.bsa2026Status.complete ? (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs font-semibold text-amber-950">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                      <span>
+                        {tr(`ALERTA BSA 2026 (COT maluc) — pendent: ${ev.bsa2026Status.missingCa.join(', ')}.`, `ALERTA BSA 2026 (COT cadera) — pendiente: ${ev.bsa2026Status.missingEs.join(', ')}.`)}
                       </span>
                     </div>
-                  ))}
-                </div>
-              </details>
-            </section>
+                  ) : null
+                }
+              >
+                <ReportBaremsAudit rows={auditRows} thresholds={thresholdRows} />
+              </ReportVerdictBanner>
 
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 text-xs shadow-2xs">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                {tr('2. Resum de dades, perfil CIF i CIE-11 CAL-CP', '2. Resumen de datos, perfil CIF y CIE-11 CAL-CP')}
-              </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>CIM-10 / {tr('Mode', 'Modo')}:</strong> {state.cim10 || '—'} ({formatJointMode(state.jointMode, isCa)})</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>WOMAC:</strong> {ev.womac.answeredItems > 0 ? `${ev.womac.rawScore}/96 (${ev.womac.percent ?? '—'}%)` : '—'}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>EVA / {tr('Evolució', 'Evolución')}:</strong> {state.eva ?? '—'}/10 · {state.durationWeeks ?? '—'} {tr('setm.', 'sem')}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>ROM / MRC:</strong> G {state.kneeFlexionDeg ?? '—'}° · M {state.hipFlexionDeg ?? '—'}° · MRC {state.mrcMin ?? '—'}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>NICE / Ottawa:</strong> {ev.niceNg226Met ? '+' : '-'} / {ev.ottawaPositive ? '+' : '-'}</div>
-                <div className="rounded-lg bg-[#F4F8FB] p-2.5"><strong>painDETECT:</strong> {ev.painDetect ? `${ev.painDetect.total}/38 (${ev.painDetect.category})` : '—'}</div>
-              </div>
-              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                <strong>{tr('Perfil CIF decodificat:', 'Perfil CIF decodificado:')}</strong>{' '}
-                b280.{cifDomains.bPain} · b710.{cifDomains.bMobility} · b730.{cifDomains.bStrength} · s750.{cifDomains.sJoint} · d450.{cifDomains.dWalking} · d4551.{cifDomains.dStairs} · d850.{cifDomains.dAvdWork} · e.{cifDomains.eEnvironment}
-              </div>
-              {ev.calCpActive && ev.cie11Suggestions.length > 0 && (
-                <div className="mt-2 rounded-xl border border-sky-200 bg-[#E6F2FA] p-3">
-                  <strong>CIE-11 CAL-CP (&gt; 3 mesos):</strong>{' '}
-                  {ev.cie11Suggestions.map((s) => `${s.code}${s.foundationId ? ` (ID ${s.foundationId})` : ''}`).join(' · ')}
-                </div>
-              )}
-              {sdmGoal.trim() && (
-                <div className="mt-2 text-slate-700"><strong>{tr('Objectiu SDM:', 'Objetivo SDM:')}</strong> {sdmGoal}</div>
-              )}
-            </section>
-
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 text-xs shadow-2xs">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                {tr('3. Requisits i proves del destí (Choosing Wisely / BSA 2026)', '3. Requisitos y pruebas del destino (Choosing Wisely / BSA 2026)')}
-              </div>
-              <p className="mt-2 font-bold text-[#003B5C]">
-                {ev.imagingBlockedRoutine ? tr('Evitar RX/RM rutinària (Choosing Wisely).', 'Evitar RX/RM rutinaria (Choosing Wisely).') : tr('Valorar imatge dirigida segons sospita clínica.', 'Valorar imagen dirigida según sospecha clínica.')}
-              </p>
-              {ev.bsa2026Status.required && (
-                <div className={`mt-2 rounded-xl border p-3 ${ev.bsa2026Status.complete ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
-                  <strong>{ev.bsa2026Status.complete ? tr('Protocol BSA 2026: COMPLET.', 'Protocolo BSA 2026: COMPLETO.') : tr(`ALERTA BSA 2026 — pendent: ${ev.bsa2026Status.missingCa.join(', ')}.`, `ALERTA BSA 2026 — pendiente: ${ev.bsa2026Status.missingEs.join(', ')}.`)}</strong>
-                </div>
-              )}
-            </section>
-
-            <section className="print-card space-y-2.5 rounded-2xl border border-[#CBDCEB] bg-white p-5 text-xs shadow-2xs">
-              <div className="text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                {tr('4. Pla d’acció, Canal Salut S02–S07 i xarxa de seguretat', '4. Plan de acción, Canal Salut S02–S07 y red de seguridad')}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3">
-                <div>
-                  <div className="font-extrabold text-[#003B5C]">
-                    {activeSession.session_code} — {tr(activeSession.title_ca, activeSession.title_es)} (RPE {activeSession.rpe_target})
+              <ReportSectionCard
+                title={tr('2. Resum de Dades Registrades i Perfil Funcional CIF Decodificat', '2. Resumen de Datos Registrados y Perfil Funcional CIF Decodificado')}
+                icon="summary"
+                rightSlot={
+                  <span className="rounded-lg bg-[#E6F2FA] px-2.5 py-1 font-mono text-xs font-bold text-[#0066A1]">
+                    CIM-10: {state.cim10 || '—'}
+                  </span>
+                }
+              >
+                <ReportKeyValueGrid cards={summaryCards} />
+                {ev.calCpActive && ev.cie11Suggestions.length > 0 && (
+                  <div className="mt-3.5 rounded-xl border border-[#0066A1]/30 bg-[#E6F2FA] p-3.5 text-xs text-[#003B5C]">
+                    <div className="font-extrabold uppercase tracking-wider text-[#0066A1]">
+                      CIE-11 CAL-CP (&gt; 3 {tr('mesos', 'meses')})
+                    </div>
+                    <p className="mt-1 font-semibold">
+                      {ev.cie11Suggestions.map((sg) => `${sg.code}${sg.foundationId ? ` (ID ${sg.foundationId})` : ''} — ${tr(sg.labelCa, sg.labelEs)}`).join(' · ')}
+                    </p>
                   </div>
-                  <div className="text-[11px] text-slate-600">{activeSession.file}</div>
-                </div>
-                <button type="button" disabled={pdfBusy} onClick={() => void handleGeneratePdf()} className="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3 py-2 text-[11px] font-extrabold text-white hover:bg-[#003B5C]">
-                  <Download className="h-3.5 w-3.5" />
-                  <span>PDF {activeSession.session_code}</span>
-                </button>
-              </div>
-              <p className="text-[11px] text-slate-700">
-                {tr(sharedSchema.communication_scripts_nocebo_free.cartilage_sponge_ca, sharedSchema.communication_scripts_nocebo_free.cartilage_sponge_es)}
-              </p>
-            </section>
+                )}
+                <ReportCifBlock
+                  items={cifItems}
+                  onAutoFill={handleAutoFillCif}
+                  onAdjust={() => jumpTo(3, 'eeii_3c')}
+                />
+              </ReportSectionCard>
 
-            <section className="print-card rounded-2xl border border-[#CBDCEB] bg-white p-5 shadow-2xs">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#0066A1]">
-                  <FileText className="h-3.5 w-3.5" />
-                  <span>{tr('5. Text estructurat eCAP / SOAP', '5. Texto estructurado eCAP / SOAP')}</span>
-                </div>
-                <div className="no-print flex items-center gap-2">
-                  <div className="inline-flex rounded-lg border border-[#CBDCEB] bg-[#F4F8FB] p-0.5 text-[10px] font-bold">
-                    {(['ca', 'es'] as const).map((l) => (
-                      <button key={l} type="button" onClick={() => setMeapOutputLang(l)} className={`rounded px-2 py-0.5 ${meapOutputLang === l ? 'bg-[#0066A1] text-white' : 'text-[#003B5C]'}`}>
-                        {l.toUpperCase()}
-                      </button>
-                    ))}
+              <ReportChecklistCard
+                serviceLabel={serviceLabel}
+                summaryText={reqSummary}
+                items={reqItems}
+                checkedMap={reportChecklist}
+                onToggleItem={(idx) => setReportChecklist((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+              >
+                {ev.bsa2026Status.required && (
+                  <div className={`rounded-xl border p-3 text-xs ${ev.bsa2026Status.complete ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
+                    <strong>
+                      {ev.bsa2026Status.complete
+                        ? tr('Protocol BSA 2026: COMPLET.', 'Protocolo BSA 2026: COMPLETO.')
+                        : tr(`ALERTA BSA 2026 — pendent: ${ev.bsa2026Status.missingCa.join(', ')}.`, `ALERTA BSA 2026 — pendiente: ${ev.bsa2026Status.missingEs.join(', ')}.`)}
+                    </strong>
                   </div>
-                  <button type="button" onClick={() => void handleCopyFullReport()} className="rounded-lg bg-[#0066A1] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#003B5C]">
-                    {reportCopied ? <span className="inline-flex items-center gap-1"><Check className="h-3 w-3" /> {tr('Copiat!', '¡Copiado!')}</span> : tr('Copiar', 'Copiar')}
-                  </button>
-                </div>
-              </div>
-              <pre className="whitespace-pre-wrap rounded-xl border border-[#CBDCEB] bg-[#F8FBFE] p-3.5 font-mono text-[11px] leading-relaxed text-slate-800">
-                {fullEcapText}
-              </pre>
-            </section>
-          </div>
-        </ReportViewShell>
+                )}
+              </ReportChecklistCard>
+
+              <ReportPlanSafetyCard
+                recommendations={planRecs}
+                naturalHistoryTitle={tr(eeiiEducation.naturalHistory.title.ca, eeiiEducation.naturalHistory.title.es)}
+                naturalHistoryBody={
+                  <div className="space-y-1.5">
+                    <p>{tr(sharedSchema.communication_scripts_nocebo_free.cartilage_sponge_ca, sharedSchema.communication_scripts_nocebo_free.cartilage_sponge_es)}</p>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {eeiiEducation.naturalHistory.points.map((pt, i) => (
+                        <li key={i}>{tr(pt.ca, pt.es)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                }
+                safetyNetText={tr(
+                  'Reconsultar urgentment si apareixen febre amb articulació calenta o molt inflada, incapacitat per carregar pes / bloqueig real, inflor asimètrica o dolor al panxell (TVP), cama freda o pàl·lida, dolor nocturn insuportable o pèrdua de força neurològica.',
+                  'Reconsultar urgentemente si aparecen fiebre con articulación caliente o muy hinchada, incapacidad para apoyar peso / bloqueo real, hinchazón asimétrica o dolor en pantorrilla (TVP), pierna fría o pálida, dolor nocturno insoportable o pérdida de fuerza neurológica.'
+                )}
+              >
+                {!isInsufficient && !ev.blockedImmediately && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] p-3.5 text-xs">
+                    <div>
+                      <div className="font-extrabold text-[#003B5C]">
+                        {activeSession.session_code} — {tr(activeSession.title_ca, activeSession.title_es)} (RPE {activeSession.rpe_target})
+                      </div>
+                      <div className="text-[11px] text-slate-600">{activeSession.file}</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={pdfBusy}
+                      onClick={() => void handleGeneratePdf()}
+                      className="no-print inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#003B5C] disabled:opacity-60"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>PDF {activeSession.session_code}</span>
+                    </button>
+                  </div>
+                )}
+                {ev.blockedImmediately && (
+                  <div className="rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-900">
+                    {tr('Derivació urgent/preferent activa: no lliurar pauta d’exercicis fins a la valoració especialitzada.', 'Derivación urgente/preferente activa: no entregar pauta de ejercicios hasta la valoración especializada.')}
+                  </div>
+                )}
+              </ReportPlanSafetyCard>
+
+              <ReportEcapPreview
+                preTestId="eeii-report-ecap-pre"
+                ecapText={liveMeapText}
+                formats={[
+                  { id: 'minims', label: tr('Resum Ràpid', 'Resumen Rápido') },
+                  { id: 'full', label: tr('Informe Complet', 'Informe Completo') },
+                  { id: 'volant', label: tr('Volant 7 Dades', 'Volante 7 Datos') },
+                ]}
+                activeFormat={meapFormat}
+                onChangeFormat={(f) => setMeapFormat(f as 'minims' | 'full' | 'volant')}
+                outputLang={meapOutputLang}
+                onChangeOutputLang={(l) => setMeapOutputLang(l)}
+                onPrintClinicalReport={() => window.print()}
+              />
+            </ReportViewShell>
+          );
+        })()
       )}
 
       {/* Cajón lateral de 12 esquemas SVG animados */}

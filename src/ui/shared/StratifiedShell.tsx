@@ -242,6 +242,8 @@ export interface ReportViewShellProps {
   ecapText: string;
   onPrintClinicalReport: () => void;
   onPrintPatientSheet?: () => void;
+  patientSheetLabel?: string;
+  printBanner?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -252,6 +254,8 @@ export const ReportViewShell: React.FC<ReportViewShellProps> = ({
   ecapText,
   onPrintClinicalReport,
   onPrintPatientSheet,
+  patientSheetLabel,
+  printBanner,
   children,
 }) => {
   const { tr } = useLang() as { tr: (ca: string, es: string) => string };
@@ -270,22 +274,23 @@ export const ReportViewShell: React.FC<ReportViewShellProps> = ({
       ta.remove();
       setCopied(true);
     }
-    window.setTimeout(() => setCopied(false), 2000);
+    window.setTimeout(() => setCopied(false), 2800);
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 lg:px-6">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CBDCEB] bg-white p-3.5 shadow-xs">
+    <div className="mx-auto max-w-[1180px] px-4 py-5 lg:px-6 lg:py-6 print-container">
+      {printBanner}
+      <div className="no-print sticky top-[65px] z-30 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#CBDCEB] bg-white/95 px-4 py-3 shadow-sm backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onBackToSheet}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] px-3.5 py-2 text-xs font-extrabold text-[#003B5C] transition hover:border-[#0066A1] hover:bg-[#E6F2FA]"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#CBDCEB] bg-white px-3.5 py-2 text-xs font-extrabold text-[#003B5C] transition hover:border-[#0066A1]"
           >
             <ArrowLeft className="h-4 w-4 text-[#0066A1]" />
             <span>{tr('Tornar al Full Clínic', 'Volver a la Hoja Clínica')}</span>
           </button>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-sm font-extrabold text-[#003B5C]">{title}</h2>
             {subtitle && <p className="text-[11px] text-slate-500">{subtitle}</p>}
           </div>
@@ -308,7 +313,7 @@ export const ReportViewShell: React.FC<ReportViewShellProps> = ({
           <button
             type="button"
             onClick={onPrintClinicalReport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBDCEB] bg-white px-3 py-2 text-xs font-bold text-[#003B5C] transition hover:border-[#0066A1] hover:bg-[#F4F8FB]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBDCEB] bg-[#F4F8FB] px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100"
           >
             <Printer className="h-4 w-4 text-[#0066A1]" />
             <span>{tr('Imprimir Informe Clínic', 'Imprimir Informe Clínico')}</span>
@@ -320,12 +325,16 @@ export const ReportViewShell: React.FC<ReportViewShellProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#0D9488]/40 bg-[#F0FDFA] px-3 py-2 text-xs font-bold text-[#0F766E] transition hover:border-[#0D9488] hover:bg-[#CCFBF1]"
             >
               <UserRound className="h-4 w-4" />
-              <span>{tr('Imprimir Full per al Pacient', 'Imprimir Hoja para el Paciente')}</span>
+              <span>
+                {patientSheetLabel ??
+                  tr('Imprimir Full per al Pacient', 'Imprimir Hoja para el Paciente')}
+              </span>
             </button>
           )}
         </div>
       </div>
-      {children}
+      <div className="space-y-6">{children}</div>
     </div>
   );
 };
+

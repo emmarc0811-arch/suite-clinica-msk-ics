@@ -1097,7 +1097,7 @@ export function buildEeiiEcapText(
   if (state.mrcMin !== null) lExam.push(`MRC mín.: ${state.mrcMin}/5`);
   if (state.kneeFlexionDeg !== null) lExam.push(`${isCa ? 'Flexió genoll' : 'Flexión rodilla'}: ${state.kneeFlexionDeg}°`);
   if (state.hipFlexionDeg !== null) lExam.push(`${isCa ? 'Flexió maluc' : 'Flexión cadera'}: ${state.hipFlexionDeg}°`);
-  if (state.eq5dMaxLevel !== null) lExam.push(`EQ-5D máx.: ${state.eq5dMaxLevel}`);
+  if (state.eq5dMaxLevel !== null) lExam.push(`EQ-5D ${isCa ? 'màx.' : 'máx.'}: ${state.eq5dMaxLevel}`);
   if (state.eq5dVas !== null) lExam.push(`EQ-VAS: ${state.eq5dVas}/100`);
   if (state.barthel !== null) lExam.push(`Barthel: ${state.barthel}`);
   if (lExam.length > 0) lines.push(lExam.join(' | '));
