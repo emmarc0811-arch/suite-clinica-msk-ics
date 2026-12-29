@@ -151,3 +151,14 @@ export {
   type OptionalScalesPanelProps,
 } from './OptionalScalesPanel';
 
+export {
+  SharedTrafficLight24h,
+  type SharedTrafficLightInput,
+  type SharedTrafficLight24hProps,
+} from './SharedTrafficLight24h';
+
+export {
+  SharedPrescriber4A,
+  type PrescriberSessionOption,
+  type SharedPrescriber4AProps,
+} from './SharedPrescriber4A';

@@ -42,6 +42,14 @@ import {
   EEII_OFFICIAL_PORTAL_URL,
 } from '../exercises/canalSalutCatalog.ts';
 import {
+  CANAL_SALUT_PDF_EXERCISES,
+  CC_BY_NC_ND_ATTRIBUTION,
+  getDosageProtocolById,
+  getProtocolSummaryLines,
+  type DosageProtocolDef,
+  type PdfExerciseItem,
+} from '../exercises/canalSalutExercises.ts';
+import {
   buildEeiiEcapText,
   createInitialEeiiState,
   evaluateEeii,
@@ -52,7 +60,6 @@ import {
   type EeiiSessionId,
   type EeiiState,
 } from '../engine/eeiiEngine.ts';
-import type { Taula3Input } from '../engine/cervicalEngine.ts';
 import { E as useLangRaw } from '../engine/i18n';
 import { $t as IcsLogo } from './shared/BrandAndHeader';
 import {
@@ -88,6 +95,8 @@ import {
   ReportViewShell,
   SectionAccordion,
   SharedEq5dCard,
+  SharedPrescriber4A,
+  type PrescriberSessionOption,
   type ReportAuditRow,
   type ReportCifItem,
   type ReportSummaryCard,
@@ -310,13 +319,22 @@ function wrapPdfLines(
   return lines;
 }
 
+interface RegionPdfExtraOpts {
+  exercises?: PdfExerciseItem[];
+  includedNums?: number[];
+  omittedNums?: number[];
+  protocol?: DosageProtocolDef | null;
+}
+
 async function generateEeiiPdfPack(
   state: EeiiState,
   ev: EeiiEvaluation,
-  lang: EeiiLang
+  lang: EeiiLang,
+  extraOpts?: RegionPdfExtraOpts
 ): Promise<{
   pdfBytes: Uint8Array;
   filename: string;
+  totalPages: number;
   officialPagesMerged: number;
   fetchWarning: string | null;
 }> {
@@ -366,8 +384,8 @@ async function generateEeiiPdfPack(
     { x: 38, y: 776, size: 8.5, font, color: rgb(0.9, 0.96, 1) }
   );
 
-  let y = 742;
-  page.drawRectangle({ x: 38, y: y - 48, width: 519.28, height: 48, color: lightBg, borderColor: borderCol, borderWidth: 1 });
+  let y = 744;
+  page.drawRectangle({ x: 38, y: y - 46, width: 519.28, height: 46, color: lightBg, borderColor: borderCol, borderWidth: 1 });
   page.drawText(toPdfAscii(isCa ? session.title_ca : session.title_es), {
     x: 48,
     y: y - 16,
@@ -375,15 +393,49 @@ async function generateEeiiPdfPack(
     font: fontBold,
     color: navy,
   });
-  const fLines = wrapPdfLines(isCa ? session.focus_ca : session.focus_es, font, 8.5, 498);
-  let fy = y - 30;
+  const fLines = wrapPdfLines(isCa ? session.focus_ca : session.focus_es, font, 8.2, 498);
+  let fy = y - 29;
   for (const ln of fLines.slice(0, 2)) {
-    page.drawText(ln, { x: 48, y: fy, size: 8.5, font, color: dark });
-    fy -= 10.5;
+    page.drawText(ln, { x: 48, y: fy, size: 8.2, font, color: dark });
+    fy -= 10;
   }
-  y -= 62;
+  y -= 56;
 
-  const blocks = [
+  const pdfExercises = extraOpts?.exercises ?? CANAL_SALUT_PDF_EXERCISES[session.level_id]?.exercises ?? [];
+  const omittedNums = extraOpts?.omittedNums ?? [];
+  const includedNums =
+    extraOpts?.includedNums ?? pdfExercises.map((ex) => ex.num).filter((n) => !omittedNums.includes(n));
+  const includedList = pdfExercises.filter((ex) => includedNums.includes(ex.num));
+  const omittedList = pdfExercises.filter((ex) => omittedNums.includes(ex.num));
+
+  const exSelectionText = [
+    `${isCa ? 'FER EXERCICIS Nº' : 'REALIZAR EJERCICIOS Nº'}: ${includedNums.join(', ') || '—'} — ${includedList
+      .map((ex) => `${ex.num}. ${isCa ? ex.titleCa : ex.titleEs}`)
+      .join(' · ')}`,
+    omittedList.length > 0
+      ? `${isCa ? 'OMETRE EN AQUESTA FASE Nº' : 'OMITIR EN ESTA FASE Nº'}: ${omittedList
+          .map((ex) => `${ex.num} (${isCa ? ex.titleCa : ex.titleEs})`)
+          .join(', ')}`
+      : isCa
+        ? 'Tots els exercicis numerats de la fitxa oficial adjunta estan inclosos.'
+        : 'Todos los ejercicios numerados de la ficha oficial adjunta están incluidos.',
+  ].join(' ');
+
+  const blocks: Array<{ title: string; text: string }> = [
+    {
+      title: isCa ? 'SELECCIO INDIVIDUALITZADA D\'EXERCICIS' : 'SELECCION INDIVIDUALIZADA DE EJERCICIOS',
+      text: exSelectionText,
+    },
+    ...(extraOpts?.protocol
+      ? [
+          {
+            title: isCa
+              ? `PROTOCOL DOSIFICAT: ${extraOpts.protocol.labelCa}`
+              : `PROTOCOLO DOSIFICADO: ${extraOpts.protocol.labelEs}`,
+            text: getProtocolSummaryLines(extraOpts.protocol, lang).join(' | '),
+          },
+        ]
+      : []),
     {
       title: isCa ? 'DESTI, CIM-10 I WOMAC' : 'DESTINO, CIM-10 Y WOMAC',
       text: `${isCa ? ev.titleCa : ev.titleEs} | CIM-10: ${state.cim10 || '—'} | WOMAC: ${ev.womac.answeredItems > 0 ? ev.womac.rawScore : '—'}/96 (${
@@ -392,7 +444,13 @@ async function generateEeiiPdfPack(
     },
     {
       title: isCa ? 'SEMAFOR 24-48 H' : 'SEMAFORO 24-48 H',
-      text: ev.trafficLight ? (isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs) : (isCa ? 'Pendent de valorar' : 'Pendiente de valorar'),
+      text: ev.trafficLight
+        ? isCa
+          ? ev.trafficLight.actionCa
+          : ev.trafficLight.actionEs
+        : isCa
+          ? 'Verd (0-2/3): progressar | Ambar (3-4/5): basal <=24h | Vermell (>5 o brot >24-48h): -20-30% volum 48-72h.'
+          : 'Verde (0-2/3): progresar | Ambar (3-4/5): basal <=24h | Rojo (>5 o brote >24-48h): -20-30% volumen 48-72h.',
     },
     {
       title: isCa ? 'EDUCACIO NOCEBO-FREE' : 'EDUCACION NOCEBO-FREE',
@@ -407,44 +465,46 @@ async function generateEeiiPdfPack(
       }`,
     },
     ...(state.clinicianNote.trim()
-      ? [{ title: isCa ? 'NOTES DEL PROFESSIONAL' : 'NOTAS DEL PROFESIONAL', text: state.clinicianNote.trim() }]
+      ? [{ title: isCa ? 'INDICACIONS DEL PROFESSIONAL' : 'INDICACIONES DEL PROFESIONAL', text: state.clinicianNote.trim() }]
       : []),
   ];
 
   for (const b of blocks) {
-    const lines = wrapPdfLines(b.text, font, 8.3, 498);
-    const h = 22 + lines.length * 10.5;
+    const lines = wrapPdfLines(b.text, font, 7.6, 498).slice(0, 6);
+    const h = 19 + lines.length * 9.6;
+    if (y - h < 110) break;
     page.drawRectangle({ x: 38, y: y - h, width: 519.28, height: h, color: white, borderColor: borderCol, borderWidth: 0.8 });
-    page.drawText(toPdfAscii(b.title), { x: 48, y: y - 13, size: 8, font: fontBold, color: blue });
-    let ly = y - 25;
+    page.drawText(toPdfAscii(b.title), { x: 48, y: y - 11.5, size: 7.5, font: fontBold, color: blue });
+    let ly = y - 22;
     for (const ln of lines) {
-      page.drawText(ln, { x: 48, y: ly, size: 8.3, font, color: dark });
-      ly -= 10.5;
+      page.drawText(ln, { x: 48, y: ly, size: 7.6, font, color: dark });
+      ly -= 9.6;
     }
-    y -= h + 8;
+    y -= h + 7;
   }
 
-  page.drawRectangle({ x: 38, y: y - 78, width: 441.28, height: 78, color: lightBg, borderColor: borderCol, borderWidth: 0.9 });
+  const footY = Math.max(20, y - 78);
+  page.drawRectangle({ x: 38, y: footY, width: 441.28, height: 78, color: lightBg, borderColor: borderCol, borderWidth: 0.9 });
   page.drawText(
     toPdfAscii(
       isCa
         ? `FITXA OFICIAL CANAL SALUT ANNEXA: ${session.file}`
         : `FICHA OFICIAL CANAL SALUT ANEXA: ${session.file}`
     ),
-    { x: 48, y: y - 18, size: 8.3, font: fontBold, color: navy }
+    { x: 48, y: footY + 60, size: 8.2, font: fontBold, color: navy }
   );
   const qLines = wrapPdfLines(
-    `${EEII_OFFICIAL_PORTAL_URL} | ${CANAL_SALUT_EEII_CATALOG.source_authority} (CC BY-NC-ND 4.0 · ProET-CFC).`,
+    `${EEII_OFFICIAL_PORTAL_URL} | ${isCa ? CC_BY_NC_ND_ATTRIBUTION.ca : CC_BY_NC_ND_ATTRIBUTION.es}`,
     font,
-    7.2,
+    6.8,
     420
   );
-  let qy = y - 32;
-  for (const ln of qLines) {
-    page.drawText(ln, { x: 48, y: qy, size: 7.2, font, color: slate });
-    qy -= 9.5;
+  let qy = footY + 46;
+  for (const ln of qLines.slice(0, 4)) {
+    page.drawText(ln, { x: 48, y: qy, size: 6.8, font, color: slate });
+    qy -= 9;
   }
-  page.drawRectangle({ x: 487.28, y: y - 78, width: 70, height: 78, color: white, borderColor: borderCol, borderWidth: 0.9 });
+  page.drawRectangle({ x: 487.28, y: footY, width: 70, height: 78, color: white, borderColor: borderCol, borderWidth: 0.9 });
   try {
     const dataUrl = await QRCode.toDataURL(EEII_OFFICIAL_PORTAL_URL, {
       margin: 1,
@@ -454,11 +514,11 @@ async function generateEeiiPdfPack(
     const base64 = dataUrl.split(',')[1] ?? '';
     const bin = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const png = await doc.embedPng(bin);
-    page.drawImage(png, { x: 495.28, y: y - 62, width: 54, height: 54 });
+    page.drawImage(png, { x: 495.28, y: footY + 16, width: 54, height: 54 });
   } catch {
     // QR opcional
   }
-  page.drawText('Canal Salut', { x: 500, y: y - 72, size: 6.5, font: fontBold, color: blue });
+  page.drawText('Canal Salut', { x: 500, y: footY + 6, size: 6.5, font: fontBold, color: blue });
 
   let officialPagesMerged = 0;
   let fetchWarning: string | null = null;
@@ -484,10 +544,10 @@ async function generateEeiiPdfPack(
   const filename = isCa
     ? `Prescripcio_EEII_ICS_${session.session_code}.pdf`
     : `Prescripcion_EEII_ICS_${session.session_code}.pdf`;
-  return { pdfBytes, filename, officialPagesMerged, fetchWarning };
+  return { pdfBytes, filename, totalPages: doc.getPageCount(), officialPagesMerged, fetchWarning };
 }
 
-function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
+function triggerPdfDownload(bytes: Uint8Array, filename: string): string {
   const safeBytes = new Uint8Array(bytes.byteLength);
   safeBytes.set(bytes);
   const blob = new Blob([safeBytes], { type: 'application/pdf' });
@@ -501,8 +561,8 @@ function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
   a.click();
   setTimeout(() => {
     a.remove();
-    URL.revokeObjectURL(url);
   }, 500);
+  return url;
 }
 
 function getDestinationVisuals(dest: EeiiDestination): { color: string; badge: string } {
@@ -669,9 +729,19 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
   const [reportChecklist, setReportChecklist] = React.useState<Record<number, boolean>>({});
   const [demoNotice, setDemoNotice] = React.useState<string | null>(null);
 
-  // PDF
+  // Estado del prescriptor PDF unificado (SharedPrescriber4A)
   const [pdfBusy, setPdfBusy] = React.useState<boolean>(false);
   const [pdfNotice, setPdfNotice] = React.useState<string | null>(null);
+  const [pdfError, setPdfError] = React.useState<string | null>(null);
+  const [pdfWarning, setPdfWarning] = React.useState<string | null>(null);
+  const [pdfSuccess, setPdfSuccess] = React.useState<{
+    filename: string;
+    totalPages: number;
+    officialPagesMerged: number;
+    blobUrl: string | null;
+  } | null>(null);
+  const [omittedBySession, setOmittedBySession] = React.useState<Record<string, number[]>>({});
+  const [selectedProtocolId, setSelectedProtocolId] = React.useState<string | null>(null);
   const [patientModeOpen, setPatientModeOpen] = React.useState<boolean>(false);
   const [patientModeTab, setPatientModeTab] = React.useState<'womac' | 'paindetect' | 'eq5d'>('womac');
   const [patientPrintJob, setPatientPrintJob] = React.useState<{
@@ -785,10 +855,6 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     (ev.recommendedSessionId
       ? CANAL_SALUT_EEII_CATALOG.sessions.find((s) => s.level_id === ev.recommendedSessionId)
       : undefined) ?? CANAL_SALUT_EEII_CATALOG.sessions[0];
-  const sessionDiffersFromRecommended =
-    state.selectedSessionId !== null &&
-    ev.recommendedSessionId !== null &&
-    state.selectedSessionId !== ev.recommendedSessionId;
 
   const helpDict = isCa ? EEII_HELP_CA : EEII_HELP_ES;
   const help = (key: EeiiHelpKey): React.ReactNode => <HelpPopover entry={helpDict[key]} />;
@@ -883,6 +949,14 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     setRefOpen(false);
     setBibOpen(false);
     setPdfNotice(null);
+    setPdfError(null);
+    setPdfWarning(null);
+    setPdfSuccess((prev) => {
+      if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return null;
+    });
+    setOmittedBySession({});
+    setSelectedProtocolId(null);
     setDemoNotice(null);
     setPatientModeOpen(false);
     setPatientPrintJob(null);
@@ -968,12 +1042,33 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
     });
   };
 
-  const handleGeneratePdf = async (): Promise<void> => {
+  const handleGeneratePdf = async (extraOpts?: RegionPdfExtraOpts): Promise<void> => {
     setPdfBusy(true);
     setPdfNotice(null);
+    setPdfError(null);
+    setPdfWarning(null);
     try {
-      const result = await generateEeiiPdfPack(state, ev, lang);
-      triggerPdfDownload(result.pdfBytes, result.filename);
+      const mergedOpts: RegionPdfExtraOpts = {
+        exercises: extraOpts?.exercises ?? CANAL_SALUT_PDF_EXERCISES[activeSessionId]?.exercises ?? [],
+        omittedNums: extraOpts?.omittedNums ?? omittedBySession[activeSessionId] ?? [],
+        includedNums: extraOpts?.includedNums,
+        protocol:
+          extraOpts?.protocol !== undefined
+            ? extraOpts.protocol
+            : getDosageProtocolById('eeii', selectedProtocolId),
+      };
+      const result = await generateEeiiPdfPack(state, ev, lang, mergedOpts);
+      const blobUrl = triggerPdfDownload(result.pdfBytes, result.filename);
+      setPdfSuccess((prev) => {
+        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+        return {
+          filename: result.filename,
+          totalPages: result.totalPages,
+          officialPagesMerged: result.officialPagesMerged,
+          blobUrl,
+        };
+      });
+      setPdfWarning(result.fetchWarning);
       setPdfNotice(
         result.fetchWarning ??
           tr(
@@ -983,7 +1078,9 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : tr('Error inesperat', 'Error inesperado');
-      setPdfNotice(tr(`No s'ha pogut generar el PDF: ${msg}`, `No se pudo generar el PDF: ${msg}`));
+      const fullErr = tr(`No s'ha pogut generar el PDF: ${msg}`, `No se pudo generar el PDF: ${msg}`);
+      setPdfError(fullErr);
+      setPdfNotice(fullErr);
     } finally {
       setPdfBusy(false);
     }
@@ -3942,11 +4039,11 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   id="eeii_4a"
                   code="4A"
                   title={tr('Prescriptor i PDF', 'Prescriptor y PDF')}
-                  subtitle={tr('Taula 3, S02–S07 i fenotips.', 'Tabla 3, S02–S07 y fenotipos.')}
+                  subtitle={tr('Canal Salut S02–S07, protocols i semàfor.', 'Canal Salut S02–S07, protocolos y semáforo.')}
                   isOpen={openSection === 'eeii_4a'}
                   onToggle={() => toggleSection('eeii_4a')}
                   status={s4aStatus}
-                  badges={[...(state.selectedSessionId || ev.recommendedSessionId ? [activeSession.session_code] : []), ...(ev.taula3.total !== null ? [`T3 ${ev.taula3.total}/19`] : [])]}
+                  badges={state.selectedSessionId || ev.recommendedSessionId ? [activeSession.session_code] : []}
                   helpTip={help('section_4a')}
                   guideIds={[
                     { id: 'eeii_womac_oarsi_calcp', label: 'WOMAC / OARSI' },
@@ -3954,114 +4051,108 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                   ]}
                   onOpenGuide={openGuide}
                 >
-                  <div className="space-y-3 text-xs">
-                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#003B5C]">{tr('Taula 3 CatSalut (6–19 pts)', 'Tabla 3 CatSalut (6–19 pts)')}: {ev.taula3.total ?? '—'}/19</span>
-                        <span className="rounded-full bg-[#E6F2FA] px-2.5 py-0.5 text-[10.5px] font-bold text-[#003B5C]">
-                          {ev.taula3.band === null ? tr('Pendent (6 ítems)', 'Pendiente (6 ítems)') : ev.taula3.band === 'LOW' ? tr('7–10 Baixa', '7–10 Baja') : tr('11–19 Mitjana-Alta', '11–19 Media-Alta')}
-                        </span>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {sharedSchema.taula_3_catsalut.dimensions.map((dim) => {
-                          const key = dim.key as keyof Taula3Input;
-                          return (
-                            <label key={dim.key} className="text-[11px] font-semibold text-slate-700">
-                              {tr(dim.label_ca, dim.label_es)}
-                              <select
-                                value={state.taula3[key] ?? ''}
-                                onChange={(e) => setState((s) => ({ ...s, taula3: { ...s.taula3, [key]: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2 | 3 | 4) } }))}
-                                className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
-                              >
-                                <option value="">{tr('No valorat', 'No valorado')}</option>{dim.options.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {tr(opt.label_ca, opt.label_es)}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Prescriptor PDF S02–S07 */}
-                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#003B5C]">
-                          {tr('Prescriptor PDF Canal Salut (S02–S07)', 'Prescriptor PDF Canal Salut (S02–S07)')}
-                        </span>
-                        <a
-                          href={EEII_OFFICIAL_PORTAL_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0066A1] hover:underline"
-                        >
-                          <span>{tr('Portal oficial', 'Portal oficial')}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                        {CANAL_SALUT_EEII_CATALOG.sessions.map((sess) => {
-                          const selected = activeSessionId === sess.level_id;
-                          return (
-                            <button
-                              key={sess.level_id}
-                              type="button"
-                              onClick={() => setState((s) => ({ ...s, selectedSessionId: sess.level_id as EeiiSessionId }))}
-                              className={`rounded-xl border p-2.5 text-left transition ${
-                                selected ? 'border-[#0066A1] bg-[#E6F2FA] text-[#003B5C] ring-1 ring-[#0066A1]/40' : 'border-slate-200 bg-[#F8FBFE] hover:border-[#0066A1]/50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1 font-extrabold">
-                                <span>{sess.session_code}</span>
-                                <span className="rounded bg-white px-1.5 py-0.5 text-[10px] text-[#0066A1]">RPE {sess.rpe_target}</span>
-                              </div>
-                              <div className="mt-0.5 line-clamp-2 text-[10.5px] text-slate-600">{tr(sess.focus_ca, sess.focus_es)}</div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {sessionDiffersFromRecommended && (
-                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
-                          {tr(
-                            `Nota: sessió seleccionada manualment (${activeSession.session_code}); la suggerida automàticament pel motor és ${recommendedSession.session_code}.`,
-                            `Nota: sesión seleccionada manualmente (${activeSession.session_code}); la sugerida automáticamente por el motor es ${recommendedSession.session_code}.`
-                          )}
-                        </div>
-                      )}
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={pdfBusy}
-                          onClick={() => void handleGeneratePdf()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3.5 py-2 text-xs font-extrabold text-white hover:bg-[#003B5C] disabled:opacity-60"
-                        >
-                          {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                          <span>{tr(`Generar PDF (Portada ICS + ${activeSession.session_code})`, `Generar PDF (Portada ICS + ${activeSession.session_code})`)}</span>
-                        </button>
-                        {pdfNotice && <span className="text-[11px] text-slate-700">{pdfNotice}</span>}
-                      </div>
-                    </div>
-
-                    {/* Sub-reglas por fenotipo */}
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {showKnee &&
-                        kneeSchema.phenotype_protocols.map((p) => (
-                          <div key={p.id} className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5">
-                            <div className="font-extrabold text-emerald-900">{tr(p.title_ca, p.title_es)}</div>
-                            <p className="mt-0.5 text-[11px] text-emerald-950">{tr(p.detail_ca, p.detail_es)}</p>
-                          </div>
-                        ))}
-                      {showHip &&
-                        hipSchema.phenotype_protocols.map((p) => (
-                          <div key={p.id} className="rounded-xl border border-sky-200 bg-sky-50/50 p-2.5">
-                            <div className="font-extrabold text-[#003B5C]">{tr(p.title_ca, p.title_es)}</div>
-                            <p className="mt-0.5 text-[11px] text-slate-800">{tr(p.detail_ca, p.detail_es)}</p>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
+                  <SharedPrescriber4A
+                    region="eeii"
+                    lang={lang}
+                    titleCa="Prescripció Oficial Canal Salut · Extremitat Inferior (S02–S07)"
+                    titleEs="Prescripción Oficial Canal Salut · Extremidad Inferior (S02–S07)"
+                    portalUrl={EEII_OFFICIAL_PORTAL_URL}
+                    portalLabel="Portal Canal Salut"
+                    sessions={CANAL_SALUT_EEII_CATALOG.sessions.map((sess): PrescriberSessionOption => ({
+                      levelId: sess.level_id,
+                      sessionCode: sess.session_code,
+                      badgeCa: sess.level_badge_ca,
+                      badgeEs: sess.level_badge_es,
+                      titleCa: sess.title_ca,
+                      titleEs: sess.title_es,
+                      pdfFile: sess.file,
+                      pdfUrl: sess.pdf_raw_url,
+                      pages: CANAL_SALUT_PDF_EXERCISES[sess.level_id]?.pages,
+                      rpeTarget: sess.rpe_target,
+                    }))}
+                    isInsufficientData={ev.destination === 'INSUFFICIENT_DATA'}
+                    recommendedSessionId={ev.recommendedSessionId}
+                    recommendationReasonCa={
+                      ev.recommendedSessionId
+                        ? `${recommendedSession.session_code} — ${recommendedSession.level_badge_ca} (${recommendedSession.phase})`
+                        : null
+                    }
+                    recommendationReasonEs={
+                      ev.recommendedSessionId
+                        ? `${recommendedSession.session_code} — ${recommendedSession.level_badge_es} (${recommendedSession.phase})`
+                        : null
+                    }
+                    activeSessionId={activeSessionId}
+                    onSelectSession={(id) => {
+                      setState((s) => ({
+                        ...s,
+                        selectedSessionId: id === ev.recommendedSessionId ? null : (id as EeiiSessionId),
+                      }));
+                      setPdfSuccess((prev) => {
+                        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                        return null;
+                      });
+                      setPdfWarning(null);
+                      setPdfError(null);
+                    }}
+                    onRestoreRecommended={
+                      ev.recommendedSessionId
+                        ? () => setState((s) => ({ ...s, selectedSessionId: null }))
+                        : undefined
+                    }
+                    omittedExerciseNums={omittedBySession[activeSessionId] ?? []}
+                    onToggleExercise={(num) => {
+                      setOmittedBySession((prev) => {
+                        const curr = prev[activeSessionId] ?? [];
+                        const next = curr.includes(num) ? curr.filter((x) => x !== num) : [...curr, num];
+                        return { ...prev, [activeSessionId]: next };
+                      });
+                      setPdfSuccess((prev) => {
+                        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                        return null;
+                      });
+                    }}
+                    onIncludeAllExercises={() => {
+                      setOmittedBySession((prev) => ({ ...prev, [activeSessionId]: [] }));
+                      setPdfSuccess((prev) => {
+                        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                        return null;
+                      });
+                    }}
+                    selectedProtocolId={selectedProtocolId}
+                    onSelectProtocol={setSelectedProtocolId}
+                    trafficLightValue={state.trafficLightInput}
+                    onChangeTrafficLight={(next) => setState((st) => ({ ...st, trafficLightInput: next }))}
+                    trafficLightComputed={ev.trafficLight}
+                    highIrritability={state.eva !== null && state.eva >= 7}
+                    trafficLightHelpTip={help('traffic_light_24h')}
+                    customNote={state.clinicianNote}
+                    onChangeCustomNote={(val) => setState((st) => ({ ...st, clinicianNote: val }))}
+                    customNotePlaceholderCa="Ex. Banda elàstica vermella; fraccionar caminades 10+10 min..."
+                    customNotePlaceholderEs="Ej. Banda elástica roja; fraccionar caminatas 10+10 min..."
+                    contraindicationWarning={
+                      ev.blockedImmediately
+                        ? tr(
+                            'Bloqueig de seguretat actiu (Filtre 0): no lliurar pauta d’exercicis fins a valoració mèdica urgent.',
+                            'Bloqueo de seguridad activo (Filtro 0): no entregar pauta de ejercicios hasta valoración médica urgente.'
+                          )
+                        : null
+                    }
+                    pdfBusy={pdfBusy}
+                    pdfError={pdfError}
+                    pdfWarning={pdfWarning}
+                    pdfSuccess={pdfSuccess}
+                    onGeneratePdf={(ctx) =>
+                      void handleGeneratePdf({
+                        exercises: ctx.exercises,
+                        includedNums: ctx.includedNums,
+                        omittedNums: ctx.omittedNums,
+                        protocol: ctx.selectedProtocol,
+                      })
+                    }
+                    testIdPrefix="eeii-rx"
+                    defaultOpen
+                  />
                 </SectionAccordion>
 
                 <SectionAccordion
@@ -4131,7 +4222,7 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       </div>
                     </div>
 
-                    {/* 3. Historia natural / SEFID + Semáforo 24–48 h */}
+                    {/* 3. Historia natural / SEFID */}
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950">
                       <div className="font-extrabold text-[#15803D]">
                         {tr('3. ', '3. ')}{tr(eeiiEducation.naturalHistory.title.ca, eeiiEducation.naturalHistory.title.es)}
@@ -4141,30 +4232,6 @@ export const EeiiModule: React.FC<EeiiModuleProps> = ({ onGoHome }) => {
                       </ul>
                       <p className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] font-semibold">
                         {tr(sharedSchema.discharge_criteria_sefid.ca, sharedSchema.discharge_criteria_sefid.es)}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-3">
-                      <div className="mb-2 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                        <span>{tr('Semàfor de càrrega 24–48 h', 'Semáforo de carga 24–48 h')}: {ev.trafficLight?.color ?? tr('Pendent', 'Pendiente')}</span>
-                        {help('traffic_light_24h')}
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-3">
-                        <label className="font-semibold">
-                          EVA {tr('durant exercici', 'durante ejercicio')}: {state.trafficLightInput.evaDuring ?? '—'}/10
-                          <input type="range" min={0} max={10} value={state.trafficLightInput.evaDuring ?? 0} onChange={(e) => setState((st) => ({ ...st, trafficLightInput: { ...st.trafficLightInput, evaDuring: Number(e.target.value) } }))} className="clinical-slider mt-1 w-full" />
-                        </label>
-                        <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.trafficLightInput.returnedToBaselineWithin24h === true} onChange={(e) => setState((st) => ({ ...st, trafficLightInput: { ...st.trafficLightInput, returnedToBaselineWithin24h: e.target.checked } }))} />
-                          <span>{tr('Torna al basal ≤ 24 h', 'Vuelve al basal ≤ 24 h')}</span>
-                        </label>
-                        <label className="flex items-center gap-2">
-                          <input type="checkbox" checked={state.trafficLightInput.extraMorningStiffnessOrSwelling === true} onChange={(e) => setState((st) => ({ ...st, trafficLightInput: { ...st.trafficLightInput, extraMorningStiffnessOrSwelling: e.target.checked } }))} />
-                          <span>{tr('Vessament / rigidesa extra', 'Derrame / rigidez extra')}</span>
-                        </label>
-                      </div>
-                      <p className="mt-2 rounded-lg bg-[#F4F8FB] px-2.5 py-1.5 text-[11px] text-slate-700">
-                        {ev.trafficLight ? (isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs) : tr('Introduïu la resposta a l’exercici per calcular el semàfor.', 'Introduzca la respuesta al ejercicio para calcular el semáforo.')}
                       </p>
                     </div>
 

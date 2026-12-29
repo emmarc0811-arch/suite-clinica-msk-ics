@@ -43,6 +43,14 @@ import {
   CERVICAL_OFFICIAL_PORTAL_URL,
 } from '../exercises/canalSalutCatalog.ts';
 import {
+  CANAL_SALUT_PDF_EXERCISES,
+  CC_BY_NC_ND_ATTRIBUTION,
+  getDosageProtocolById,
+  getProtocolSummaryLines,
+  type DosageProtocolDef,
+  type PdfExerciseItem,
+} from '../exercises/canalSalutExercises.ts';
+import {
   buildCervicalEcapText,
   createInitialCervicalState,
   evaluateCervical,
@@ -54,7 +62,6 @@ import {
   type CervicalSessionId,
   type CervicalState,
   type RomQuality,
-  type Taula3Input,
 } from '../engine/cervicalEngine.ts';
 import { E as useLangRaw } from '../engine/i18n';
 import { $t as IcsLogo } from './shared/BrandAndHeader';
@@ -94,6 +101,8 @@ import {
   ReportViewShell,
   SectionAccordion,
   SharedEq5dCard,
+  SharedPrescriber4A,
+  type PrescriberSessionOption,
   type ReportAuditRow,
   type ReportCifItem,
   type ReportSummaryCard,
@@ -434,13 +443,22 @@ function wrapPdfLines(
   return lines;
 }
 
+interface RegionPdfExtraOpts {
+  exercises?: PdfExerciseItem[];
+  includedNums?: number[];
+  omittedNums?: number[];
+  protocol?: DosageProtocolDef | null;
+}
+
 async function generateCervicalPdfPack(
   state: CervicalState,
   ev: CervicalEvaluation,
-  lang: CervicalLang
+  lang: CervicalLang,
+  extraOpts?: RegionPdfExtraOpts
 ): Promise<{
   pdfBytes: Uint8Array;
   filename: string;
+  totalPages: number;
   officialPagesMerged: number;
   fetchWarning: string | null;
 }> {
@@ -492,8 +510,8 @@ async function generateCervicalPdfPack(
     { x: 38, y: 776, size: 8.5, font, color: rgb(0.9, 0.96, 1) }
   );
 
-  let y = 742;
-  page.drawRectangle({ x: 38, y: y - 48, width: 519.28, height: 48, color: lightBg, borderColor: borderCol, borderWidth: 1 });
+  let y = 744;
+  page.drawRectangle({ x: 38, y: y - 46, width: 519.28, height: 46, color: lightBg, borderColor: borderCol, borderWidth: 1 });
   page.drawText(toPdfAscii(isCa ? session.title_ca : session.title_es), {
     x: 48,
     y: y - 16,
@@ -501,15 +519,49 @@ async function generateCervicalPdfPack(
     font: fontBold,
     color: navy,
   });
-  const focusLines = wrapPdfLines(isCa ? session.focus_ca : session.focus_es, font, 8.5, 498);
-  let fy = y - 30;
+  const focusLines = wrapPdfLines(isCa ? session.focus_ca : session.focus_es, font, 8.2, 498);
+  let fy = y - 29;
   for (const ln of focusLines.slice(0, 2)) {
-    page.drawText(ln, { x: 48, y: fy, size: 8.5, font, color: dark });
-    fy -= 10.5;
+    page.drawText(ln, { x: 48, y: fy, size: 8.2, font, color: dark });
+    fy -= 10;
   }
-  y -= 62;
+  y -= 56;
 
-  const blocks = [
+  const pdfExercises = extraOpts?.exercises ?? CANAL_SALUT_PDF_EXERCISES[session.level_id]?.exercises ?? [];
+  const omittedNums = extraOpts?.omittedNums ?? [];
+  const includedNums =
+    extraOpts?.includedNums ?? pdfExercises.map((ex) => ex.num).filter((n) => !omittedNums.includes(n));
+  const includedList = pdfExercises.filter((ex) => includedNums.includes(ex.num));
+  const omittedList = pdfExercises.filter((ex) => omittedNums.includes(ex.num));
+
+  const exSelectionText = [
+    `${isCa ? 'FER EXERCICIS Nº' : 'REALIZAR EJERCICIOS Nº'}: ${includedNums.join(', ') || '—'} — ${includedList
+      .map((ex) => `${ex.num}. ${isCa ? ex.titleCa : ex.titleEs}`)
+      .join(' · ')}`,
+    omittedList.length > 0
+      ? `${isCa ? 'OMETRE EN AQUESTA FASE Nº' : 'OMITIR EN ESTA FASE Nº'}: ${omittedList
+          .map((ex) => `${ex.num} (${isCa ? ex.titleCa : ex.titleEs})`)
+          .join(', ')}`
+      : isCa
+        ? 'Tots els exercicis numerats de la fitxa oficial adjunta estan inclosos.'
+        : 'Todos los ejercicios numerados de la ficha oficial adjunta están incluidos.',
+  ].join(' ');
+
+  const blocks: Array<{ title: string; text: string }> = [
+    {
+      title: isCa ? 'SELECCIO INDIVIDUALITZADA D\'EXERCICIS' : 'SELECCION INDIVIDUALIZADA DE EJERCICIOS',
+      text: exSelectionText,
+    },
+    ...(extraOpts?.protocol
+      ? [
+          {
+            title: isCa
+              ? `PROTOCOL DOSIFICAT: ${extraOpts.protocol.labelCa}`
+              : `PROTOCOLO DOSIFICADO: ${extraOpts.protocol.labelEs}`,
+            text: getProtocolSummaryLines(extraOpts.protocol, lang).join(' | '),
+          },
+        ]
+      : []),
     {
       title: isCa ? 'DESTI I CRIBRATGE' : 'DESTINO Y CRIBADO',
       text: `${isCa ? ev.titleCa : ev.titleEs} | CIM-10: ${state.cim10 || '—'} | NPTF ${ev.nptfGrade ?? '—'} | NPQ: ${
@@ -518,7 +570,13 @@ async function generateCervicalPdfPack(
     },
     {
       title: isCa ? 'SEMAFOR 24-48 H I DOSIFICACIO' : 'SEMAFORO 24-48 H Y DOSIFICACION',
-      text: ev.trafficLight ? (isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs) : (isCa ? 'Pendent de valorar' : 'Pendiente de valorar'),
+      text: ev.trafficLight
+        ? isCa
+          ? ev.trafficLight.actionCa
+          : ev.trafficLight.actionEs
+        : isCa
+          ? 'Verd (0-2/3): progressar | Ambar (3-4/5): basal <=24h | Vermell (>5 o brot >24-48h): -20-30% volum 48-72h.'
+          : 'Verde (0-2/3): progresar | Ambar (3-4/5): basal <=24h | Rojo (>5 o brote >24-48h): -20-30% volumen 48-72h.',
     },
     {
       title: isCa ? 'PAUTA DE CRISI ("BOTO DE VOLUM")' : 'PAUTA DE CRISIS ("BOTON DE VOLUMEN")',
@@ -526,57 +584,47 @@ async function generateCervicalPdfPack(
         ? cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca
         : cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es,
     },
-    {
-      title: isCa ? 'MICRO-PAUSES I AEROBIC (ICS)' : 'MICRO-PAUSAS Y AEROBICO (ICS)',
-      text: `${
-        isCa
-          ? cervicalSchema.hybrid_model_3_pillars.load_management_ca
-          : cervicalSchema.hybrid_model_3_pillars.load_management_es
-      } ${
-        isCa
-          ? cervicalSchema.hybrid_model_3_pillars.aerobic_ics_ca
-          : cervicalSchema.hybrid_model_3_pillars.aerobic_ics_es
-      }`,
-    },
     ...(state.clinicianNote.trim()
-      ? [{ title: isCa ? 'NOTES DEL PROFESSIONAL' : 'NOTAS DEL PROFESIONAL', text: state.clinicianNote.trim() }]
+      ? [{ title: isCa ? 'INDICACIONS DEL PROFESSIONAL' : 'INDICACIONES DEL PROFESIONAL', text: state.clinicianNote.trim() }]
       : []),
   ];
 
   for (const b of blocks) {
-    const lines = wrapPdfLines(b.text, font, 8.3, 498);
-    const h = 22 + lines.length * 10.5;
+    const lines = wrapPdfLines(b.text, font, 7.6, 498).slice(0, 6);
+    const h = 19 + lines.length * 9.6;
+    if (y - h < 110) break;
     page.drawRectangle({ x: 38, y: y - h, width: 519.28, height: h, color: white, borderColor: borderCol, borderWidth: 0.8 });
-    page.drawText(toPdfAscii(b.title), { x: 48, y: y - 13, size: 8, font: fontBold, color: blue });
-    let ly = y - 25;
+    page.drawText(toPdfAscii(b.title), { x: 48, y: y - 11.5, size: 7.5, font: fontBold, color: blue });
+    let ly = y - 22;
     for (const ln of lines) {
-      page.drawText(ln, { x: 48, y: ly, size: 8.3, font, color: dark });
-      ly -= 10.5;
+      page.drawText(ln, { x: 48, y: ly, size: 7.6, font, color: dark });
+      ly -= 9.6;
     }
-    y -= h + 8;
+    y -= h + 7;
   }
 
-  page.drawRectangle({ x: 38, y: y - 78, width: 441.28, height: 78, color: lightBg, borderColor: borderCol, borderWidth: 0.9 });
+  const footY = Math.max(20, y - 78);
+  page.drawRectangle({ x: 38, y: footY, width: 441.28, height: 78, color: lightBg, borderColor: borderCol, borderWidth: 0.9 });
   page.drawText(
     toPdfAscii(
       isCa
         ? `FITXA OFICIAL CANAL SALUT ANNEXA: ${session.file}`
         : `FICHA OFICIAL CANAL SALUT ANEXA: ${session.file}`
     ),
-    { x: 48, y: y - 18, size: 8.3, font: fontBold, color: navy }
+    { x: 48, y: footY + 60, size: 8.2, font: fontBold, color: navy }
   );
   const qrLines = wrapPdfLines(
-    `${CERVICAL_OFFICIAL_PORTAL_URL} | ${CANAL_SALUT_CERVICAL_CATALOG.source_authority} (CC BY-NC-ND 4.0 · ProET-CFC).`,
+    `${CERVICAL_OFFICIAL_PORTAL_URL} | ${isCa ? CC_BY_NC_ND_ATTRIBUTION.ca : CC_BY_NC_ND_ATTRIBUTION.es}`,
     font,
-    7.2,
+    6.8,
     420
   );
-  let qy = y - 32;
-  for (const ln of qrLines) {
-    page.drawText(ln, { x: 48, y: qy, size: 7.2, font, color: slate });
-    qy -= 9.5;
+  let qy = footY + 46;
+  for (const ln of qrLines.slice(0, 4)) {
+    page.drawText(ln, { x: 48, y: qy, size: 6.8, font, color: slate });
+    qy -= 9;
   }
-  page.drawRectangle({ x: 487.28, y: y - 78, width: 70, height: 78, color: white, borderColor: borderCol, borderWidth: 0.9 });
+  page.drawRectangle({ x: 487.28, y: footY, width: 70, height: 78, color: white, borderColor: borderCol, borderWidth: 0.9 });
   try {
     const dataUrl = await QRCode.toDataURL(CERVICAL_OFFICIAL_PORTAL_URL, {
       margin: 1,
@@ -586,11 +634,11 @@ async function generateCervicalPdfPack(
     const base64 = dataUrl.split(',')[1] ?? '';
     const bin = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const png = await doc.embedPng(bin);
-    page.drawImage(png, { x: 495.28, y: y - 62, width: 54, height: 54 });
+    page.drawImage(png, { x: 495.28, y: footY + 16, width: 54, height: 54 });
   } catch {
     // QR opcional si falla el renderizado
   }
-  page.drawText('Canal Salut', { x: 500, y: y - 72, size: 6.5, font: fontBold, color: blue });
+  page.drawText('Canal Salut', { x: 500, y: footY + 6, size: 6.5, font: fontBold, color: blue });
 
   let officialPagesMerged = 0;
   let fetchWarning: string | null = null;
@@ -616,10 +664,10 @@ async function generateCervicalPdfPack(
   const filename = isCa
     ? `Prescripcio_Cervical_ICS_${session.session_code}.pdf`
     : `Prescripcion_Cervical_ICS_${session.session_code}.pdf`;
-  return { pdfBytes, filename, officialPagesMerged, fetchWarning };
+  return { pdfBytes, filename, totalPages: doc.getPageCount(), officialPagesMerged, fetchWarning };
 }
 
-function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
+function triggerPdfDownload(bytes: Uint8Array, filename: string): string {
   const safeBytes = new Uint8Array(bytes.byteLength);
   safeBytes.set(bytes);
   const blob = new Blob([safeBytes], { type: 'application/pdf' });
@@ -633,8 +681,8 @@ function triggerPdfDownload(bytes: Uint8Array, filename: string): void {
   a.click();
   setTimeout(() => {
     a.remove();
-    URL.revokeObjectURL(url);
   }, 500);
+  return url;
 }
 
 function getDestinationVisuals(dest: CervicalDestination): { color: string; badge: string } {
@@ -776,9 +824,19 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   const [reportChecklist, setReportChecklist] = React.useState<Record<number, boolean>>({});
   const [demoNotice, setDemoNotice] = React.useState<string | null>(null);
 
-  // Estado del prescriptor PDF
+  // Estado del prescriptor PDF unificado (SharedPrescriber4A)
   const [pdfBusy, setPdfBusy] = React.useState<boolean>(false);
   const [pdfNotice, setPdfNotice] = React.useState<string | null>(null);
+  const [pdfError, setPdfError] = React.useState<string | null>(null);
+  const [pdfWarning, setPdfWarning] = React.useState<string | null>(null);
+  const [pdfSuccess, setPdfSuccess] = React.useState<{
+    filename: string;
+    totalPages: number;
+    officialPagesMerged: number;
+    blobUrl: string | null;
+  } | null>(null);
+  const [omittedBySession, setOmittedBySession] = React.useState<Record<string, number[]>>({});
+  const [selectedProtocolId, setSelectedProtocolId] = React.useState<string | null>(null);
   const [patientModeOpen, setPatientModeOpen] = React.useState<boolean>(false);
   const [patientModeTab, setPatientModeTab] = React.useState<'npq' | 'paindetect' | 'eq5d'>('npq');
   const [patientPrintJob, setPatientPrintJob] = React.useState<{
@@ -875,10 +933,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     (ev.recommendedSessionId
       ? CANAL_SALUT_CERVICAL_CATALOG.sessions.find((s) => s.level_id === ev.recommendedSessionId)
       : undefined) ?? CANAL_SALUT_CERVICAL_CATALOG.sessions[0];
-  const sessionDiffersFromRecommended =
-    state.selectedSessionId !== null &&
-    ev.recommendedSessionId !== null &&
-    state.selectedSessionId !== ev.recommendedSessionId;
 
   const helpDict = isCa ? CERVICAL_HELP_CA : CERVICAL_HELP_ES;
   const help = (key: CervicalHelpKey): React.ReactNode => (
@@ -976,6 +1030,14 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     setRefOpen(false);
     setBibOpen(false);
     setPdfNotice(null);
+    setPdfError(null);
+    setPdfWarning(null);
+    setPdfSuccess((prev) => {
+      if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+      return null;
+    });
+    setOmittedBySession({});
+    setSelectedProtocolId(null);
     setDemoNotice(null);
     setPatientModeOpen(false);
     setPatientPrintJob(null);
@@ -1067,12 +1129,33 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     });
   };
 
-  const handleGeneratePdf = async (): Promise<void> => {
+  const handleGeneratePdf = async (extraOpts?: RegionPdfExtraOpts): Promise<void> => {
     setPdfBusy(true);
     setPdfNotice(null);
+    setPdfError(null);
+    setPdfWarning(null);
     try {
-      const result = await generateCervicalPdfPack(state, ev, lang);
-      triggerPdfDownload(result.pdfBytes, result.filename);
+      const mergedOpts: RegionPdfExtraOpts = {
+        exercises: extraOpts?.exercises ?? CANAL_SALUT_PDF_EXERCISES[activeSessionId]?.exercises ?? [],
+        omittedNums: extraOpts?.omittedNums ?? omittedBySession[activeSessionId] ?? [],
+        includedNums: extraOpts?.includedNums,
+        protocol:
+          extraOpts?.protocol !== undefined
+            ? extraOpts.protocol
+            : getDosageProtocolById('cervical', selectedProtocolId),
+      };
+      const result = await generateCervicalPdfPack(state, ev, lang, mergedOpts);
+      const blobUrl = triggerPdfDownload(result.pdfBytes, result.filename);
+      setPdfSuccess((prev) => {
+        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+        return {
+          filename: result.filename,
+          totalPages: result.totalPages,
+          officialPagesMerged: result.officialPagesMerged,
+          blobUrl,
+        };
+      });
+      setPdfWarning(result.fetchWarning);
       setPdfNotice(
         result.fetchWarning ??
           tr(
@@ -1082,7 +1165,9 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : tr('Error inesperat', 'Error inesperado');
-      setPdfNotice(tr(`No s'ha pogut generar el PDF: ${msg}`, `No se pudo generar el PDF: ${msg}`));
+      const fullErr = tr(`No s'ha pogut generar el PDF: ${msg}`, `No se pudo generar el PDF: ${msg}`);
+      setPdfError(fullErr);
+      setPdfNotice(fullErr);
     } finally {
       setPdfBusy(false);
     }
@@ -2936,7 +3021,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                   checked={state.headacheOrOrofacialPrimary}
                                   onChange={(e) => setState((s) => ({ ...s, headacheOrOrofacialPrimary: e.target.checked }))}
                                 />
-                                <span>{tr('Cefalea / dolor orofacial primari (exclou CAL-CP)', 'Cefalea / dolor orofacial primario (excluye CAL-CP)')}</span>
+                                <span>{tr('Cefalea / dolor orofacial primari', 'Cefalea / dolor orofacial primario')}</span>
                               </label>
                             </div>
                             <button
@@ -4190,11 +4275,11 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   id="cerv_4a"
                   code="4A"
                   title={tr('Prescriptor i PDF', 'Prescriptor y PDF')}
-                  subtitle={tr('Taula 3, S02–S07 i submòduls.', 'Tabla 3, S02–S07 y submódulos.')}
+                  subtitle={tr('Canal Salut S02–S07, protocols i semàfor.', 'Canal Salut S02–S07, protocolos y semáforo.')}
                   isOpen={openSection === 'cerv_4a'}
                   onToggle={() => toggleSection('cerv_4a')}
                   status={s4aStatus}
-                  badges={[...(state.selectedSessionId || ev.recommendedSessionId ? [activeSession.session_code] : []), ...(ev.taula3.total !== null ? [`T3 ${ev.taula3.total}/19`] : [])]}
+                  badges={state.selectedSessionId || ev.recommendedSessionId ? [activeSession.session_code] : []}
                   helpTip={help('section_4a')}
                   guideIds={[
                     { id: 'cerv_three_pillars', label: '3 Pilars' },
@@ -4202,195 +4287,121 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   ]}
                   onOpenGuide={openGuide}
                 >
-                  <div className="space-y-3 text-xs">
-                    {/* Selector Taula 3 */}
-                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#003B5C]">
-                          {tr('Taula 3 CatSalut (6–19 pts)', 'Tabla 3 CatSalut (6–19 pts)')}: {ev.taula3.total ?? '—'}/19
-                        </span>
-                        <span className="rounded-full bg-[#E6F2FA] px-2.5 py-0.5 text-[10.5px] font-bold text-[#003B5C]">
-                          {ev.taula3.band === null ? tr('Pendent (6 ítems)', 'Pendiente (6 ítems)') : ev.taula3.band === 'LOW' ? tr('7–10 Baixa', '7–10 Baja') : tr('11–19 Mitjana-Alta', '11–19 Media-Alta')}
-                        </span>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                        {cervicalSchema.taula_3_catsalut.dimensions.map((dim) => {
-                          const key = dim.key as keyof Taula3Input;
-                          return (
-                            <label key={dim.key} className="text-[11px] font-semibold text-slate-700">
-                              {tr(dim.label_ca, dim.label_es)}
-                              <select
-                                value={state.taula3[key] ?? ''}
-                                onChange={(e) =>
-                                  setState((s) => ({
-                                    ...s,
-                                    taula3: { ...s.taula3, [key]: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2 | 3 | 4) },
-                                  }))
-                                }
-                                className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-[11px]"
-                              >
-                                <option value="">{tr('No valorat', 'No valorado')}</option>{dim.options.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {tr(opt.label_ca, opt.label_es)}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Prescriptor PDF S02–S07 */}
-                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-extrabold text-[#003B5C]">
-                          {tr('Prescriptor PDF Canal Salut (S02–S07)', 'Prescriptor PDF Canal Salut (S02–S07)')}
-                        </span>
-                        <a
-                          href={CERVICAL_OFFICIAL_PORTAL_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0066A1] hover:underline"
-                        >
-                          <span>{tr('Portal oficial', 'Portal oficial')}</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                      <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-                        {CANAL_SALUT_CERVICAL_CATALOG.sessions.map((sess) => {
-                          const selected = activeSessionId === sess.level_id;
-                          return (
-                            <button
-                              key={sess.level_id}
-                              type="button"
-                              onClick={() => setState((s) => ({ ...s, selectedSessionId: sess.level_id as CervicalSessionId }))}
-                              className={`rounded-xl border p-2.5 text-left transition ${
-                                selected
-                                  ? 'border-[#0066A1] bg-[#E6F2FA] text-[#003B5C] ring-1 ring-[#0066A1]/40'
-                                  : 'border-slate-200 bg-[#F8FBFE] hover:border-[#0066A1]/50'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1 font-extrabold">
-                                <span>{sess.session_code}</span>
-                                <span className="rounded bg-white px-1.5 py-0.5 text-[10px] text-[#0066A1]">RPE {sess.rpe_target}</span>
-                              </div>
-                              <div className="mt-0.5 line-clamp-2 text-[10.5px] text-slate-600">
-                                {tr(sess.focus_ca, sess.focus_es)}
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {sessionDiffersFromRecommended && (
-                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
-                          {tr(
-                            `Nota: sessió seleccionada manualment (${activeSession.session_code}); la suggerida automàticament pel motor és ${recommendedSession.session_code}.`,
-                            `Nota: sesión seleccionada manualmente (${activeSession.session_code}); la sugerida automáticamente por el motor es ${recommendedSession.session_code}.`
-                          )}
-                        </div>
-                      )}
-                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={pdfBusy}
-                          onClick={() => void handleGeneratePdf()}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066A1] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#003B5C] disabled:opacity-60"
-                        >
-                          {pdfBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                          <span>
-                            {tr(
-                              `Generar PDF (Portada ICS + ${activeSession.session_code})`,
-                              `Generar PDF (Portada ICS + ${activeSession.session_code})`
-                            )}
-                          </span>
-                        </button>
-                        {pdfNotice && <span className="text-[11px] text-slate-700">{pdfNotice}</span>}
-                      </div>
-                    </div>
-
-                    {/* Modelo 3 pilares + crisis */}
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-                      <div className="mb-1.5 font-extrabold text-emerald-900">
-                        {tr('Model Híbrid 3 Pilars + Pauta de crisi («botó de volum»)', 'Modelo Híbrido 3 Pilares + Pauta de crisis («botón de volumen»)')}
-                      </div>
-                      <ul className="space-y-1 text-[11px] text-emerald-950">
-                        {cervicalSchema.hybrid_model_3_pillars.pillars.map((p) => (
-                          <li key={p.id}>
-                            <strong>{tr(p.title_ca, p.title_es)}:</strong> {tr(p.detail_ca, p.detail_es)}
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="mt-2 rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#003B5C]">
-                        {tr(
-                          cervicalSchema.hybrid_model_3_pillars.crisis_protocol_ca,
-                          cervicalSchema.hybrid_model_3_pillars.crisis_protocol_es
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Submódulo Radiculopatía Thoomes */}
-                    <SubAccordion
-                      title={tr(
-                        cervicalSchema.submodules.radiculopathy_thoomes.title_ca,
-                        cervicalSchema.submodules.radiculopathy_thoomes.title_es
-                      )}
-                      pill={ev.activeRadiculopathy ? tr('Actiu', 'Activo') : tr('Opcional', 'Opcional')}
-                      helpTip={help('thoomes_do_not_do')}
-                      isOpen={openSub === 'thoomes'}
-                      onToggle={() => toggleSub('thoomes')}
-                      tone={ev.activeRadiculopathy ? 'warning' : 'default'}
-                    >
-                      <p className="text-[11px] text-slate-700">
-                        {tr(
-                          cervicalSchema.submodules.radiculopathy_thoomes.acute_ca,
-                          cervicalSchema.submodules.radiculopathy_thoomes.acute_es
-                        )}
-                      </p>
-                      <p className="mt-1.5 text-[11px] text-slate-700">
-                        {tr(
-                          cervicalSchema.submodules.radiculopathy_thoomes.subacute_chronic_ca,
-                          cervicalSchema.submodules.radiculopathy_thoomes.subacute_chronic_es
-                        )}
-                      </p>
-                      <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] text-rose-900">
-                        <div className="font-extrabold">{tr('Bloqueig «No Fer»:', 'Bloqueo «No Hacer»:')}</div>
-                        <ul className="mt-0.5 list-disc pl-4">
-                          {(isCa
-                            ? cervicalSchema.submodules.radiculopathy_thoomes.do_not_do_ca
-                            : cervicalSchema.submodules.radiculopathy_thoomes.do_not_do_es
-                          ).map((item) => (
-                            <li key={item}>{item}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    </SubAccordion>
-
-                    {/* Submódulo Mareo Cervicogénico VOR */}
-                    <SubAccordion
-                      title={tr(
-                        cervicalSchema.submodules.cervicogenic_dizziness.title_ca,
-                        cervicalSchema.submodules.cervicogenic_dizziness.title_es
-                      )}
-                      pill={state.cervicogenicDizzinessActive ? 'VOR x1/x2' : tr('Opcional', 'Opcional')}
-                      helpTip={help('vor_stop_alert')}
-                      isOpen={openSub === 'vor'}
-                      onToggle={() => toggleSub('vor')}
-                      tone={state.cervicogenicDizzinessActive ? 'info' : 'default'}
-                    >
-                      <ul className="space-y-1 text-[11px] text-slate-700">
-                        {cervicalSchema.submodules.cervicogenic_dizziness.phases.map((ph) => (
-                          <li key={ph.phase}>{tr(ph.ca, ph.es)}</li>
-                        ))}
-                      </ul>
-                      <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-[11px] font-bold text-rose-900">
-                        {tr(
-                          cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_ca,
-                          cervicalSchema.submodules.cervicogenic_dizziness.stop_alert_es
-                        )}
-                      </div>
-                    </SubAccordion>
-                  </div>
+                  <SharedPrescriber4A
+                    region="cervical"
+                    lang={lang}
+                    titleCa="Prescripció Oficial Canal Salut · Columna Cervical (S02–S07)"
+                    titleEs="Prescripción Oficial Canal Salut · Columna Cervical (S02–S07)"
+                    portalUrl={CERVICAL_OFFICIAL_PORTAL_URL}
+                    portalLabel="Portal Canal Salut"
+                    sessions={CANAL_SALUT_CERVICAL_CATALOG.sessions.map((sess): PrescriberSessionOption => ({
+                      levelId: sess.level_id,
+                      sessionCode: sess.session_code,
+                      badgeCa: sess.level_badge_ca,
+                      badgeEs: sess.level_badge_es,
+                      titleCa: sess.title_ca,
+                      titleEs: sess.title_es,
+                      pdfFile: sess.file,
+                      pdfUrl: sess.pdf_raw_url,
+                      pages: CANAL_SALUT_PDF_EXERCISES[sess.level_id]?.pages,
+                      rpeTarget: sess.rpe_target,
+                    }))}
+                    isInsufficientData={ev.destination === 'INSUFFICIENT_DATA'}
+                    recommendedSessionId={ev.recommendedSessionId}
+                    recommendationReasonCa={
+                      ev.recommendedSessionId
+                        ? `${recommendedSession.session_code} — ${recommendedSession.level_badge_ca}`
+                        : null
+                    }
+                    recommendationReasonEs={
+                      ev.recommendedSessionId
+                        ? `${recommendedSession.session_code} — ${recommendedSession.level_badge_es}`
+                        : null
+                    }
+                    activeSessionId={activeSessionId}
+                    onSelectSession={(id) => {
+                      setState((s) => ({
+                        ...s,
+                        selectedSessionId: id === ev.recommendedSessionId ? null : (id as CervicalSessionId),
+                      }));
+                      setPdfSuccess((prev) => {
+                        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                        return null;
+                      });
+                      setPdfWarning(null);
+                      setPdfError(null);
+                    }}
+                    onRestoreRecommended={
+                      ev.recommendedSessionId
+                        ? () => setState((s) => ({ ...s, selectedSessionId: null }))
+                        : undefined
+                    }
+                    omittedExerciseNums={omittedBySession[activeSessionId] ?? []}
+                    onToggleExercise={(num) => {
+                      setOmittedBySession((prev) => {
+                        const curr = prev[activeSessionId] ?? [];
+                        const next = curr.includes(num) ? curr.filter((x) => x !== num) : [...curr, num];
+                        return { ...prev, [activeSessionId]: next };
+                      });
+                      setPdfSuccess((prev) => {
+                        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                        return null;
+                      });
+                    }}
+                    onIncludeAllExercises={() => {
+                      setOmittedBySession((prev) => ({ ...prev, [activeSessionId]: [] }));
+                      setPdfSuccess((prev) => {
+                        if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+                        return null;
+                      });
+                    }}
+                    selectedProtocolId={selectedProtocolId}
+                    onSelectProtocol={setSelectedProtocolId}
+                    trafficLightValue={state.trafficLightInput}
+                    onChangeTrafficLight={(next) => setState((st) => ({ ...st, trafficLightInput: next }))}
+                    trafficLightComputed={ev.trafficLight}
+                    highIrritability={state.eva !== null && state.eva >= 7}
+                    trafficLightHelpTip={help('traffic_light_24h')}
+                    customNote={state.clinicianNote}
+                    onChangeCustomNote={(val) => setState((st) => ({ ...st, clinicianNote: val }))}
+                    customNotePlaceholderCa="Ex. Micro-pauses cada 45 min; chin tuck suau sense irradiació..."
+                    customNotePlaceholderEs="Ej. Micro-pausas cada 45 min; chin tuck suave sin irradiación..."
+                    contraindicationWarning={
+                      ev.blockedImmediately
+                        ? tr(
+                            'Bloqueig de seguretat actiu (Filtre 0 / 5D-3N / mielopatia): no lliurar pauta ni manipular cervicals fins a valoració mèdica.',
+                            'Bloqueo de seguridad activo (Filtro 0 / 5D-3N / mielopatía): no entregar pauta ni manipular cervicales hasta valoración médica.'
+                          )
+                        : null
+                    }
+                    infoBanner={
+                      ev.activeRadiculopathy
+                        ? tr(
+                            'Perfil radicular actiu: seleccioneu el protocol «Radiculopatia cervical (Thoomes)» (bloqueig NO HVLA / NO tracció axial).',
+                            'Perfil radicular activo: seleccione el protocolo «Radiculopatía cervical (Thoomes)» (bloqueo NO HVLA / NO tracción axial).'
+                          )
+                        : state.cervicogenicDizzinessActive
+                          ? tr(
+                              'Mareig cervicogènic actiu: seleccioneu el protocol «Mareig cervicogènic (VOR x1 → x2)».',
+                              'Mareo cervicogénico activo: seleccione el protocolo «Mareo cervicogénico (VOR x1 → x2)».'
+                            )
+                          : null
+                    }
+                    pdfBusy={pdfBusy}
+                    pdfError={pdfError}
+                    pdfWarning={pdfWarning}
+                    pdfSuccess={pdfSuccess}
+                    onGeneratePdf={(ctx) =>
+                      void handleGeneratePdf({
+                        exercises: ctx.exercises,
+                        includedNums: ctx.includedNums,
+                        omittedNums: ctx.omittedNums,
+                        protocol: ctx.selectedProtocol,
+                      })
+                    }
+                    testIdPrefix="cerv-rx"
+                    defaultOpen
+                  />
                 </SectionAccordion>
 
                 <SectionAccordion
@@ -4435,7 +4446,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       <p className="text-[11px] leading-relaxed">{isCa ? ev.imagingAdvice.detailCa : ev.imagingAdvice.detailEs}</p>
                     </div>
 
-                    {/* 3. Historia natural / SEFID + Semáforo 24–48 h */}
+                    {/* 3. Historia natural / SEFID */}
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-emerald-950">
                       <div className="font-extrabold text-[#15803D]">
                         {tr('3. ', '3. ')}{tr(cervicalEducation.naturalHistory.title.ca, cervicalEducation.naturalHistory.title.es)}
@@ -4447,66 +4458,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       </ul>
                       <p className="mt-2 border-t border-emerald-200 pt-1.5 text-[11px] font-semibold">
                         {tr(cervicalSchema.discharge_criteria_sefid.ca, cervicalSchema.discharge_criteria_sefid.es)}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-3">
-                      <div className="mb-2 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                        <span>{tr('Semàfor de càrrega 24–48 h', 'Semáforo de carga 24–48 h')}: {ev.trafficLight?.color ?? tr('Pendent', 'Pendiente')}</span>
-                        {help('traffic_light_24h')}
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-3">
-                        <label className="font-semibold">
-                          EVA {tr('durant exercici', 'durante ejercicio')}: {state.trafficLightInput.evaDuring ?? '—'}/10
-                          <input
-                            type="range"
-                            min={0}
-                            max={10}
-                            value={state.trafficLightInput.evaDuring ?? 0}
-                            onChange={(e) =>
-                              setState((st) => ({
-                                ...st,
-                                trafficLightInput: { ...st.trafficLightInput, evaDuring: Number(e.target.value) },
-                              }))
-                            }
-                            className="clinical-slider mt-1 w-full"
-                          />
-                        </label>
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={state.trafficLightInput.returnedToBaselineWithin24h === true}
-                            onChange={(e) =>
-                              setState((st) => ({
-                                ...st,
-                                trafficLightInput: {
-                                  ...st.trafficLightInput,
-                                  returnedToBaselineWithin24h: e.target.checked,
-                                },
-                              }))
-                            }
-                          />
-                          <span>{tr('Torna al basal ≤ 24 h', 'Vuelve al basal ≤ 24 h')}</span>
-                        </label>
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={state.trafficLightInput.extraMorningStiffnessOrSwelling === true}
-                            onChange={(e) =>
-                              setState((st) => ({
-                                ...st,
-                                trafficLightInput: {
-                                  ...st.trafficLightInput,
-                                  extraMorningStiffnessOrSwelling: e.target.checked,
-                                },
-                              }))
-                            }
-                          />
-                          <span>{tr('Rigidesa extra l’endemà', 'Rigidez extra al día siguiente')}</span>
-                        </label>
-                      </div>
-                      <p className="mt-2 rounded-lg bg-[#F4F8FB] px-2.5 py-1.5 text-[11px] text-slate-700">
-                        {ev.trafficLight ? (isCa ? ev.trafficLight.actionCa : ev.trafficLight.actionEs) : tr('Introduïu la resposta a l’exercici per calcular el semàfor.', 'Introduzca la respuesta al ejercicio para calcular el semáforo.')}
                       </p>
                     </div>
 

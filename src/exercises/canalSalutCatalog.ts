@@ -115,7 +115,7 @@ export const CANAL_SALUT_CERVICAL_CATALOG = {
       title_es: 'Sesión 7 · Nivel avanzado 2',
       rpe_target: '7–8/10',
       focus_ca: 'Extensió dorsal (foam/pilota), exercici del nadador, Superman, estirament en extensió.',
-      focus_es: 'Extensión dorsal (foam/pelota), exercici del nadador, Superman, estiramiento en extensión.',
+      focus_es: 'Extensión dorsal (foam/pelota), ejercicio del nadador, Superman, estiramiento en extensión.',
     },
   ].map((s) => ({ ...s, pdf_raw_url: `${RAW_PDF_BASE_URL}${s.file}` })),
 };
