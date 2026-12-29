@@ -27,7 +27,6 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import cervicalSchema from '../data/cervical.schema.json';
 import painDetectData from '../data/shared/paindetect.json';
-import cie11Data from '../data/shared/cie11_calcp.json';
 import { CERVICAL_HELP_CA, CERVICAL_HELP_ES, type CervicalHelpKey } from '../data/cervical/cervicalHelp.ts';
 import { CERVICAL_GUIDES } from '../data/cervical/cervicalGuides.ts';
 import {
@@ -69,6 +68,8 @@ import {
   AppHeader as LegacyAppHeader,
   ClinicalBodyChart,
   ClinicalModal,
+  EMPTY_PAINDETECT_FORM,
+  EQ5D_DIMENSIONS,
   EvaSliderCard,
   ExpressCifFilter1D,
   GuideDrawer,
@@ -77,6 +78,10 @@ import {
   NeuroRootsTable,
   type NeuroRootRowDef,
   type NeuroRootValue,
+  OptionalScalesPanel,
+  type OptionalScaleDef,
+  PainDetectCard,
+  PatientModeShell,
   ReportBaremsAudit,
   ReportChecklistCard,
   ReportCifBlock,
@@ -88,6 +93,7 @@ import {
   ReportVerdictBanner,
   ReportViewShell,
   SectionAccordion,
+  SharedEq5dCard,
   type ReportAuditRow,
   type ReportCifItem,
   type ReportSummaryCard,
@@ -102,6 +108,127 @@ import {
   type PendingReminderItem,
   type TierDefinition,
 } from './shared';
+
+const CERVICAL_SPECIFIC_FLAGS: ReadonlyArray<{
+  id: string;
+  badgeCa: string;
+  badgeEs: string;
+  badgeCls: string;
+  ca: string;
+  es: string;
+}> = [
+  { id: 'fear_cord_nerve', badgeCa: 'GROGA', badgeEs: 'AMARILLA', badgeCls: 'bg-amber-100 text-amber-900', ca: 'Por a «pinçar/danyar la medul·la o un nervi» per troballes degeneratives', es: 'Miedo a «pinzar/dañar la médula o un nervio» por hallazgos degenerativos' },
+  { id: 'hypervig_dizziness', badgeCa: 'GROGA', badgeEs: 'AMARILLA', badgeCls: 'bg-amber-100 text-amber-900', ca: 'Hipervigilància davant mareig o sorolls cervicals (crepitacions)', es: 'Hipervigilancia ante mareo o ruidos cervicales (crepitaciones)' },
+  { id: 'mood_distress', badgeCa: 'TARONJA', badgeEs: 'NARANJA', badgeCls: 'bg-orange-100 text-orange-900', ca: 'Ànim baix / ansietat / trastorn del son persistent', es: 'Ánimo bajo / ansiedad / alteración del sueño persistente' },
+  { id: 'screen_driving', badgeCa: 'BLAVA', badgeEs: 'AZUL', badgeCls: 'bg-sky-100 text-[#003B5C]', ca: 'Sobrecàrrega de pantalles, postures mantingudes o conducció', es: 'Sobrecarga de pantallas, posturas mantenidas o conducción' },
+  { id: 'whiplash_litigation', badgeCa: 'NEGRA', badgeEs: 'NEGRA', badgeCls: 'bg-slate-900 text-white', ca: 'Litigi / mútua / IT prolongada post-fuetada (S13.4)', es: 'Litigio / mutua / IT prolongada post-latigazo (S13.4)' },
+  { id: 'contextual_barriers', badgeCa: 'NEGRA', badgeEs: 'NEGRA', badgeCls: 'bg-slate-900 text-white', ca: 'Barreres socials o laborals que impedeixen programa actiu', es: 'Barreras sociales o laborales que impiden programa activo' },
+];
+
+const CERVICAL_OPTIONAL_SCALES: ReadonlyArray<OptionalScaleDef> = [
+  {
+    id: 'ndi',
+    label: 'NDI (Neck Disability Index, 0–50)',
+    min: 0,
+    max: 50,
+    cutoffCa: '0–4 cap · 5–14 lleu · 15–24 mod. · 25–34 greu · ≥35 compl.',
+    cutoffEs: '0–4 ninguna · 5–14 leve · 15–24 mod. · 25–34 grave · ≥35 compl.',
+    mcidCa: 'MCID: 5–7 pts',
+    mcidEs: 'MCID: 5–7 pts',
+    interpret: (v, isCa) =>
+      v >= 25
+        ? { text: `${v}/50 · ${isCa ? 'Greu' : 'Grave'}`, cls: 'bg-amber-100 text-amber-950' }
+        : v >= 15
+          ? { text: `${v}/50 · ${isCa ? 'Moderada' : 'Moderada'}`, cls: 'bg-[#E6F2FA] text-[#003B5C]' }
+          : { text: `${v}/50 · ${isCa ? 'Lleu' : 'Leve'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+  {
+    id: 'dhi',
+    label: 'DHI (Dizziness Handicap Inventory, 0–100)',
+    min: 0,
+    max: 100,
+    cutoffCa: '0–30 lleu · 31–60 mod. · 61–100 greu (mareig cervicogènic)',
+    cutoffEs: '0–30 leve · 31–60 mod. · 61–100 grave (mareo cervicogénico)',
+    mcidCa: 'MCID: 18 pts',
+    mcidEs: 'MCID: 18 pts',
+    interpret: (v, isCa) =>
+      v > 60
+        ? { text: `${v}/100 · ${isCa ? 'Greu' : 'Grave'}`, cls: 'bg-amber-100 text-amber-950' }
+        : v > 30
+          ? { text: `${v}/100 · ${isCa ? 'Moderat' : 'Moderado'}`, cls: 'bg-[#E6F2FA] text-[#003B5C]' }
+          : { text: `${v}/100 · ${isCa ? 'Lleu' : 'Leve'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+  {
+    id: 'tsk11',
+    label: 'TSK-11 (Kinesiofòbia, 11–44)',
+    min: 11,
+    max: 44,
+    cutoffCa: '≥27 indica kinesiofòbia elevada',
+    cutoffEs: '≥27 indica kinesiofobia elevada',
+    mcidCa: 'MCID: 4 pts',
+    mcidEs: 'MCID: 4 pts',
+    interpret: (v, isCa) =>
+      v >= 27
+        ? { text: `${v}/44 · ${isCa ? 'Elevada' : 'Elevada'}`, cls: 'bg-amber-100 text-amber-950' }
+        : { text: `${v}/44 · ${isCa ? 'Baixa' : 'Baja'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+  {
+    id: 'pseq',
+    label: 'PSEQ (Autoeficàcia, 0–60)',
+    min: 0,
+    max: 60,
+    cutoffCa: '<30 indica baixa autoeficàcia',
+    cutoffEs: '<30 indica baja autoeficacia',
+    mcidCa: 'MCID: 5.5–8.5 pts',
+    mcidEs: 'MCID: 5.5–8.5 pts',
+    interpret: (v, isCa) =>
+      v < 30
+        ? { text: `${v}/60 · ${isCa ? 'Baixa' : 'Baja'}`, cls: 'bg-amber-100 text-amber-950' }
+        : { text: `${v}/60 · ${isCa ? 'Conservada' : 'Conservada'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+  {
+    id: 'pcs',
+    label: 'PCS (Catastrofisme, 0–52)',
+    min: 0,
+    max: 52,
+    cutoffCa: '≥30 catastrofisme clínicament rellevant',
+    cutoffEs: '≥30 catastrofismo clínicamente relevante',
+    mcidCa: 'MCID: 6–10 pts',
+    mcidEs: 'MCID: 6–10 pts',
+    interpret: (v, isCa) =>
+      v >= 30
+        ? { text: `${v}/52 · ${isCa ? 'Rellevant' : 'Relevante'}`, cls: 'bg-amber-100 text-amber-950' }
+        : { text: `${v}/52 · ${isCa ? 'No elevat' : 'No elevado'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+  {
+    id: 'psfs',
+    label: 'PSFS (Funció específica pacient, 0–10)',
+    min: 0,
+    max: 10,
+    cutoffCa: 'Major puntuació = millor funció en tasques pactades',
+    cutoffEs: 'Mayor puntuación = mejor función en tareas pactadas',
+    mcidCa: 'MCID: 2 pts',
+    mcidEs: 'MCID: 2 pts',
+    interpret: (v, isCa) =>
+      v <= 4
+        ? { text: `${v}/10 · ${isCa ? 'Limitada' : 'Limitada'}`, cls: 'bg-amber-100 text-amber-950' }
+        : { text: `${v}/10 · ${isCa ? 'Millor' : 'Mejor'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+  {
+    id: 'hads',
+    label: 'HADS (Ansietat / Depressió, 0–42)',
+    min: 0,
+    max: 42,
+    cutoffCa: 'Subescales 0–21: ≥8 cas possible · ≥11 probable (alerta ànim)',
+    cutoffEs: 'Subescalas 0–21: ≥8 caso posible · ≥11 probable (alerta ánimo)',
+    mcidCa: 'MCID: ~1.5–2 pts / sub.',
+    mcidEs: 'MCID: ~1.5–2 pts / sub.',
+    interpret: (v, isCa) =>
+      v >= 16
+        ? { text: `${v}/42 · ${isCa ? 'Valorar ànim' : 'Valorar ánimo'}`, cls: 'bg-amber-100 text-amber-950' }
+        : { text: `${v}/42 · ${isCa ? 'Baix' : 'Bajo'}`, cls: 'bg-emerald-100 text-[#15803D]' },
+  },
+];
 
 export interface CervicalModuleProps {
   onGoHome?: () => void;
@@ -658,7 +785,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     scale: 'npq' | 'paindetect' | 'eq5d';
     filled: boolean;
   } | null>(null);
-  const [promsTab, setPromsTab] = React.useState<'npq' | 'paindetect' | 'eq5d'>('npq');
 
   React.useEffect(() => {
     setMeapOutputLang(lang);
@@ -677,15 +803,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
       }
     }
   }, [lang, activeDemoId]);
-
-  React.useEffect(() => {
-    if (!patientModeOpen) return;
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') setPatientModeOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [patientModeOpen]);
 
   React.useEffect(() => {
     const clearPrint = (): void => setPatientPrintJob(null);
@@ -972,7 +1089,13 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   };
 
   const fullEcapText = React.useMemo(() => {
-    const base = buildCervicalEcapText(state, ev, meapOutputLang);
+    let base = buildCervicalEcapText(state, ev, meapOutputLang);
+    const filledOpts = Object.entries(state.optionalProms ?? {})
+      .filter(([, v]) => v !== '' && v != null)
+      .map(([k, v]) => `${k.toUpperCase()} ${v}`);
+    if (filledOpts.length > 0 && state.durationWeeks !== null) {
+      base += `\n${meapOutputLang === 'ca' ? 'Escales opcionals' : 'Escalas opcionales'}: ${filledOpts.join(' · ')}`;
+    }
     if (!sdmGoal.trim()) return base;
     return `${base}\n${meapOutputLang === 'ca' ? 'Objectiu SDM' : 'Objetivo SDM'}: ${sdmGoal.trim()}`;
   }, [state, ev, meapOutputLang, sdmGoal]);
@@ -1094,9 +1217,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   if (!sdmGoal.trim()) {
     pendingReminders.push({ id: 'rem_sdm', text: tr('Objectiu SDM', 'Objetivo SDM'), jumpTier: 3, jumpCard: 'cerv_3b' });
   }
-  if (ev.calCpActive && ev.cie11Suggestions.length === 0) {
-    pendingReminders.push({ id: 'rem_calcp', text: 'CAL-CP (>3 m)', jumpTier: 3, jumpCard: 'cerv_3b' });
-  }
 
   const passCount = cutoffAudit.filter((c) => c.verdictState === 'PASS_LOW').length;
 
@@ -1155,10 +1275,18 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
         : 'empty';
   const s2cStatus: AccordionStatus = ev.asasCount >= 3 ? 'warn' : cerv2cOk ? 'ok' : 'empty';
   const s2dStatus: AccordionStatus = ddxSuspectCount > 0 ? 'warn' : cerv2dOk || ddxDiscardedCount > 0 ? 'ok' : 'empty';
+  const specificFlagsActiveCount = Object.values(state.specificFlags ?? {}).filter(Boolean).length;
+  const optionalPromsFilledCount = Object.values(state.optionalProms ?? {}).filter((v) => v !== '' && v != null).length;
   const s3aStatus: AccordionStatus =
     ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect?.category === 'likely'
       ? 'warn'
-      : ev.npq.percent !== null || ev.painDetect !== null || state.eq5dVas !== null || state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount > 0
+      : ev.npq.percent !== null ||
+          ev.painDetect !== null ||
+          state.eq5dVas !== null ||
+          state.eq5dMaxLevel !== null ||
+          Object.keys(state.eq5dDimensions ?? {}).length > 0 ||
+          state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount + specificFlagsActiveCount > 0 ||
+          optionalPromsFilledCount > 0
         ? 'ok'
         : 'empty';
   const s3bStatus: AccordionStatus = state.cim10 === '' ? 'empty' : state.cim10 !== 'M54.2' ? 'warn' : 'ok';
@@ -3482,7 +3610,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   onOpenGuide={openGuide}
                 >
                   <div className="space-y-3 text-xs">
-                    {/* Franja superior verde-teal Mode Pacient */}
+                    {/* Cabecera verde-teal Mode Pacient */}
                     <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#0D9488]/35 bg-[#F0FDFA] p-3">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0D9488] text-white">
@@ -3490,12 +3618,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         </div>
                         <div className="min-w-0">
                           <div className="font-extrabold text-[#0F766E]">
-                            {tr('Mode Pacient (Mòbil / Tablet + Impressió A4)', 'Modo Paciente (Móvil / Tablet + Impresión A4)')}
+                            {tr('Mode Pacient · Escales Interactives (NPQ · painDETECT · EQ-5D)', 'Modo Paciente · Escalas Interactivas (NPQ · painDETECT · EQ-5D)')}
                           </div>
                           <p className="text-[11px] text-[#115E59]">
                             {tr(
-                              'Respostes tàctils grans (NPQ · painDETECT · EQ-5D) sincronitzades amb el full clínic.',
-                              'Respuestas táctiles grandes (NPQ · painDETECT · EQ-5D) sincronizadas con la hoja clínica.'
+                              'Vista còmoda per al pacient amb sincronització en directe i impressió individual en A4.',
+                              'Vista cómoda para el paciente con sincronización en directo e impresión individual en A4.'
                             )}
                           </p>
                         </div>
@@ -3532,95 +3660,133 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       </div>
                     </div>
 
-                    {/* SubAccordion 1: Banderes biopsicosocials */}
+                    {/* SubAccordion 1: Cribratge Ràpid de Banderes Biopsicosocials i Laborals */}
                     <SubAccordion
                       id="sub_cerv_3a_flags"
                       dataTestId="cervical-3a-flags"
-                      title={tr('Banderes biopsicosocials (grogues, blaves i negres)', 'Banderas biopsicosociales (amarillas, azules y negras)')}
-                      subtitle={tr('Kinesiofòbia, estrès laboral, conflicte o barreres contextuals', 'Kinesiofobia, estrés laboral, conflicto o barreras contextuales')}
-                      pill={`${state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount}/10`}
-                      tone={state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount > 0 ? 'warning' : 'default'}
+                      title={tr('Cribratge Ràpid de Banderes Biopsicosocials i Laborals', 'Cribado Rápido de Banderas Biopsicosociales y Laborales')}
+                      subtitle={tr('Por medul·lar/nervi, mareig, pantalles/conducció i litigi S13.4', 'Miedo medular/nervio, mareo, pantallas/conducción y litigio S13.4')}
+                      pill={
+                        state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount + specificFlagsActiveCount > 0
+                          ? `${state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount + specificFlagsActiveCount} ${tr('act.', 'act.')}`
+                          : undefined
+                      }
+                      tone={state.yellowFlagsCount + state.blueFlagsCount + state.blackFlagsCount + specificFlagsActiveCount > 0 ? 'warning' : 'default'}
                       isOpen={openSub === '3a_flags'}
                       onToggle={() => toggleSub('3a_flags')}
                     >
-                      <div className="grid gap-2 sm:grid-cols-3">
-                        <label className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 font-semibold text-amber-900">
-                          {tr('Banderes grogues (0–4)', 'Banderas amarillas (0–4)')}
-                          <input
-                            type="number"
-                            min={0}
-                            max={4}
-                            value={state.yellowFlagsCount}
-                            onChange={(e) => setState((st) => ({ ...st, yellowFlagsCount: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }))}
-                            className="mt-1 w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs"
-                          />
-                        </label>
-                        <label className="rounded-lg border border-sky-200 bg-sky-50/70 p-2 font-semibold text-[#003B5C]">
-                          {tr('Banderes blaves / feina (0–3)', 'Banderas azules / trabajo (0–3)')}
-                          <input
-                            type="number"
-                            min={0}
-                            max={3}
-                            value={state.blueFlagsCount}
-                            onChange={(e) => setState((st) => ({ ...st, blueFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
-                            className="mt-1 w-full rounded border border-sky-300 bg-white px-2 py-1 text-xs"
-                          />
-                        </label>
-                        <label className="rounded-lg border border-slate-300 bg-slate-100 p-2 font-semibold text-slate-800">
-                          {tr('Banderes negres / context (0–3)', 'Banderas negras / contexto (0–3)')}
-                          <input
-                            type="number"
-                            min={0}
-                            max={3}
-                            value={state.blackFlagsCount}
-                            onChange={(e) => setState((st) => ({ ...st, blackFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
-                            className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
-                          />
-                        </label>
+                      <div className="space-y-2.5">
+                        <div className="space-y-1.5">
+                          {CERVICAL_SPECIFIC_FLAGS.map((fl) => {
+                            const checked = Boolean(state.specificFlags?.[fl.id]);
+                            return (
+                              <label
+                                key={fl.id}
+                                className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+                                  checked
+                                    ? 'border-amber-300 bg-amber-50 font-semibold text-amber-950'
+                                    : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-white'
+                                }`}
+                              >
+                                <span className="flex items-start gap-2.5">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) =>
+                                      setState((st) => ({
+                                        ...st,
+                                        specificFlags: { ...(st.specificFlags ?? {}), [fl.id]: e.target.checked },
+                                      }))
+                                    }
+                                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0066A1]"
+                                  />
+                                  <span>{tr(fl.ca, fl.es)}</span>
+                                </span>
+                                <span className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${fl.badgeCls}`}>
+                                  {tr(fl.badgeCa, fl.badgeEs)}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                        <div className="grid gap-2 border-t border-slate-200 pt-2.5 sm:grid-cols-3">
+                          <label className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 font-semibold text-amber-900">
+                            {tr('Recompte grogues (0–4)', 'Recuento amarillas (0–4)')}
+                            <input
+                              type="number"
+                              min={0}
+                              max={4}
+                              value={state.yellowFlagsCount}
+                              onChange={(e) => setState((st) => ({ ...st, yellowFlagsCount: Math.max(0, Math.min(4, Number(e.target.value) || 0)) }))}
+                              className="mt-1 w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs"
+                            />
+                          </label>
+                          <label className="rounded-lg border border-sky-200 bg-sky-50/70 p-2 font-semibold text-[#003B5C]">
+                            {tr('Recompte blaves / feina (0–3)', 'Recuento azules / trabajo (0–3)')}
+                            <input
+                              type="number"
+                              min={0}
+                              max={3}
+                              value={state.blueFlagsCount}
+                              onChange={(e) => setState((st) => ({ ...st, blueFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
+                              className="mt-1 w-full rounded border border-sky-300 bg-white px-2 py-1 text-xs"
+                            />
+                          </label>
+                          <label className="rounded-lg border border-slate-300 bg-slate-100 p-2 font-semibold text-slate-800">
+                            {tr('Recompte negres / context (0–3)', 'Recuento negras / contexto (0–3)')}
+                            <input
+                              type="number"
+                              min={0}
+                              max={3}
+                              value={state.blackFlagsCount}
+                              onChange={(e) => setState((st) => ({ ...st, blackFlagsCount: Math.max(0, Math.min(3, Number(e.target.value) || 0)) }))}
+                              className="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs"
+                            />
+                          </label>
+                        </div>
                       </div>
                     </SubAccordion>
 
-                    {/* SubAccordion 2: Escales Clíniques i PROMs */}
+                    {/* SubAccordion 2: Escales Clíniques Essencials (Barem FisioAPiC) */}
                     <SubAccordion
-                      id="sub_cerv_3a_proms"
-                      dataTestId="cervical-3a-proms"
-                      title={tr('Escales Clíniques i PROMs (NPQ · painDETECT · EQ-5D · Barthel)', 'Escalas Clínicas y PROMs (NPQ · painDETECT · EQ-5D · Barthel)')}
-                      subtitle={tr('Tall oficial NPQ (/36 o /32), Freynhagen 2006 (-1..38) i escalons previs', 'Corte oficial NPQ (/36 o /32), Freynhagen 2006 (-1..38) y escalones previos')}
+                      id="sub_cerv_3a_essential"
+                      dataTestId="cervical-3a-essential"
+                      title={tr('Escales Clíniques Essencials (Barem FisioAPiC)', 'Escalas Clínicas Esenciales (Baremo FisioAPiC)')}
+                      subtitle={tr('NPQ (0–100% · /36 o /32) i EuroQoL-5D-5L + EQ-VAS', 'NPQ (0–100% · /36 o /32) y EuroQoL-5D-5L + EQ-VAS')}
                       pill={`${state.npqItems.slice(0, state.npqDrives ? 9 : 8).filter((v) => v !== null).length}/${state.npqDrives ? 9 : 8} NPQ`}
-                      tone={ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect?.category === 'likely' ? 'warning' : 'default'}
-                      isOpen={openSub === '3a_proms'}
-                      onToggle={() => toggleSub('3a_proms')}
+                      tone={ev.npq.directSr || ev.npq.breaksLowComplexity ? 'warning' : ev.npq.percent !== null || state.eq5dVas !== null ? 'info' : 'default'}
+                      isOpen={openSub === '3a_essential'}
+                      onToggle={() => toggleSub('3a_essential')}
                     >
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2">
-                          {([
-                            ['npq', `NPQ (${ev.npq.percent ?? '—'}%)`],
-                            ['paindetect', `painDETECT (${ev.painDetect ? `${ev.painDetect.total}/38` : '—'})`],
-                            ['eq5d', `EQ-5D / Barthel (${state.eq5dVas ?? '—'})`],
-                          ] as const).map(([tabKey, tabLbl]) => (
-                            <button
-                              key={tabKey}
-                              type="button"
-                              onClick={() => setPromsTab(tabKey)}
-                              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
-                                promsTab === tabKey
-                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
-                                  : 'border-slate-200 bg-white text-[#003B5C] hover:bg-[#E6F2FA]'
-                              }`}
-                            >
-                              {tabLbl}
-                            </button>
-                          ))}
-                        </div>
-
-                        {promsTab === 'npq' && (
-                          <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                                <span>{tr('Qüestionari NPQ (9 ítems)', 'Cuestionario NPQ (9 ítems)')}</span>
-                                {help('npq_driving_toggle')}
-                              </div>
-                              <label className="inline-flex items-center gap-2 rounded-full border border-[#0066A1]/30 bg-[#E6F2FA] px-3 py-1 font-bold text-[#003B5C]">
+                      <div className="space-y-3.5">
+                        {/* Tarjeta esencial NPQ estilo Espatlla */}
+                        <div className="rounded-xl border border-[#CBDCEB] bg-[#F8FAFC] p-3.5">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 font-extrabold text-[#003B5C]">
+                              <span>{tr('NPQ · Northwick Park (0–100%)', 'NPQ · Northwick Park (0–100%)')}</span>
+                              {help('npq_driving_toggle')}
+                              <span
+                                className={`rounded-md px-2 py-0.5 font-mono text-[10.5px] font-bold ${
+                                  ev.npq.percent === null
+                                    ? 'bg-slate-100 text-slate-600'
+                                    : ev.npq.directSr
+                                      ? 'bg-rose-100 text-rose-800'
+                                      : ev.npq.breaksLowComplexity
+                                        ? 'bg-amber-100 text-amber-950'
+                                        : 'bg-emerald-100 text-[#15803D]'
+                                }`}
+                              >
+                                {ev.npq.percent === null
+                                  ? tr('No valorat', 'No valorado')
+                                  : ev.npq.directSr
+                                    ? `${ev.npq.percent}% · ${tr('SR directe (≥50%)', 'SR directo (≥50%)')}`
+                                    : ev.npq.breaksLowComplexity
+                                      ? `${ev.npq.percent}% · ${tr('Frontera 40–49%', 'Frontera 40–49%')}`
+                                      : `${ev.npq.percent}% · ${tr('Compatible APiC', 'Compatible APiC')}`}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#0066A1]/30 bg-[#E6F2FA] px-2.5 py-1 text-[11px] font-bold text-[#003B5C]">
                                 <input
                                   type="checkbox"
                                   data-testid="npq-drives-toggle"
@@ -3629,193 +3795,184 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                                 />
                                 <span>{tr(`Condueix? (${state.npqDrives ? '/36' : '/32'})`, `¿Conduce? (${state.npqDrives ? '/36' : '/32'})`)}</span>
                               </label>
-                            </div>
-                            <div className="grid gap-2 sm:grid-cols-2">
-                              {cervicalSchema.npq_questionnaire.items.map((item, idx) => {
-                                const disabled = Boolean(item.optional_driving) && !state.npqDrives;
-                                return (
-                                  <label
-                                    key={item.id}
-                                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
-                                      disabled ? 'border-slate-200 bg-slate-100 text-slate-400' : 'border-slate-200 bg-[#F8FBFE]'
-                                    }`}
-                                  >
-                                    <span className="min-w-0 leading-snug">{tr(item.ca, item.es)}</span>
-                                    <select
-                                      disabled={disabled}
-                                      value={state.npqItems[idx] ?? ''}
-                                      onChange={(e) => {
-                                        const next = [...state.npqItems];
-                                        next[idx] = e.target.value === '' ? null : Number(e.target.value);
-                                        setState((st) => ({ ...st, npqItems: next }));
-                                      }}
-                                      className="shrink-0 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
-                                    >
-                                      <option value="">—</option>{npqScaleLabels.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>
-                                          {opt.value}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#E6F2FA] px-3 py-2 font-bold text-[#003B5C]">
-                              <span>
-                                NPQ: {ev.npq.rawScore ?? '—'}/{ev.npq.maxScore} = {ev.npq.percent ?? '—'}%{ev.npq.cifQualifier ? ` · CIF ${ev.npq.cifQualifier}` : ''}
-                              </span>
-                              <span className={ev.npq.directSr || ev.npq.breaksLowComplexity ? 'text-amber-800' : 'text-emerald-800'}>
-                                {ev.npq.directSr
-                                  ? tr('SR directe (≥ 50%)', 'SR directo (≥ 50%)')
-                                  : ev.npq.breaksLowComplexity
-                                    ? tr('Frontera 40–49% (trenca baixa compl.)', 'Frontera 40–49% (rompe baja compl.)')
-                                    : tr('Compatible amb FisioAPiC (< 40%)', 'Compatible con FisioAPiC (< 40%)')}
-                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPatientModeTab('npq');
+                                  setPatientModeOpen(true);
+                                }}
+                                className="rounded-md border border-[#CBDCEB] bg-white px-2 py-0.5 text-[10px] font-bold text-[#0066A1] hover:bg-[#E6F2FA]"
+                              >
+                                {tr('Mode Pacient', 'Modo Paciente')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => triggerPatientPrint('npq', ev.npq.percent !== null)}
+                                className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+                              >
+                                <Printer className="h-3 w-3 text-[#0066A1]" />
+                                <span>A4</span>
+                              </button>
+                              {state.npqItems.some((v) => v !== null) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setState((st) => ({ ...st, npqItems: [null, null, null, null, null, null, null, null, null] }))}
+                                  className="text-[10.5px] font-semibold text-slate-500 underline hover:text-slate-800"
+                                >
+                                  {tr('Netejar', 'Limpiar')}
+                                </button>
+                              )}
                             </div>
                           </div>
-                        )}
-
-                        {promsTab === 'paindetect' && (
-                          <div className="space-y-2 rounded-xl border border-[#CBDCEB] bg-white p-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                                <span>painDETECT (-1 a 38)</span>
-                                {help('paindetect')}
-                              </div>
-                              <span className="text-[11px] text-slate-500">Freynhagen 2006 · Sn 85% / Sp 80%</span>
-                            </div>
-                            <div className="grid gap-1.5 sm:grid-cols-2">
-                              {painDetectData.sensory_items.map((it, idx) => (
-                                <label key={it.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1">
-                                  <span className="text-[11px]">{tr(it.text_ca, it.text_es)}</span>
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {cervicalSchema.npq_questionnaire.items.map((item, idx) => {
+                              const disabled = Boolean(item.optional_driving) && !state.npqDrives;
+                              return (
+                                <label
+                                  key={item.id}
+                                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                                    disabled ? 'border-slate-200 bg-slate-100 text-slate-400' : 'border-slate-200 bg-white'
+                                  }`}
+                                >
+                                  <span className="min-w-0 text-[11px] leading-snug">{tr(item.ca, item.es)}</span>
                                   <select
-                                    value={state.painDetect.sensoryItems7[idx]}
+                                    disabled={disabled}
+                                    value={state.npqItems[idx] ?? ''}
                                     onChange={(e) => {
-                                      const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
-                                      next[idx] = Number(e.target.value);
-                                      setState((st) => ({
-                                        ...st,
-                                        painDetect: { ...st.painDetect, enabled: true, sensoryItems7: next },
-                                      }));
+                                      const next = [...state.npqItems];
+                                      next[idx] = e.target.value === '' ? null : Number(e.target.value);
+                                      setState((st) => ({ ...st, npqItems: next }));
                                     }}
-                                    className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px]"
+                                    className="shrink-0 rounded border border-slate-300 bg-[#F8FAFC] px-1.5 py-0.5 text-[11px]"
                                   >
-                                    {[0, 1, 2, 3, 4, 5].map((v) => (
-                                      <option key={v} value={v}>
-                                        {v}
+                                    <option value="">—</option>
+                                    {npqScaleLabels.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.value}
                                       </option>
                                     ))}
                                   </select>
                                 </label>
-                              ))}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-3 rounded border border-slate-200 bg-[#F8FBFE] p-2">
-                              <label className="flex items-center gap-1.5 font-semibold">
-                                <span>{tr('Patró:', 'Patrón:')}</span>
-                                <select
-                                  value={state.painDetect.courseScore}
-                                  onChange={(e) =>
-                                    setState((st) => ({
-                                      ...st,
-                                      painDetect: {
-                                        ...st.painDetect,
-                                        enabled: true,
-                                        courseScore: Number(e.target.value) as -1 | 0 | 1,
-                                      },
-                                    }))
-                                  }
-                                  className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px]"
-                                >
-                                  <option value={-1}>-1</option>
-                                  <option value={0}>0</option>
-                                  <option value={1}>+1</option>
-                                </select>
-                              </label>
-                              <label className="flex items-center gap-1.5 font-semibold">
+                              );
+                            })}
+                          </div>
+                          <p className="mt-2 text-[10.5px] text-slate-500">
+                            {tr(
+                              `Brut: ${ev.npq.rawScore ?? '—'}/${ev.npq.maxScore} · Talls: 0–24% (.1) · 25–39% (.2 baix) · 40–49% (.2 alt, trenca APiC) · ≥50% (.3, SR directe).`,
+                              `Bruto: ${ev.npq.rawScore ?? '—'}/${ev.npq.maxScore} · Cortes: 0–24% (.1) · 25–39% (.2 bajo) · 40–49% (.2 alto, rompe APiC) · ≥50% (.3, SR directo).`
+                            )}
+                          </p>
+                        </div>
+
+                        {/* Shared EQ-5D-5L + EQ-VAS */}
+                        <SharedEq5dCard
+                          testIdPrefix="cervical-eq5d"
+                          dimensions={state.eq5dDimensions ?? {}}
+                          vas={state.eq5dVas}
+                          fallbackMaxLevel={state.eq5dMaxLevel}
+                          onChangeDimensions={(next) => {
+                            const vals = Object.values(next).filter((v): v is number => typeof v === 'number' && v >= 1 && v <= 5);
+                            setState((st) => ({
+                              ...st,
+                              eq5dDimensions: next,
+                              eq5dMaxLevel: vals.length > 0 ? (Math.max(...vals) as 1 | 2 | 3 | 4 | 5) : null,
+                            }));
+                          }}
+                          onChangeVas={(vas) => setState((st) => ({ ...st, eq5dVas: vas }))}
+                          onClear={() => setState((st) => ({ ...st, eq5dDimensions: {}, eq5dMaxLevel: null, eq5dVas: null }))}
+                          onOpenPatientMode={() => {
+                            setPatientModeTab('eq5d');
+                            setPatientModeOpen(true);
+                          }}
+                          onPrintBlank={() => triggerPatientPrint('eq5d', false)}
+                          onPrintFilled={() => triggerPatientPrint('eq5d', true)}
+                        />
+
+                        {/* Barthel + escalones previos */}
+                        <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                          <label className="block max-w-[200px] font-semibold text-slate-700">
+                            Barthel (0–100 · {tr('Tall ≥80', 'Corte ≥80')})
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={state.barthel ?? ''}
+                              placeholder="NR"
+                              onChange={(e) => setState((st) => ({ ...st, barthel: e.target.value === '' ? null : Number(e.target.value) || 0 }))}
+                              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                            />
+                          </label>
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {(
+                              [
+                                ['failedWhoStep3', tr('Refractari 3r escaló OMS (UD)', 'Refractario 3.er escalón OMS (UD)')],
+                                ['priorRhbDone', tr('RHB prèvia realitzada', 'RHB previa realizada')],
+                                ['oralIntoleranceOrInterventional', tr('Intolerància oral / intervencionisme (UD)', 'Intolerancia oral / intervencionismo (UD)')],
+                                ['priorSrAndUdFailed', tr('SR + UD previs fallits', 'SR + UD previos fallidos')],
+                                ['acceptsSurgeryEvaluation', tr('Accepta valorar cirurgia COT', 'Acepta valorar cirugía COT')],
+                              ] as const
+                            ).map(([k, lbl]) => (
+                              <label key={k} className="flex items-center gap-2 rounded border border-slate-200 bg-[#F8FAFC] p-2">
                                 <input
                                   type="checkbox"
-                                  checked={state.painDetect.radiates}
-                                  onChange={(e) =>
-                                    setState((st) => ({
-                                      ...st,
-                                      painDetect: { ...st.painDetect, enabled: true, radiates: e.target.checked },
-                                    }))
-                                  }
+                                  checked={state[k]}
+                                  onChange={(e) => setState((st) => ({ ...st, [k]: e.target.checked }))}
                                 />
-                                <span>{tr('Irradiació (+2)', 'Irradiación (+2)')}</span>
+                                <span>{lbl}</span>
                               </label>
-                              <span className="ml-auto font-extrabold text-[#003B5C]">
-                                Total: {ev.painDetect ? `${ev.painDetect.total}/38 (${ev.painDetect.category})` : tr('No valorat', 'No valorado')}
-                              </span>
-                            </div>
+                            ))}
                           </div>
-                        )}
+                        </div>
+                      </div>
+                    </SubAccordion>
 
-                        {promsTab === 'eq5d' && (
-                          <div className="space-y-2.5">
-                            <div className="grid gap-2.5 sm:grid-cols-3">
-                              <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                                EQ-5D-5L {tr('màx. (1–5)', 'máx. (1–5)')}
-                                <select
-                                  value={state.eq5dMaxLevel ?? ''}
-                                  onChange={(e) => setState((st) => ({ ...st, eq5dMaxLevel: e.target.value === '' ? null : (Number(e.target.value) as 1 | 2 | 3 | 4 | 5) }))}
-                                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                                >
-                                  <option value="">{tr('No valorat', 'No valorado')}</option>{[1, 2, 3, 4, 5].map((v) => (
-                                    <option key={v} value={v}>
-                                      {v} {v >= 3 ? tr('(trenca APiC)', '(rompe APiC)') : ''}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                                EQ-VAS (0–100)
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={100}
-                                  value={state.eq5dVas ?? ''}
-                                  placeholder="—"
-                                  onChange={(e) => setState((st) => ({ ...st, eq5dVas: e.target.value === '' ? null : Number(e.target.value) || 0 }))}
-                                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                                />
-                              </label>
-                              <label className="rounded-lg border border-slate-200 bg-white p-2 font-semibold">
-                                Barthel (0–100)
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={100}
-                                  value={state.barthel ?? ''}
-                                  placeholder="—"
-                                  onChange={(e) => setState((st) => ({ ...st, barthel: e.target.value === '' ? null : Number(e.target.value) || 0 }))}
-                                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                                />
-                              </label>
-                            </div>
-                            <div className="grid gap-1.5 sm:grid-cols-2">
-                              {(
-                                [
-                                  ['failedWhoStep3', tr('Refractari 3r escaló OMS (UD)', 'Refractario 3.er escalón OMS (UD)')],
-                                  ['priorRhbDone', tr('RHB prèvia realitzada', 'RHB previa realizada')],
-                                  ['oralIntoleranceOrInterventional', tr('Intolerància oral / intervencionisme (UD)', 'Intolerancia oral / intervencionismo (UD)')],
-                                  ['priorSrAndUdFailed', tr('SR + UD previs fallits', 'SR + UD previos fallidos')],
-                                  ['acceptsSurgeryEvaluation', tr('Accepta valorar cirurgia COT', 'Acepta valorar cirugía COT')],
-                                ] as const
-                              ).map(([k, lbl]) => (
-                                <label key={k} className="flex items-center gap-2 rounded border border-slate-200 bg-white p-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={state[k]}
-                                    onChange={(e) => setState((st) => ({ ...st, [k]: e.target.checked }))}
-                                  />
-                                  <span>{lbl}</span>
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                    {/* SubAccordion 3: Escales Opcionals / Evolutives */}
+                    <SubAccordion
+                      id="sub_cerv_3a_optional"
+                      dataTestId="cervical-3a-optional"
+                      title={tr('Escales Opcionals / Evolutives (informatives · no alteren el triatge)', 'Escalas Opcionales / Evolutivas (informativas · no alteran el triaje)')}
+                      subtitle="painDETECT (-1..38) · NDI · DHI · TSK-11 · PSEQ · PCS · PSFS · HADS"
+                      pill={
+                        (ev.painDetect ? 1 : 0) + optionalPromsFilledCount > 0
+                          ? `${(ev.painDetect ? 1 : 0) + optionalPromsFilledCount}/8`
+                          : undefined
+                      }
+                      tone={ev.painDetect?.category === 'likely' ? 'warning' : optionalPromsFilledCount > 0 ? 'info' : 'default'}
+                      isOpen={openSub === '3a_optional'}
+                      onToggle={() => toggleSub('3a_optional')}
+                    >
+                      <div className="space-y-3">
+                        <PainDetectCard
+                          testIdPrefix="cervical-paindetect"
+                          value={state.painDetect}
+                          helpEntry={CERVICAL_HELP_CA && (isCa ? CERVICAL_HELP_CA.paindetect : CERVICAL_HELP_ES.paindetect)}
+                          noteCa="Cribatge neuropàtic orientatiu (no altera el destí automàtic)."
+                          noteEs="Cribado neuropático orientativo (no altera el destino automático)."
+                          onChange={(next) => setState((st) => ({ ...st, painDetect: next }))}
+                          onClear={() => setState((st) => ({ ...st, painDetect: EMPTY_PAINDETECT_FORM }))}
+                          onOpenItems={() => {
+                            setPatientModeTab('paindetect');
+                            setPatientModeOpen(true);
+                          }}
+                          onPrintBlank={() => triggerPatientPrint('paindetect', false)}
+                          onPrintFilled={() => triggerPatientPrint('paindetect', true)}
+                        />
+                        <OptionalScalesPanel
+                          testIdPrefix="cervical-opt-scales"
+                          scales={CERVICAL_OPTIONAL_SCALES}
+                          values={Object.fromEntries(
+                            Object.entries(state.optionalProms ?? {}).map(([k, v]) => [k, v === '' ? null : Number(v)])
+                          )}
+                          onChangeValue={(id, val) =>
+                            setState((st) => ({
+                              ...st,
+                              optionalProms: {
+                                ...(st.optionalProms ?? {}),
+                                [id]: val === null || val === '' ? '' : String(val),
+                              },
+                            }))
+                          }
+                        />
                       </div>
                     </SubAccordion>
                   </div>
@@ -3825,108 +3982,70 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   id="cerv_3b"
                   code="3B"
                   title={tr('Codificació CIM i objectius pactats', 'Codificación CIM y objetivos pactados')}
-                  subtitle={tr('Diagnòstic i objectiu compartit (SDM).', 'Diagnóstico y objetivo compartido (SDM).')}
+                  subtitle={tr('Diagnòstic CIM-10 i objectiu compartit (SDM).', 'Diagnóstico CIM-10 y objetivo compartido (SDM).')}
                   isOpen={openSection === 'cerv_3b'}
                   onToggle={() => toggleSection('cerv_3b')}
                   status={s3bStatus}
-                  badges={[...(state.cim10 ? [state.cim10] : []), ...(ev.calCpActive ? ['CAL-CP'] : [])]}
+                  badges={state.cim10 ? [state.cim10] : []}
                   helpTip={help('section_3b')}
                 >
                   <div className="space-y-3 text-xs">
-                    <label className="block font-semibold text-slate-700">
-                      {tr('Codi CIM-10 principal', 'Código CIM-10 principal')}
-                      <select
-                        value={state.cim10}
-                        onChange={(e) => {
-                          const code = e.target.value as '' | CervicalCim10;
-                          setState((s) => ({ ...s, cim10: code, traumaS134: code === 'S13.4' ? true : s.traumaS134 }));
-                        }}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                      >
-                        <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>{cervicalSchema.cim10_options.map((opt) => (
-                          <option key={opt.code} value={opt.code}>
-                            {tr(opt.label_ca, opt.label_es)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <div className="rounded-xl border border-[#CBDCEB] bg-white p-3">
-                      <div className="mb-1.5 flex items-center gap-1.5 font-extrabold text-[#003B5C]">
-                        <span>CIE-11 · CAL-CP ({cie11Data.source})</span>
-                        {help('cal_cp_cie11')}
-                      </div>
-                      {ev.calCpExcludedHeadache ? (
-                        <p className="text-amber-800">
-                          {tr(
-                            'Exclòs per cefalea/dolor orofacial primari → remetre a ICHD-3 / ICOP.',
-                            'Excluido por cefalea/dolor orofacial primario → remitir a ICHD-3 / ICOP.'
-                          )}
-                        </p>
-                      ) : !ev.calCpActive ? (
-                        <p className="text-slate-600">
-                          {tr(
-                            state.durationWeeks === null ? 'No actiu: evolució pendent de registrar (cal > 12 setm. / 3 mesos).' : `No actiu: evolució de ${state.durationWeeks} setm. (cal > 12 setm. / 3 mesos).`,
-                            state.durationWeeks === null ? 'No activo: evolución pendiente de registrar (requiere > 12 sem / 3 meses).' : `No activo: evolución de ${state.durationWeeks} sem (requiere > 12 sem / 3 meses).`
-                          )}
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <label className="font-semibold">
-                              Distress (NRS 0–10): {state.calCpDistress ?? '—'}
-                              <input
-                                type="range"
-                                min={0}
-                                max={10}
-                                value={state.calCpDistress ?? 0}
-                                onChange={(e) => setState((s) => ({ ...s, calCpDistress: Number(e.target.value) }))}
-                                className="clinical-slider mt-1.5 w-full"
-                              />
-                            </label>
-                            <label className="font-semibold">
-                              {tr('Interferència (NRS 0–10)', 'Interferencia (NRS 0–10)')}: {state.calCpInterference ?? '—'}
-                              <input
-                                type="range"
-                                min={0}
-                                max={10}
-                                value={state.calCpInterference ?? 0}
-                                onChange={(e) => setState((s) => ({ ...s, calCpInterference: Number(e.target.value) }))}
-                                className="clinical-slider mt-1.5 w-full"
-                              />
-                            </label>
+                    {(() => {
+                      const selOpt = cervicalSchema.cim10_options.find((o) => o.code === state.cim10);
+                      return (
+                        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-extrabold text-[#003B5C]">
+                              {tr('Codi CIM-10 principal', 'Código CIM-10 principal')}
+                            </span>
+                            {selOpt && (
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${
+                                  selOpt.fisioapic_basic
+                                    ? 'bg-emerald-100 text-[#15803D]'
+                                    : 'bg-amber-100 text-amber-950'
+                                }`}
+                              >
+                                {selOpt.fisioapic_basic
+                                  ? tr('Cartera FisioAPiC', 'Cartera FisioAPiC')
+                                  : tr('Fora de cartera bàsica', 'Fuera de cartera básica')}
+                              </span>
+                            )}
                           </div>
-                          <div className="space-y-1.5">
-                            {ev.cie11Suggestions.map((sugg) => (
-                              <div key={sugg.code} className="rounded-lg border border-sky-200 bg-[#E6F2FA]/70 px-3 py-2">
-                                <div className="font-extrabold text-[#003B5C]">
-                                  {sugg.code} {sugg.foundationId ? `(ID ${sugg.foundationId})` : ''} — {tr(sugg.labelCa, sugg.labelEs)}
-                                </div>
-                                {(sugg.underlyingNoteCa || sugg.underlyingNoteEs) && (
-                                  <p className="mt-0.5 text-[11px] text-slate-700">
-                                    {tr(sugg.underlyingNoteCa ?? '', sugg.underlyingNoteEs ?? '')}
-                                  </p>
-                                )}
-                              </div>
+                          <select
+                            value={state.cim10}
+                            onChange={(e) => {
+                              const code = e.target.value as '' | CervicalCim10;
+                              setState((s) => ({ ...s, cim10: code, traumaS134: code === 'S13.4' ? true : s.traumaS134 }));
+                            }}
+                            className="w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#0066A1] focus:bg-white focus:outline-none"
+                          >
+                            <option value="">{tr('— Seleccionar —', '— Seleccionar —')}</option>
+                            {cervicalSchema.cim10_options.map((opt) => (
+                              <option key={opt.code} value={opt.code}>
+                                {tr(opt.label_ca, opt.label_es)}
+                              </option>
                             ))}
-                          </div>
+                          </select>
                         </div>
-                      )}
-                    </div>
+                      );
+                    })()}
 
-                    <label className="block font-semibold text-slate-700">
-                      {tr('Objectiu funcional pactat (SDM)', 'Objetivo funcional pactado (SDM)')}
-                      <input
-                        type="text"
-                        value={sdmGoal}
-                        onChange={(e) => setSdmGoal(e.target.value)}
-                        placeholder={tr(
-                          'Ex.: treballar 4 h davant pantalla o conduir 45 min sense dolor limitant.',
-                          'Ej.: trabajar 4 h frente a pantalla o conducir 45 min sin dolor limitante.'
-                        )}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
-                      />
-                    </label>
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                      <label className="block font-extrabold text-[#003B5C]">
+                        {tr('Objectiu funcional pactat amb el pacient (SDM)', 'Objetivo funcional pactado con el paciente (SDM)')}
+                        <input
+                          type="text"
+                          value={sdmGoal}
+                          onChange={(e) => setSdmGoal(e.target.value)}
+                          placeholder={tr(
+                            'Ex.: treballar 4 h davant pantalla o conduir 45 min sense dolor limitant.',
+                            'Ej.: trabajar 4 h frente a pantalla o conducir 45 min sin dolor limitante.'
+                          )}
+                          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3 py-2 text-xs font-normal text-slate-800 focus:border-[#0066A1] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+                    </div>
                   </div>
                 </SectionAccordion>
 
@@ -3938,7 +4057,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   isOpen={openSection === 'cerv_3c'}
                   onToggle={() => toggleSection('cerv_3c')}
                   status={s3cStatus}
-                  badges={[`d máx. .${maxD}`]}
+                  badges={Object.values(cifDomains).some((v) => v !== 0) ? [tr(`d màx. .${maxD}`, `d máx. .${maxD}`)] : []}
                   helpTip={help('section_3c')}
                 >
                   <div className="space-y-2.5 text-xs">
@@ -4626,16 +4745,6 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                 }
               >
                 <ReportKeyValueGrid cards={summaryCards} />
-                {ev.calCpActive && ev.cie11Suggestions.length > 0 && (
-                  <div className="mt-3.5 rounded-xl border border-[#0066A1]/30 bg-[#E6F2FA] p-3.5 text-xs text-[#003B5C]">
-                    <div className="font-extrabold uppercase tracking-wider text-[#0066A1]">
-                      CIE-11 CAL-CP (&gt; 3 {tr('mesos', 'meses')})
-                    </div>
-                    <p className="mt-1 font-semibold">
-                      {ev.cie11Suggestions.map((sg) => `${sg.code}${sg.foundationId ? ` (ID ${sg.foundationId})` : ''} — ${tr(sg.labelCa, sg.labelEs)}`).join(' · ')}
-                    </p>
-                  </div>
-                )}
                 <ReportCifBlock
                   items={cifItems}
                   onAutoFill={handleAutoFillCif}
@@ -4853,229 +4962,145 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
         </div>
       </ClinicalModal>
 
-      {/* Modal Mode Pacient a pantalla completa (touch ≥ 44 px, Escape, sincronizado) */}
-      {patientModeOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-0 sm:p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr('Mode Pacient — Columna Cervical', 'Modo Paciente — Columna Cervical')}
-          data-testid="cervical-patient-mode-modal"
-          onClick={() => setPatientModeOpen(false)}
-        >
-          <div
-            className="flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0F766E] px-4 py-3 text-white">
-              <div>
-                <h2 className="text-base font-extrabold">{tr('Mode Pacient — Columna Cervical', 'Modo Paciente — Columna Cervical')}</h2>
-                <p className="text-[11px] text-teal-100">
-                  {tr('Respongui amb tranquil·litat tocant la seva opció.', 'Responda con tranquilidad tocando su opción.')}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => triggerPatientPrint(patientModeTab, false)}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-white/15 px-2.5 text-[11px] font-bold hover:bg-white/25"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{tr('Imprimir en blanc', 'Imprimir en blanco')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => triggerPatientPrint(patientModeTab, true)}
-                  className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-white/15 px-2.5 text-[11px] font-bold hover:bg-white/25"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{tr('Imprimir emplenat', 'Imprimir rellenado')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPatientModeOpen(false)}
-                  aria-label={tr('Tancar Mode Pacient', 'Cerrar Modo Paciente')}
-                  className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl bg-white/20 hover:bg-white/30"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex gap-1.5 border-b border-slate-200 bg-[#F4F8FB] px-4 py-2.5">
-              {([
-                ['npq', `NPQ (${ev.npq.percent ?? '—'}%)`],
-                ['paindetect', `painDETECT (${ev.painDetect?.total ?? '—'})`],
-                ['eq5d', `EQ-VAS (${state.eq5dVas ?? '—'})`],
-              ] as const).map(([tk, tl]) => (
-                <button
-                  key={tk}
-                  type="button"
-                  onClick={() => setPatientModeTab(tk)}
-                  className={`min-h-[44px] flex-1 rounded-xl border px-3 text-xs font-extrabold transition ${
-                    patientModeTab === tk
-                      ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                      : 'border-slate-200 bg-white text-[#003B5C]'
-                  }`}
-                >
-                  {tl}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 text-sm space-y-4">
-              {patientModeTab === 'npq' && (
-                <>
-                  <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#0066A1]/30 bg-[#E6F2FA] px-4 py-2.5 font-bold text-[#003B5C]">
-                    <span>{tr('Condueix habitualment? (Inclou pregunta 9)', '¿Conduce habitualmente? (Incluye pregunta 9)')}</span>
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5"
-                      checked={state.npqDrives}
-                      onChange={(e) => setState((st) => ({ ...st, npqDrives: e.target.checked }))}
-                    />
-                  </label>
-                  {cervicalSchema.npq_questionnaire.items.map((item, idx) => {
-                    if (item.optional_driving && !state.npqDrives) return null;
-                    const val = state.npqItems[idx];
-                    return (
-                      <div key={item.id} className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-3">
-                        <div className="mb-2 font-bold text-[#003B5C]">{tr(item.ca, item.es)}</div>
-                        <div className="grid grid-cols-5 gap-1.5">
-                          {[0, 1, 2, 3, 4].map((score) => (
-                            <button
-                              key={score}
-                              type="button"
-                              onClick={() => {
-                                const next = [...state.npqItems];
-                                next[idx] = score;
-                                setState((st) => ({ ...st, npqItems: next }));
-                              }}
-                              className={`min-h-[46px] rounded-xl border text-base font-extrabold transition ${
-                                val === score
-                                  ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                                  : 'border-slate-300 bg-white text-slate-700'
-                              }`}
-                            >
-                              {score}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </>
-              )}
-
-              {patientModeTab === 'paindetect' && (
-                <div className="space-y-3">
-                  {painDetectData.sensory_items.map((it, idx) => {
-                    const val = state.painDetect.sensoryItems7[idx];
-                    return (
-                      <div key={it.id} className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-3">
-                        <div className="mb-2 font-bold text-[#003B5C]">{tr(it.text_ca, it.text_es)}</div>
-                        <div className="grid grid-cols-6 gap-1.5">
-                          {[0, 1, 2, 3, 4, 5].map((score) => (
-                            <button
-                              key={score}
-                              type="button"
-                              onClick={() => {
-                                const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
-                                next[idx] = score;
-                                setState((st) => ({
-                                  ...st,
-                                  painDetect: { ...st.painDetect, enabled: true, sensoryItems7: next },
-                                }));
-                              }}
-                              className={`min-h-[46px] rounded-xl border text-base font-extrabold transition ${
-                                val === score
-                                  ? 'border-[#0066A1] bg-[#0066A1] text-white'
-                                  : 'border-slate-300 bg-white text-slate-700'
-                              }`}
-                            >
-                              {score}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                  <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 font-bold">
-                    <span>{tr('El dolor s’irradia cap al braç?', '¿El dolor se irradia hacia el brazo?')}</span>
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5"
-                      checked={state.painDetect.radiates}
-                      onChange={(e) =>
-                        setState((st) => ({ ...st, painDetect: { ...st.painDetect, enabled: true, radiates: e.target.checked } }))
-                      }
-                    />
-                  </label>
-                </div>
-              )}
-
-              {patientModeTab === 'eq5d' && (
-                <div className="space-y-4">
-                  <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-4">
-                    <div className="mb-2 font-bold text-[#003B5C]">
-                      {tr('Estat de salut avui (0 = pitjor, 100 = millor):', 'Estado de salud hoy (0 = peor, 100 = mejor):')} {state.eq5dVas ?? '—'}/100
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={state.eq5dVas ?? 50}
-                      onChange={(e) => setState((st) => ({ ...st, eq5dVas: Number(e.target.value) }))}
-                      className="clinical-slider w-full"
-                    />
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-[#F8FBFE] p-4">
-                    <div className="mb-2 font-bold text-[#003B5C]">
-                      {tr('Dificultat general EQ-5D (1 = cap, 5 = extrema)', 'Dificultad general EQ-5D (1 = ninguna, 5 = extrema)')}
-                    </div>
-                    <div className="grid grid-cols-5 gap-2">
-                      {([1, 2, 3, 4, 5] as const).map((lvl) => (
+      {/* Modal Mode Pacient unificado (touch ≥ 44 px, Escape, sincronizado, sin RGPD) */}
+      <PatientModeShell
+        open={patientModeOpen}
+        testId="cervical-patient-mode-modal"
+        title={tr('Mode Pacient · Qüestionaris de Columna Cervical', 'Modo Paciente · Cuestionarios de Columna Cervical')}
+        subtitle={tr('Lectura còmoda per a pacient · Càlcul automàtic i impressió individual en A4', 'Lectura cómoda para paciente · Cálculo automático e impresión individual en A4')}
+        tabs={[
+          { id: 'npq', label: 'NPQ', scoreBadge: ev.npq.percent !== null ? `${ev.npq.percent}%` : `${state.npqItems.slice(0, state.npqDrives ? 9 : 8).filter((v) => v !== null).length}/${state.npqDrives ? 9 : 8}` },
+          { id: 'paindetect', label: 'painDETECT', scoreBadge: ev.painDetect ? `${ev.painDetect.total}/38` : 'NR' },
+          { id: 'eq5d', label: 'EuroQoL-5D', scoreBadge: state.eq5dVas !== null ? `VAS ${state.eq5dVas}` : `${Object.keys(state.eq5dDimensions ?? {}).length}/5` },
+        ]}
+        activeTab={patientModeTab}
+        onSelectTab={(id) => setPatientModeTab(id as 'npq' | 'paindetect' | 'eq5d')}
+        onClose={() => setPatientModeOpen(false)}
+        onPrintBlank={() => triggerPatientPrint(patientModeTab, false)}
+        onPrintFilled={() => triggerPatientPrint(patientModeTab, true)}
+        footerText={
+          patientModeTab === 'npq'
+            ? `NPQ: ${ev.npq.rawScore ?? '—'}/${ev.npq.maxScore} (${ev.npq.percent ?? '—'}%)`
+            : patientModeTab === 'paindetect'
+              ? `painDETECT: ${ev.painDetect?.total ?? '—'}/38`
+              : `EQ-VAS: ${state.eq5dVas ?? '—'}/100`
+        }
+      >
+        <div className="space-y-4 text-sm">
+          {patientModeTab === 'npq' && (
+            <>
+              <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#0066A1]/30 bg-[#E6F2FA] px-4 py-2.5 font-bold text-[#003B5C]">
+                <span>{tr('Condueix habitualment? (Inclou pregunta 9)', '¿Conduce habitualmente? (Incluye pregunta 9)')}</span>
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={state.npqDrives}
+                  onChange={(e) => setState((st) => ({ ...st, npqDrives: e.target.checked }))}
+                />
+              </label>
+              {cervicalSchema.npq_questionnaire.items.map((item, idx) => {
+                if (item.optional_driving && !state.npqDrives) return null;
+                const val = state.npqItems[idx];
+                return (
+                  <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="mb-2 font-bold text-[#003B5C]">{tr(item.ca, item.es)}</div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[0, 1, 2, 3, 4].map((score) => (
                         <button
-                          key={lvl}
+                          key={score}
                           type="button"
-                          onClick={() => setState((st) => ({ ...st, eq5dMaxLevel: lvl }))}
-                          className={`min-h-[48px] rounded-xl border text-lg font-extrabold ${
-                            state.eq5dMaxLevel === lvl
-                              ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                              : 'border-slate-300 bg-white text-slate-700'
+                          onClick={() => {
+                            const next = [...state.npqItems];
+                            next[idx] = score;
+                            setState((st) => ({ ...st, npqItems: next }));
+                          }}
+                          className={`min-h-[46px] rounded-xl border text-base font-extrabold transition ${
+                            val === score
+                              ? 'border-[#0D9488] bg-[#0D9488] text-white'
+                              : 'border-slate-300 bg-[#F8FAFC] text-slate-700'
                           }`}
                         >
-                          {lvl}
+                          {score}
                         </button>
                       ))}
                     </div>
                   </div>
-                </div>
-              )}
-            </div>
+                );
+              })}
+            </>
+          )}
 
-            <div className="flex items-center justify-between gap-2 border-t border-slate-200 bg-[#F8FBFE] px-4 py-3">
-              <div className="text-xs font-extrabold text-[#003B5C]">
-                {patientModeTab === 'npq'
-                  ? `NPQ: ${ev.npq.rawScore ?? '—'}/${ev.npq.maxScore} (${ev.npq.percent ?? '—'}%)`
-                  : patientModeTab === 'paindetect'
-                    ? `painDETECT: ${ev.painDetect?.total ?? '—'}/38`
-                    : `EQ-VAS: ${state.eq5dVas ?? '—'}/100`}
-              </div>
-              <button
-                type="button"
-                onClick={() => setPatientModeOpen(false)}
-                className="min-h-[44px] rounded-xl bg-[#0066A1] px-5 text-xs font-extrabold text-white hover:bg-[#003B5C]"
-              >
-                {tr('Fet / Tornar', 'Listo / Volver')}
-              </button>
+          {patientModeTab === 'paindetect' && (
+            <div className="space-y-3">
+              {painDetectData.sensory_items.map((it, idx) => {
+                const val = state.painDetect.sensoryItems7[idx];
+                return (
+                  <div key={it.id} className="rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="mb-2 font-bold text-[#003B5C]">{tr(it.text_ca, it.text_es)}</div>
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {[0, 1, 2, 3, 4, 5].map((score) => (
+                        <button
+                          key={score}
+                          type="button"
+                          onClick={() => {
+                            const next = [...state.painDetect.sensoryItems7] as [number, number, number, number, number, number, number];
+                            next[idx] = score;
+                            setState((st) => ({
+                              ...st,
+                              painDetect: { ...st.painDetect, enabled: true, sensoryItems7: next },
+                            }));
+                          }}
+                          className={`min-h-[46px] rounded-xl border text-base font-extrabold transition ${
+                            val === score
+                              ? 'border-[#0066A1] bg-[#0066A1] text-white'
+                              : 'border-slate-300 bg-[#F8FAFC] text-slate-700'
+                          }`}
+                        >
+                          {score}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <label className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 font-bold">
+                <span>{tr('El dolor s’irradia cap al braç?', '¿El dolor se irradia hacia el brazo?')}</span>
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={state.painDetect.radiates}
+                  onChange={(e) =>
+                    setState((st) => ({ ...st, painDetect: { ...st.painDetect, enabled: true, radiates: e.target.checked } }))
+                  }
+                />
+              </label>
             </div>
-          </div>
+          )}
+
+          {patientModeTab === 'eq5d' && (
+            <SharedEq5dCard
+              touchMode
+              testIdPrefix="cervical-modal-eq5d"
+              dimensions={state.eq5dDimensions ?? {}}
+              vas={state.eq5dVas}
+              fallbackMaxLevel={state.eq5dMaxLevel}
+              onChangeDimensions={(next) => {
+                const vals = Object.values(next).filter((v): v is number => typeof v === 'number' && v >= 1 && v <= 5);
+                setState((st) => ({
+                  ...st,
+                  eq5dDimensions: next,
+                  eq5dMaxLevel: vals.length > 0 ? (Math.max(...vals) as 1 | 2 | 3 | 4 | 5) : null,
+                }));
+              }}
+              onChangeVas={(vas) => setState((st) => ({ ...st, eq5dVas: vas }))}
+              onClear={() => setState((st) => ({ ...st, eq5dDimensions: {}, eq5dMaxLevel: null, eq5dVas: null }))}
+            />
+          )}
         </div>
-      )}
+      </PatientModeShell>
     </div>
 
-    {/* Hoja imprimible A4 para el paciente (sin frases RGPD) */}
+    {/* Hoja imprimible A4 para el paciente */}
     {patientPrintJob && (
       <div className="print-only bg-white p-6 text-slate-900">
         <div className="flex items-center justify-between border-b-2 border-[#0066A1] pb-3">
@@ -5130,8 +5155,20 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
           )}
           {patientPrintJob.scale === 'eq5d' && (
             <div className="space-y-2">
-              <div>{tr('Dificultat general (1–5):', 'Dificultad general (1–5):')} {patientPrintJob.filled ? state.eq5dMaxLevel : '____'}</div>
-              <div>{tr('Estat de salut avui EQ-VAS (0–100):', 'Estado de salud hoy EQ-VAS (0–100):')} {patientPrintJob.filled ? state.eq5dVas : '____'}</div>
+              {EQ5D_DIMENSIONS.map((d) => {
+                const v = state.eq5dDimensions?.[d.canonicalKey];
+                return (
+                  <div key={d.canonicalKey} className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+                    <span>{tr(d.labelCa, d.labelEs)}</span>
+                    <span className="font-mono font-bold">
+                      {patientPrintJob.filled ? `[ ${v ?? ' '} ]` : '[ 1 ] [ 2 ] [ 3 ] [ 4 ] [ 5 ]'}
+                    </span>
+                  </div>
+                );
+              })}
+              <div className="pt-1 font-extrabold text-[#003B5C]">
+                {tr('Estat de salut avui EQ-VAS (0–100):', 'Estado de salud hoy EQ-VAS (0–100):')} {patientPrintJob.filled ? (state.eq5dVas ?? '____') : '____'}
+              </div>
             </div>
           )}
         </div>

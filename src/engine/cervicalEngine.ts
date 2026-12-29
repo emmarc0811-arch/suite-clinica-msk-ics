@@ -199,6 +199,9 @@ export interface CervicalState {
   floorTestAutonomous: boolean | null;
   eq5dMaxLevel: 1 | 2 | 3 | 4 | 5 | null;
   eq5dVas: number | null;
+  eq5dDimensions?: Record<string, number>;
+  specificFlags?: Record<string, boolean>;
+  optionalProms?: Record<string, string>;
   cim10: '' | CervicalCim10;
   cifActivitiesMax: 0 | 1 | 2 | 3 | 4 | null;
   calCpDistress: number | null;
@@ -397,6 +400,9 @@ export function createInitialCervicalState(): CervicalState {
     floorTestAutonomous: null,
     eq5dMaxLevel: null,
     eq5dVas: null,
+    eq5dDimensions: {},
+    specificFlags: {},
+    optionalProms: {},
     cim10: '',
     cifActivitiesMax: null,
     calCpDistress: null,

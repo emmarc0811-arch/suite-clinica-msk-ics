@@ -151,6 +151,8 @@ export interface EeiiState {
   floorTestAutonomous: boolean | null;
   eq5dMaxLevel: 1 | 2 | 3 | 4 | 5 | null;
   eq5dVas: number | null;
+  eq5dDimensions?: Record<string, number>;
+  specificFlags?: Record<string, boolean>;
   cifActivitiesMax: 0 | 1 | 2 | 3 | 4 | null;
   cim10: '' | EeiiCim10;
   hasOsteoarthritis: boolean;
@@ -169,6 +171,13 @@ export interface EeiiState {
     psfs: string;
     tsk11: string;
     pseq: string;
+    visaP?: string;
+    ikdcLysholm?: string;
+    ihot12?: string;
+    visaG?: string;
+    copenhagen?: string;
+    pcs?: string;
+    hads?: string;
   };
 
   // Filtro 3: Circuito, Taula 3 y semáforo
@@ -353,6 +362,8 @@ export function createInitialEeiiState(jointMode: EeiiJointMode = 'knee'): EeiiS
     floorTestAutonomous: null,
     eq5dMaxLevel: null,
     eq5dVas: null,
+    eq5dDimensions: {},
+    specificFlags: {},
     cifActivitiesMax: null,
     cim10: '',
     hasOsteoarthritis: false,

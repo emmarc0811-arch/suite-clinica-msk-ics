@@ -121,3 +121,33 @@ export {
   type NeuroRootRowDef,
   type NeuroRootsTableProps,
 } from './NeuroRootsTable';
+
+export {
+  SharedEq5dCard,
+  EQ5D_DIMENSIONS,
+  EQ5D_LEVELS,
+  calcEq5dSummary,
+  type Eq5dCanonicalKey,
+  type Eq5dDimensionDef,
+  type Eq5dLevelDef,
+  type Eq5dSummary,
+  type SharedEq5dCardProps,
+} from './SharedEq5dCard';
+
+export {
+  PatientModeShell,
+  type PatientModeTabDef,
+  type PatientModeShellProps,
+} from './PatientModeShell';
+
+export {
+  PainDetectCard,
+  OptionalScalesPanel,
+  EMPTY_PAINDETECT_FORM,
+  type PainDetectFormState,
+  type PainDetectCardProps,
+  type OptionalScaleInterpretation,
+  type OptionalScaleDef,
+  type OptionalScalesPanelProps,
+} from './OptionalScalesPanel';
+
