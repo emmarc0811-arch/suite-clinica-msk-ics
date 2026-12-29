@@ -111,3 +111,13 @@ export {
   type ReportPlanSafetyCardProps,
   type ReportEcapPreviewProps,
 } from './ReportSections';
+
+export {
+  NeuroRootsTable,
+  type NeuroRootMrc,
+  type NeuroRootSensory,
+  type NeuroRootReflex,
+  type NeuroRootValue,
+  type NeuroRootRowDef,
+  type NeuroRootsTableProps,
+} from './NeuroRootsTable';

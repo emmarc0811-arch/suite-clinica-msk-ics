@@ -200,6 +200,17 @@ export interface EeiiState {
   activeIt?: boolean;
   onsetMechanism?: '' | 'insidious' | 'overload' | 'trauma' | 'twist';
   nightBehavior?: '' | 'no_night' | 'positional' | 'second_half' | 'constant';
+
+  // Registro informativo de checklist DDx A.–E. (2D), fenotipo y marcadores de soporte ASAS (2C)
+  ddxStatusKnee?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', '' | 'discarded' | 'suspect'>>;
+  ddxStatusHip?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', '' | 'discarded' | 'suspect'>>;
+  dominantPhenotype?: '' | 'OA' | 'DFP' | 'TR' | 'LMD' | 'GTPS' | 'FAI' | 'DOHA' | 'HAMSTRING';
+  asasSupportFlags?: {
+    psoriasis?: boolean;
+    ibd?: boolean;
+    enthesitis?: boolean;
+    peripheralArthritis?: boolean;
+  };
 }
 
 export interface Bsa2026Status {
@@ -1124,6 +1135,22 @@ export function buildEeiiEcapText(
   }
   if (state.floorTestAutonomous !== null) {
     soapO.push(`${isCa ? 'Sòl autònom' : 'Suelo autónomo'}: ${state.floorTestAutonomous ? 'Sí' : 'No'}.`);
+  }
+  if (state.asasSupportFlags) {
+    const sf: string[] = [];
+    if (state.asasSupportFlags.psoriasis) sf.push(isCa ? 'psoriasi' : 'psoriasis');
+    if (state.asasSupportFlags.ibd) sf.push('EII');
+    if (state.asasSupportFlags.enthesitis) sf.push('entesitis');
+    if (state.asasSupportFlags.peripheralArthritis) sf.push(isCa ? 'artritis perifèrica' : 'artritis periférica');
+    if (sf.length > 0) soapO.push(`${isCa ? 'Suport ASAS' : 'Soporte ASAS'}: ${sf.join(', ')}.`);
+  }
+  const ddxKneeSusp = Object.entries(state.ddxStatusKnee ?? {}).filter(([, v]) => v === 'suspect').map(([k]) => `G-${k}`);
+  const ddxHipSusp = Object.entries(state.ddxStatusHip ?? {}).filter(([, v]) => v === 'suspect').map(([k]) => `M-${k}`);
+  if (ddxKneeSusp.length + ddxHipSusp.length > 0) {
+    soapO.push(`DDx ${isCa ? 'sospita' : 'sospecha'}: ${[...ddxKneeSusp, ...ddxHipSusp].join('/')}.`);
+  }
+  if (state.dominantPhenotype) {
+    soapO.push(`${isCa ? 'Fenotip dominant' : 'Fenotipo dominante'}: ${state.dominantPhenotype}.`);
   }
   if (soapO.length > 0) lines.push(`[SOAP - O] ${soapO.join(' ')}`);
 

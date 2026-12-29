@@ -74,6 +74,9 @@ import {
   GuideDrawer,
   HelpPopover,
   LiveSummarySidebar,
+  NeuroRootsTable,
+  type NeuroRootRowDef,
+  type NeuroRootValue,
   ReportBaremsAudit,
   ReportChecklistCard,
   ReportCifBlock,
@@ -172,6 +175,95 @@ function createEmptyDraftSignature(): string {
 }
 
 const EMPTY_DRAFT_SIGNATURE = createEmptyDraftSignature();
+
+const DEFAULT_DEMO_SDM_CA = 'Recuperar mobilitat confortable per a pantalla/conducció sense irradiació.';
+const DEFAULT_DEMO_SDM_ES = 'Recuperar movilidad confortable para pantalla/conducción sin irradiación.';
+
+type CervicalRootKey = 'C5' | 'C6' | 'C7' | 'C8' | 'T1';
+const CERVICAL_ROOT_KEYS: CervicalRootKey[] = ['C5', 'C6', 'C7', 'C8', 'T1'];
+
+function createEmptyCervicalRoots(): Record<CervicalRootKey, NeuroRootValue> {
+  return {
+    C5: { mrc: '', sensory: '', reflex: '' },
+    C6: { mrc: '', sensory: '', reflex: '' },
+    C7: { mrc: '', sensory: '', reflex: '' },
+    C8: { mrc: '', sensory: '', reflex: '' },
+    T1: { mrc: '', sensory: '', reflex: '' },
+  };
+}
+
+type CervicalDdxCode = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
+const CERVICAL_DDX_ITEMS: Array<{
+  code: CervicalDdxCode;
+  titleCa: string;
+  titleEs: string;
+  clueCa: string;
+  clueEs: string;
+  guideId?: string;
+}> = [
+  {
+    code: 'A',
+    titleCa: 'A. Maneguet dels rotadors vs. C5',
+    titleEs: 'A. Manguito rotador vs. C5',
+    clueCa: 'Mobilitat passiva GH indolora i tests subacromials (−) orienten a C5; Arm Squeeze (+) i alleujament en abducció (Davidson) reforcen radiculopatia.',
+    clueEs: 'Movilidad pasiva GH indolora y tests subacromiales (−) orientan a C5; Arm Squeeze (+) y alivio en abducción (Davidson) refuerzan radiculopatía.',
+    guideId: 'cerv_ddx_peripheral',
+  },
+  {
+    code: 'B',
+    titleCa: "B. Síndrome de l'Opèrcul Toràcic (SDT)",
+    titleEs: 'B. Síndrome del Opérculo Torácico (SOT)',
+    clueCa: 'Fatiga, pesantor o parestèsies en elevar el braç; valorar maniobres de Roos, Wright i Eden (origen neurovascular).',
+    clueEs: 'Fatiga, pesadez o parestesias al elevar el brazo; valorar maniobras de Roos, Wright y Eden (origen neurovascular).',
+    guideId: 'cerv_ddx_peripheral',
+  },
+  {
+    code: 'C',
+    titleCa: 'C. Túnel carpià vs. C6 / Double Crush',
+    titleEs: 'C. Túnel carpiano vs. C6 / Double Crush',
+    clueCa: 'Afectació del 3r dit radial, atròfia tenar i Tinel/Phalen/Durkan (+) orienten a nervi medià; extensors del canell i ROT braquiorradial alterats orienten a C6.',
+    clueEs: 'Afectación del 3.er dedo radial, atrofia tenar y Tinel/Phalen/Durkan (+) orientan a nervio mediano; extensores de muñeca y ROT braquiorradial alterados orientan a C6.',
+    guideId: 'cerv_ddx_peripheral',
+  },
+  {
+    code: 'D',
+    titleCa: 'D. Nervi Interossi Posterior (NIP) vs. C7',
+    titleEs: 'D. Nervio Interóseo Posterior (NIP) vs. C7',
+    clueCa: 'Dèficit motor pur (extensió dits/polze) sense dèficit sensitiu i amb tríceps/ROT tricipital intactes.',
+    clueEs: 'Déficit motor puro (extensión dedos/pulgar) sin déficit sensitivo y con tríceps/ROT tricipital intactos.',
+    guideId: 'cerv_ddx_peripheral',
+  },
+  {
+    code: 'E',
+    titleCa: 'E. Neuropatia cubital vs. C8–T1',
+    titleEs: 'E. Neuropatía cubital vs. C8–T1',
+    clueCa: 'Adductor del polze i territori cubital pur (5è dit) afectats en neuropatia cubital; preservats o amb extensió proximal en C8.',
+    clueEs: 'Aductor del pulgar y territorio cubital puro (5.º dedo) afectados en neuropatía cubital; preservados o con extensión proximal en C8.',
+    guideId: 'cerv_ddx_peripheral',
+  },
+  {
+    code: 'F',
+    titleCa: 'F. Síndrome de Parsonage-Turner',
+    titleEs: 'F. Síndrome de Parsonage-Turner',
+    clueCa: 'Dolor agut sever inicial seguit de debilitat i atròfia desproporcionada de cintura escapular (neuritis braquial).',
+    clueEs: 'Dolor agudo severo inicial seguido de debilidad y atrofia desproporcionada de cintura escapular (neuritis braquial).',
+    guideId: 'cerv_ddx_peripheral',
+  },
+  {
+    code: 'G',
+    titleCa: 'G. Cefalea cervicogènica (C2–C3) vs. Migranya',
+    titleEs: 'G. Cefalea cervicogénica (C2–C3) vs. Migraña',
+    clueCa: 'Unilateral occipital-temporal desencadenada per postura/moviment cervical, sense aura ni fotofòbia dominant.',
+    clueEs: 'Unilateral occipital-temporal desencadenada por postura/movimiento cervical, sin aura ni fotofobia dominante.',
+  },
+  {
+    code: 'H',
+    titleCa: 'H. Origen visceral referit',
+    titleEs: 'H. Origen visceral referido',
+    clueCa: 'Clínica cardiopulmonar, diafragmàtica o vascular atípica (sense reproducció mecànica cervical) → derivació mèdica.',
+    clueEs: 'Clínica cardiopulmonar, diafragmática o vascular atípica (sin reproducción mecánica cervical) → derivación médica.',
+  },
+];
 
 function toPdfAscii(text: string): string {
   return text
@@ -571,9 +663,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
   React.useEffect(() => {
     setMeapOutputLang(lang);
     if (activeDemoId) {
+      const otherLang: CervicalLang = lang === 'ca' ? 'es' : 'ca';
+      const otherDefaultSdm = otherLang === 'ca' ? DEFAULT_DEMO_SDM_CA : DEFAULT_DEMO_SDM_ES;
+      const nextDefaultSdm = lang === 'ca' ? DEFAULT_DEMO_SDM_CA : DEFAULT_DEMO_SDM_ES;
+      setSdmGoal((prev) => (prev === otherDefaultSdm ? nextDefaultSdm : prev));
       const demo = CERVICAL_DEMO_CASES.find((d) => d.id === activeDemoId);
       if (demo?.clinicianNoteBi) {
-        const otherLang: CervicalLang = lang === 'ca' ? 'es' : 'ca';
         setState((prev) =>
           prev.clinicianNote === demo.clinicianNoteBi?.[otherLang]
             ? { ...prev, clinicianNote: demo.clinicianNoteBi[lang] }
@@ -730,11 +825,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     setCerv2dOk(false);
     setOpenRfGroup(null);
     setOpenSub(null);
-    setSdmGoal(
-      isCa
-        ? 'Recuperar mobilitat confortable per a pantalla/conducció sense irradiació.'
-        : 'Recuperar movilidad confortable para pantalla/conducción sin irradiación.'
-    );
+    setSdmGoal(isCa ? DEFAULT_DEMO_SDM_CA : DEFAULT_DEMO_SDM_ES);
     setCifDomains({
       ...INITIAL_CIF_DOMAINS,
       dWorkAvd: nextState.cifActivitiesMax ?? 0,
@@ -1052,9 +1143,18 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
     state.highIrritability !== null || state.cervicogenicDizzinessActive || bodyChartStrokes.length > 0 || state.hasSpondylosis
       ? 'info'
       : 'empty';
-  const s2bStatus: AccordionStatus = ev.wainner.likelyRadiculopathy ? 'warn' : cerv2bOk || ev.wainner.positiveCount > 0 ? 'info' : 'empty';
+  const rootsValuesNow = state.neuroRootsC5T1 ?? createEmptyCervicalRoots();
+  const hasRootAssessment = CERVICAL_ROOT_KEYS.some((rk) => Boolean(rootsValuesNow[rk].mrc || rootsValuesNow[rk].sensory || rootsValuesNow[rk].reflex));
+  const ddxSuspectCount = Object.values(state.ddxStatus ?? {}).filter((v) => v === 'suspect').length;
+  const ddxDiscardedCount = Object.values(state.ddxStatus ?? {}).filter((v) => v === 'discarded').length;
+  const s2bStatus: AccordionStatus =
+    ev.wainner.likelyRadiculopathy || state.neuroDeficitC5T1 || state.progressiveMotorDeficit
+      ? 'warn'
+      : cerv2bOk || ev.wainner.positiveCount > 0 || hasRootAssessment
+        ? 'info'
+        : 'empty';
   const s2cStatus: AccordionStatus = ev.asasCount >= 3 ? 'warn' : cerv2cOk ? 'ok' : 'empty';
-  const s2dStatus: AccordionStatus = state.neuroDeficitC5T1 || state.progressiveMotorDeficit ? 'warn' : cerv2dOk ? 'ok' : 'empty';
+  const s2dStatus: AccordionStatus = ddxSuspectCount > 0 ? 'warn' : cerv2dOk || ddxDiscardedCount > 0 ? 'ok' : 'empty';
   const s3aStatus: AccordionStatus =
     ev.npq.directSr || ev.npq.breaksLowComplexity || ev.painDetect?.category === 'likely'
       ? 'warn'
@@ -2668,16 +2768,18 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   id="cerv_2b"
                   code="2B"
                   title={tr('Mapa neurològic, neurodinàmia i clústers', 'Mapa neurológico, neurodinamia y clústeres')}
-                  subtitle={tr('Wainner, Arm Squeeze, Davidson i Valsalva.', 'Wainner, Arm Squeeze, Davidson y Valsalva.')}
+                  subtitle={tr('Taula C5–T1, Wainner, Arm Squeeze i via llarga.', 'Tabla C5–T1, Wainner, Arm Squeeze y vía larga.')}
                   isOpen={openSection === 'cerv_2b'}
                   onToggle={() => toggleSection('cerv_2b')}
                   status={s2bStatus}
                   badges={[
+                    ...(hasRootAssessment || state.neuroDeficitC5T1 ? ['C5–T1'] : []),
                     `Wainner ${ev.wainner.positiveCount}/4`,
                     ...(ev.wainner.lrPlus ? [`LR+ ${ev.wainner.lrPlus}`] : []),
                   ]}
                   helpTip={help('section_2b')}
                   guideIds={[
+                    { id: 'cerv_c5_t1', label: 'C5–T1' },
                     { id: 'cerv_wainner', label: 'Wainner' },
                     { id: 'cerv_spurling', label: 'Spurling' },
                     { id: 'cerv_ultt1', label: 'ULTT1' },
@@ -2691,16 +2793,40 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       ev.wainner.positiveCount === 0 &&
                       !state.armSqueezePositive &&
                       !state.shoulderAbductionRelief &&
-                      !state.valsalvaPositive,
+                      !state.valsalvaPositive &&
+                      !state.radiatingPain &&
+                      !state.neuroDeficitC5T1 &&
+                      !state.progressiveMotorDeficit &&
+                      !state.refractoryCervicobrachialgiaMri &&
+                      !state.surgicalLesion &&
+                      !(
+                        state.myelopathy.hoffman ||
+                        state.myelopathy.babinski ||
+                        state.myelopathy.ankleClonus ||
+                        state.myelopathy.lhermitte
+                      ),
                     labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
                     labelDone: tr('Tot normal', 'Todo normal'),
                     onMarkNormal: () => {
                       setState((s) => ({
                         ...s,
+                        neuroRootsC5T1: createEmptyCervicalRoots(),
                         wainner: { ultt1: false, rotIpsiLt60: false, distraction: false, spurlingStepped: false },
                         armSqueezePositive: false,
                         shoulderAbductionRelief: false,
                         valsalvaPositive: false,
+                        radiatingPain: false,
+                        neuroDeficitC5T1: false,
+                        progressiveMotorDeficit: false,
+                        refractoryCervicobrachialgiaMri: false,
+                        surgicalLesion: false,
+                        myelopathy: {
+                          ...s.myelopathy,
+                          hoffman: false,
+                          babinski: false,
+                          ankleClonus: false,
+                          lhermitte: false,
+                        },
                       }));
                       setCerv2bOk(true);
                     },
@@ -2711,16 +2837,124 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                       (state.armSqueezePositive ? 1 : 0) +
                       (state.shoulderAbductionRelief ? 1 : 0) +
                       (state.valsalvaPositive ? 1 : 0);
+                    const c5t1FlagsCount =
+                      (state.radiatingPain ? 1 : 0) +
+                      (state.neuroDeficitC5T1 ? 1 : 0) +
+                      (state.progressiveMotorDeficit ? 1 : 0) +
+                      (state.refractoryCervicobrachialgiaMri ? 1 : 0) +
+                      (state.surgicalLesion ? 1 : 0);
+                    const ltCount = (['hoffman', 'babinski', 'ankleClonus', 'lhermitte'] as const).filter(
+                      (k) => state.myelopathy[k]
+                    ).length;
+                    const alteredRootsCount = CERVICAL_ROOT_KEYS.filter((rk) => {
+                      const rv = rootsValuesNow[rk];
+                      return rv.mrc === '≤3/5' || rv.mrc === '4/5' || rv.sensory === 'Hipo' || rv.sensory === 'Hiper' || rv.reflex === 'Alt';
+                    }).length;
+                    const allTestedNormal =
+                      CERVICAL_ROOT_KEYS.some((rk) => rootsValuesNow[rk].mrc === '5/5') && alteredRootsCount === 0;
+                    const cervicalRootRows: NeuroRootRowDef[] = cervicalSchema.clinical_tests.neuro_c5_t1.roots.map((r) => ({
+                      root: r.root,
+                      myotome: tr(r.myotome_ca, r.myotome_es),
+                      dermatome: tr(
+                        r.root === 'C5' ? 'Lateral espatlla/braç (orientatiu)'
+                          : r.root === 'C6' ? 'Avantbraç radial / 1r–2n dit'
+                            : r.root === 'C7' ? '3r dit (orientatiu)'
+                              : r.root === 'C8' ? 'Avantbraç cubital / 4t–5è dit'
+                                : 'Medial braç / axil·lar',
+                        r.root === 'C5' ? 'Lateral hombro/brazo (orientativo)'
+                          : r.root === 'C6' ? 'Antebrazo radial / 1.er–2.º dedo'
+                            : r.root === 'C7' ? '3.er dedo (orientativo)'
+                              : r.root === 'C8' ? 'Antebrazo cubital / 4.º–5.º dedo'
+                                : 'Medial brazo / axilar'
+                      ),
+                      reflex: r.reflex,
+                      reflexNotApplicable: r.reflex === '—',
+                      extraNote: r.scapular_ref,
+                      guideId: 'cerv_c5_t1',
+                    }));
+                    const handleRootChange = (root: string, patch: Partial<NeuroRootValue>): void => {
+                      const rk = root as CervicalRootKey;
+                      setCerv2bOk(false);
+                      setState((prev) => {
+                        const baseRoots = { ...(prev.neuroRootsC5T1 ?? createEmptyCervicalRoots()) };
+                        baseRoots[rk] = { ...baseRoots[rk], ...patch };
+                        const mrcValues = CERVICAL_ROOT_KEYS.map((k) => baseRoots[k].mrc).filter(Boolean);
+                        const nextMrcMin: CervicalState['mrcMin'] = mrcValues.includes('≤3/5')
+                          ? 3
+                          : mrcValues.includes('4/5')
+                            ? 4
+                            : mrcValues.includes('5/5')
+                              ? 5
+                              : null;
+                        const anyDeficit = CERVICAL_ROOT_KEYS.some((k) => {
+                          const rv = baseRoots[k];
+                          return rv.mrc === '≤3/5' || rv.mrc === '4/5' || rv.sensory === 'Hipo' || rv.sensory === 'Hiper' || rv.reflex === 'Alt';
+                        });
+                        return {
+                          ...prev,
+                          neuroRootsC5T1: baseRoots,
+                          mrcMin: mrcValues.length > 0 ? nextMrcMin : prev.mrcMin,
+                          neuroDeficitC5T1: anyDeficit ? true : prev.neuroDeficitC5T1,
+                        };
+                      });
+                    };
                     return (
                       <div className="space-y-2.5 text-xs">
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
-                          <div className="flex items-center gap-1.5 font-extrabold">
-                            <AlertTriangle className="h-4 w-4 text-amber-600" />
-                            <span>{isCa ? ev.wainner.labelCa : ev.wainner.labelEs}</span>
-                            {help('wainner_cluster')}
-                          </div>
-                          <p className="mt-1 text-[11px]">{isCa ? ev.wainner.warningCa : ev.wainner.warningEs}</p>
-                        </div>
+                        <SubAccordion
+                          id="sub_cerv_2b_roots"
+                          dataTestId="cervical-2b-roots"
+                          title={tr('B. Cribratge Neurològic per Arrels (C5–T1): Força MRC, Sensibilitat i ROT', 'B. Cribado Neurológico por Raíces (C5–T1): Fuerza MRC, Sensibilidad y ROT')}
+                          subtitle={tr('Mateix format taula L2–S1 · avís de variabilitat dermatomètrica', 'Mismo formato tabla L2–S1 · aviso de variabilidad dermatomérica')}
+                          pill={alteredRootsCount > 0 ? `${alteredRootsCount} alt.` : allTestedNormal ? 'MRC 5/5' : `${c5t1FlagsCount}/5`}
+                          helpTip={help('c5_t1_dermatomes')}
+                          guideIds={[{ id: 'cerv_c5_t1', label: 'C5–T1' }]}
+                          onOpenGuide={openGuide}
+                          isOpen={openSub === '2b_roots'}
+                          onToggle={() => toggleSub('2b_roots')}
+                          tone={alteredRootsCount > 0 || state.neuroDeficitC5T1 || state.progressiveMotorDeficit ? 'warning' : allTestedNormal ? 'normal' : 'default'}
+                        >
+                          <NeuroRootsTable
+                            dataTestId="cervical-neuro-roots-table"
+                            roots={cervicalRootRows}
+                            values={rootsValuesNow}
+                            onChangeRoot={handleRootChange}
+                            onClearAll={() => {
+                              setCerv2bOk(false);
+                              setState((prev) => ({ ...prev, neuroRootsC5T1: createEmptyCervicalRoots() }));
+                            }}
+                            onOpenGuide={openGuide}
+                            dermatomeWarning={tr(
+                              cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_ca,
+                              cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_es
+                            )}
+                            extraControls={
+                              <div className="grid gap-2 border-t border-slate-100 pt-2.5 sm:grid-cols-2">
+                                {(
+                                  [
+                                    ['radiatingPain', tr('Dolor irradiat distal', 'Dolor irradiado distal')],
+                                    ['neuroDeficitC5T1', tr('Dèficit neurològic C5–T1 coherent', 'Déficit neurológico C5–T1 coherente')],
+                                    ['progressiveMotorDeficit', tr('Dèficit motor progressiu (COT Pref.)', 'Déficit motor progresivo (COT Pref.)')],
+                                    ['refractoryCervicobrachialgiaMri', tr('Cervicobraquiàlgia > 6 setm. + RM concordant', 'Cervicobraquialgia > 6 sem + RM concordante')],
+                                    ['surgicalLesion', tr('Lesió estructural quirúrgica', 'Lesión estructural quirúrgica')],
+                                  ] as const
+                                ).map(([k, lbl]) => (
+                                  <label key={k} className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={state[k]}
+                                      onChange={(e) => {
+                                        setCerv2bOk(false);
+                                        setState((s) => ({ ...s, [k]: e.target.checked }));
+                                      }}
+                                      className="mt-0.5"
+                                    />
+                                    <span>{lbl}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            }
+                          />
+                        </SubAccordion>
 
                         <SubAccordion
                           id="sub_cerv_2b_wainner"
@@ -2728,10 +2962,18 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                           title={tr('Clúster de Wainner (4 tests)', 'Clúster de Wainner (4 tests)')}
                           subtitle={tr('ULTT1, rotació ipsilateral < 60°, distracció i Spurling escalonat', 'ULTT1, rotación ipsilateral < 60°, distracción y Spurling escalonado')}
                           pill={`${ev.wainner.positiveCount}/4`}
+                          helpTip={help('wainner_cluster')}
                           isOpen={openSub === '2b_wainner'}
                           onToggle={() => toggleSub('2b_wainner')}
                           tone={ev.wainner.likelyRadiculopathy ? 'warning' : 'default'}
                         >
+                          <div className="mb-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950">
+                            <div className="flex items-center gap-1.5 font-extrabold">
+                              <AlertTriangle className="h-4 w-4 text-amber-600" />
+                              <span>{isCa ? ev.wainner.labelCa : ev.wainner.labelEs}</span>
+                            </div>
+                            <p className="mt-1 text-[11px]">{isCa ? ev.wainner.warningCa : ev.wainner.warningEs}</p>
+                          </div>
                           <div className="grid gap-2 sm:grid-cols-2">
                             {(
                               [
@@ -2810,6 +3052,41 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                             </label>
                           </div>
                         </SubAccordion>
+
+                        <SubAccordion
+                          id="sub_cerv_2b_longtract"
+                          dataTestId="sub-cerv-2b-longtract"
+                          title={tr('Signes de via llarga (1a motoneurona)', 'Signos de vía larga (1.ª motoneurona)')}
+                          subtitle={tr('Hoffman, Babinski, clonus i Lhermitte', 'Hoffman, Babinski, clonus y Lhermitte')}
+                          pill={`${ltCount}/4`}
+                          isOpen={openSub === '2b_longtract'}
+                          onToggle={() => toggleSub('2b_longtract')}
+                          tone={ltCount > 0 ? 'critical' : 'default'}
+                        >
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {(
+                              [
+                                ['hoffman', 'Hoffman (+)'],
+                                ['babinski', 'Babinski (+)'],
+                                ['ankleClonus', tr('Clonus aquíl·lic (+)', 'Clonus aquíleo (+)')],
+                                ['lhermitte', 'Lhermitte (+)'],
+                              ] as const
+                            ).map(([k, lbl]) => (
+                              <label key={k} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-slate-50 p-2 font-semibold">
+                                <input
+                                  type="checkbox"
+                                  checked={state.myelopathy[k]}
+                                  onChange={(e) => {
+                                    setCerv2bOk(false);
+                                    setFilter0ReviewedNormal(false);
+                                    setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, [k]: e.target.checked } }));
+                                  }}
+                                />
+                                <span>{lbl}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </SubAccordion>
                       </div>
                     );
                   })()}
@@ -2865,7 +3142,7 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <SubAccordion
                           id="sub_cerv_2c_asas"
                           dataTestId="sub-cerv-2c-asas"
-                          title={tr('Criteris ASAS / Braun (7 ítems)', 'Criterios ASAS / Braun (7 ítems)')}
+                          title={tr('Criteris principals: ASAS / Braun (0–7)', 'Criterios principales: ASAS / Braun (0–7)')}
                           subtitle={tr('Patró axial inflamatori en < 45 anys', 'Patrón axial inflamatorio en < 45 años')}
                           pill={`${ev.asasCount}/7`}
                           isOpen={openSub === '2c_asas'}
@@ -2908,8 +3185,8 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                         <SubAccordion
                           id="sub_cerv_2c_labs"
                           dataTestId="sub-cerv-2c-labs"
-                          title={tr('Biomarcadors inflamatoris (VSG/PCR, HLA-B27)', 'Biomarcadores inflamatorios (VSG/PCR, HLA-B27)')}
-                          subtitle={tr('Reforcen sospita si ≥ 2 criteris ASAS/Braun', 'Refuerzan sospecha si ≥ 2 criterios ASAS/Braun')}
+                          title={tr('Marcadors de suport (VSG/PCR, HLA-B27, psoriasi/EII/entesitis)', 'Marcadores de soporte (VSG/PCR, HLA-B27, psoriasis/EII/entesitis)')}
+                          subtitle={tr('Reforcen sospita i activen Reumatologia (OC AD00001)', 'Refuerzan sospecha y activan Reumatología (OC AD00001)')}
                           pill={`${labCount}/2`}
                           isOpen={openSub === '2c_labs'}
                           onToggle={() => toggleSub('2c_labs')}
@@ -2939,6 +3216,12 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                               <span>HLA-B27 (+)</span>
                             </label>
                           </div>
+                          <p className="mt-2 text-[11px] text-slate-500">
+                            {tr(
+                              'Registreu també psoriasi, EII, entesitis o artritis perifèrica a l’ítem 7 d’ASAS/Braun si són presents.',
+                              'Registre también psoriasis, EII, entesitis o artritis periférica en el ítem 7 de ASAS/Braun si están presentes.'
+                            )}
+                          </p>
                         </SubAccordion>
                       </div>
                     );
@@ -2949,176 +3232,164 @@ export const CervicalModule: React.FC<CervicalModuleProps> = ({ onGoHome }) => {
                   id="cerv_2d"
                   code="2D"
                   title={tr('Diagnòstic diferencial i fenotip', 'Diagnóstico diferencial y fenotipo')}
-                  subtitle={tr('C5–T1, via llarga i DDx braquial.', 'C5–T1, vía larga y DDx braquial.')}
+                  subtitle={tr('Desplegables A.–H. i fenotip NPTF / JOSPT / AP.', 'Desplegables A.–H. y fenotipo NPTF / JOSPT / AP.')}
                   isOpen={openSection === 'cerv_2d'}
                   onToggle={() => toggleSection('cerv_2d')}
                   status={s2dStatus}
-                  badges={[ev.activeRadiculopathy ? tr('Radic. activa', 'Radic. activa') : 'C5–T1']}
+                  badges={[
+                    ...(ddxSuspectCount > 0 ? [`${ddxSuspectCount} sosp.`] : []),
+                    ...(ev.nptfGrade ? [`NPTF ${ev.nptfGrade}`] : []),
+                  ]}
                   helpTip={help('section_2d')}
                   guideIds={[{ id: 'cerv_ddx_peripheral', label: 'DDx' }]}
                   onOpenGuide={openGuide}
                   normalAction={{
                     testId: 'normal-btn-cerv_2d',
-                    isNormal:
-                      cerv2dOk &&
-                      !state.radiatingPain &&
-                      !state.neuroDeficitC5T1 &&
-                      !state.progressiveMotorDeficit &&
-                      !state.refractoryCervicobrachialgiaMri &&
-                      !state.surgicalLesion &&
-                      !(
-                        state.myelopathy.hoffman ||
-                        state.myelopathy.babinski ||
-                        state.myelopathy.ankleClonus ||
-                        state.myelopathy.lhermitte
-                      ),
+                    isNormal: cerv2dOk && ddxSuspectCount === 0,
                     labelPending: tr('Marcar tot normal', 'Marcar todo normal'),
                     labelDone: tr('Tot normal', 'Todo normal'),
                     onMarkNormal: () => {
-                      setState((s) => ({
-                        ...s,
-                        radiatingPain: false,
-                        neuroDeficitC5T1: false,
-                        progressiveMotorDeficit: false,
-                        refractoryCervicobrachialgiaMri: false,
-                        surgicalLesion: false,
-                        myelopathy: {
-                          ...s.myelopathy,
-                          hoffman: false,
-                          babinski: false,
-                          ankleClonus: false,
-                          lhermitte: false,
-                        },
-                      }));
+                      setState((s) => ({ ...s, ddxStatus: {} }));
                       setCerv2dOk(true);
                     },
                   }}
                 >
-                  {(() => {
-                    const c5t1FlagsCount =
-                      (state.radiatingPain ? 1 : 0) +
-                      (state.neuroDeficitC5T1 ? 1 : 0) +
-                      (state.progressiveMotorDeficit ? 1 : 0) +
-                      (state.refractoryCervicobrachialgiaMri ? 1 : 0) +
-                      (state.surgicalLesion ? 1 : 0);
-                    const ltCount = (['hoffman', 'babinski', 'ankleClonus', 'lhermitte'] as const).filter(
-                      (k) => state.myelopathy[k]
-                    ).length;
-                    return (
-                      <div className="space-y-2.5 text-xs">
+                  <div className="space-y-2.5 text-xs">
+                    <div className="rounded-xl border border-[#CBDCEB] bg-white px-3.5 py-2.5 text-slate-600">
+                      {tr(
+                        '8 blocs diferencials (A.–H.) i fenotip NPTF / JOSPT / Quadres AP (obriu únicament el bloc necessari).',
+                        '8 bloques diferenciales (A.–H.) y fenotipo NPTF / JOSPT / Cuadros AP (abra únicamente el bloque necesario).'
+                      )}
+                    </div>
+
+                    {CERVICAL_DDX_ITEMS.map((item) => {
+                      const st = state.ddxStatus?.[item.code] ?? '';
+                      const statusLabel =
+                        st === 'suspect'
+                          ? tr('Sospita', 'Sospecha')
+                          : st === 'discarded'
+                            ? tr('Descartat', 'Descartado')
+                            : tr('No valorat', 'No valorado');
+                      return (
                         <SubAccordion
-                          title={tr('Mapa C5–T1 (Miotomes, ROT i criteris quirúrgics)', 'Mapa C5–T1 (Miotomas, ROT y criterios quirúrgicos)')}
-                          pill={`${c5t1FlagsCount}/5`}
-                          helpTip={help('c5_t1_dermatomes')}
-                          isOpen={openSub === 'c5t1'}
-                          onToggle={() => toggleSub('c5t1')}
-                          tone={c5t1FlagsCount > 0 ? 'warning' : 'info'}
+                          key={item.code}
+                          id={`sub_cerv_2d_${item.code}`}
+                          dataTestId={`cervical-2d-${item.code}`}
+                          title={tr(item.titleCa, item.titleEs)}
+                          pill={statusLabel}
+                          guideIds={item.guideId ? [{ id: item.guideId, label: 'DDx' }] : undefined}
+                          onOpenGuide={openGuide}
+                          isOpen={openSub === `2d_${item.code}`}
+                          onToggle={() => toggleSub(`2d_${item.code}`)}
+                          tone={st === 'suspect' ? 'warning' : st === 'discarded' ? 'normal' : 'default'}
                         >
-                          <div className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-950">
-                            {tr(
-                              cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_ca,
-                              cervicalSchema.clinical_tests.neuro_c5_t1.dermatome_warning_es
-                            )}
-                          </div>
-                          <div className="overflow-x-auto rounded-lg border border-slate-200">
-                            <table className="w-full text-left text-[11px]">
-                              <thead className="bg-[#003B5C] text-white">
-                                <tr>
-                                  <th className="px-2 py-1.5">{tr('Arrel', 'Raíz')}</th>
-                                  <th className="px-2 py-1.5">{tr('Miotoma (MRC 0–5)', 'Miotoma (MRC 0–5)')}</th>
-                                  <th className="px-2 py-1.5">ROT</th>
-                                  <th className="px-2 py-1.5">{tr('Escàpula', 'Escápula')}</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 bg-white">
-                                {cervicalSchema.clinical_tests.neuro_c5_t1.roots.map((r) => (
-                                  <tr key={r.root}>
-                                    <td className="px-2 py-1.5 font-extrabold text-[#0066A1]">{r.root}</td>
-                                    <td className="px-2 py-1.5">{tr(r.myotome_ca, r.myotome_es)}</td>
-                                    <td className="px-2 py-1.5">{r.reflex}</td>
-                                    <td className="px-2 py-1.5 text-slate-600">{r.scapular_ref}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                            {(
-                              [
-                                ['radiatingPain', tr('Dolor irradiat distal', 'Dolor irradiado distal')],
-                                ['neuroDeficitC5T1', tr('Dèficit neurològic C5–T1 coherent', 'Déficit neurológico C5–T1 coherente')],
-                                ['progressiveMotorDeficit', tr('Dèficit motor progressiu (COT Pref.)', 'Déficit motor progresivo (COT Pref.)')],
-                                ['refractoryCervicobrachialgiaMri', tr('Cervicobraquiàlgia > 6 setm. + RM concordant', 'Cervicobraquialgia > 6 sem + RM concordante')],
-                                ['surgicalLesion', tr('Lesió estructural quirúrgica', 'Lesión estructural quirúrgica')],
-                              ] as const
-                            ).map(([k, lbl]) => (
-                              <label key={k} className="flex cursor-pointer items-start gap-2 rounded border border-slate-200 bg-slate-50 p-2">
-                                <input
-                                  type="checkbox"
-                                  checked={state[k]}
-                                  onChange={(e) => {
-                                    setCerv2dOk(false);
-                                    setState((s) => ({ ...s, [k]: e.target.checked }));
-                                  }}
-                                  className="mt-0.5"
-                                />
-                                <span>{lbl}</span>
-                              </label>
-                            ))}
+                          <div className="space-y-2.5">
+                            <p className="text-[11px] leading-relaxed text-slate-700">
+                              {tr(item.clueCa, item.clueEs)}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(
+                                [
+                                  ['', tr('No valorat', 'No valorado')],
+                                  ['discarded', tr('Descartat', 'Descartado')],
+                                  ['suspect', tr('Sospita', 'Sospecha')],
+                                ] as const
+                              ).map(([val, lbl]) => {
+                                const active = st === val;
+                                const cls = active
+                                  ? val === 'suspect'
+                                    ? 'border-amber-600 bg-amber-500 text-white'
+                                    : val === 'discarded'
+                                      ? 'border-[#0D9488] bg-[#0D9488] text-white'
+                                      : 'border-slate-500 bg-slate-600 text-white'
+                                  : 'border-slate-200 bg-white text-slate-700 hover:border-[#0066A1]';
+                                return (
+                                  <button
+                                    key={lbl}
+                                    type="button"
+                                    onClick={() => {
+                                      setCerv2dOk(false);
+                                      setState((prev) => ({
+                                        ...prev,
+                                        ddxStatus: { ...(prev.ddxStatus ?? {}), [item.code]: val },
+                                      }));
+                                    }}
+                                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${cls}`}
+                                  >
+                                    {lbl}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                         </SubAccordion>
+                      );
+                    })}
 
-                        <SubAccordion
-                          title={tr('Signes de via llarga (1a motoneurona)', 'Signos de vía larga (1.ª motoneurona)')}
-                          pill={`${ltCount}/4`}
-                          isOpen={openSub === 'longtract'}
-                          onToggle={() => toggleSub('longtract')}
-                          tone={ltCount > 0 ? 'critical' : 'default'}
-                        >
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {(
-                              [
-                                ['hoffman', 'Hoffman (+)'],
-                                ['babinski', 'Babinski (+)'],
-                                ['ankleClonus', tr('Clonus aquíl·lic (+)', 'Clonus aquíleo (+)')],
-                                ['lhermitte', 'Lhermitte (+)'],
-                              ] as const
-                            ).map(([k, lbl]) => (
-                              <label key={k} className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 bg-slate-50 p-2 font-semibold">
-                                <input
-                                  type="checkbox"
-                                  checked={state.myelopathy[k]}
-                                  onChange={(e) => {
-                                    setCerv2dOk(false);
-                                    setFilter0ReviewedNormal(false);
-                                    setState((s) => ({ ...s, myelopathy: { ...s.myelopathy, [k]: e.target.checked } }));
-                                  }}
-                                />
-                                <span>{lbl}</span>
-                              </label>
-                            ))}
+                    <SubAccordion
+                      id="sub_cerv_2d_phenotype"
+                      dataTestId="cervical-2d-phenotype"
+                      title={tr('Fenotip clínic: NPTF (I–IV), JOSPT i Quadres AP (A–D)', 'Fenotipo clínico: NPTF (I–IV), JOSPT y Cuadros AP (A–D)')}
+                      pill={ev.nptfGrade ? `NPTF ${ev.nptfGrade} · ${ev.apPattern}` : tr('Pendent', 'Pendiente')}
+                      helpTip={help('nptf_ap_patterns')}
+                      isOpen={openSub === '2d_phenotype'}
+                      onToggle={() => toggleSub('2d_phenotype')}
+                      tone={ev.nptfGrade === 'IV' ? 'critical' : ev.nptfGrade === 'III' ? 'warning' : ev.nptfGrade ? 'info' : 'default'}
+                    >
+                      <div className="space-y-3">
+                        <div>
+                          <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#003B5C]">
+                            Neck Pain Task Force (NPTF I–IV)
                           </div>
-                        </SubAccordion>
-
-                        <SubAccordion
-                          title={tr('Matriu de Diagnòstic Diferencial Braquial (9 entitats)', 'Matriz de Diagnóstico Diferencial Braquial (9 entidades)')}
-                          pill={`${cervicalSchema.differential_diagnosis.length} DDx`}
-                          isOpen={openSub === 'ddx'}
-                          onToggle={() => toggleSub('ddx')}
-                          tone="default"
-                        >
-                          <div className="grid gap-2 sm:grid-cols-2">
-                            {cervicalSchema.differential_diagnosis.map((row) => (
-                              <div key={row.id} className="rounded-lg border border-slate-200 bg-[#F8FBFE] p-2.5">
-                                <div className="font-extrabold text-[#003B5C]">{tr(row.entity_ca, row.entity_es)}</div>
-                                <p className="mt-0.5 text-[11px] text-slate-600">{tr(row.key_clue_ca, row.key_clue_es)}</p>
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {cervicalSchema.classifications.nptf_grades.map((g) => (
+                              <div
+                                key={g.grade}
+                                className={`rounded-lg border p-2 text-[11px] ${
+                                  ev.nptfGrade === g.grade
+                                    ? 'border-[#0066A1] bg-[#E6F2FA] font-bold text-[#003B5C]'
+                                    : 'border-slate-200 bg-white text-slate-600'
+                                }`}
+                              >
+                                {tr(g.label_ca, g.label_es)}
                               </div>
                             ))}
                           </div>
-                        </SubAccordion>
+                        </div>
+                        <div>
+                          <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#003B5C]">
+                            {tr('Subgrups JOSPT (4)', 'Subgrupos JOSPT (4)')}
+                          </div>
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {cervicalSchema.classifications.jospt_subgroups.map((sg) => (
+                              <div key={sg.id} className="rounded-lg border border-slate-200 bg-white p-2 text-[11px] text-slate-700">
+                                {tr(sg.label_ca, sg.label_es)}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#003B5C]">
+                            {tr('Quadres Clínics AP (A–D)', 'Cuadros Clínicos AP (A–D)')}
+                          </div>
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            {cervicalSchema.classifications.ap_clinical_patterns.map((pat) => (
+                              <div
+                                key={pat.pattern}
+                                className={`rounded-lg border p-2 text-[11px] ${
+                                  ev.nptfGrade && ev.apPattern === pat.pattern
+                                    ? 'border-[#0D9488] bg-teal-50 font-bold text-[#0F766E]'
+                                    : 'border-slate-200 bg-white text-slate-600'
+                                }`}
+                              >
+                                {tr(pat.label_ca, pat.label_es)}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
                       </div>
-                    );
-                  })()}
+                    </SubAccordion>
+                  </div>
                 </SectionAccordion>
               </>
             )}

@@ -233,6 +233,17 @@ export interface CervicalState {
   affectedSide?: '' | 'right' | 'left' | 'bilateral' | 'central';
   onsetMechanism?: '' | 'insidious' | 'overload' | 'trauma' | 'sudden';
   nightBehavior?: '' | 'no_night' | 'positional' | 'second_half' | 'constant';
+
+  // Registro informativo de mapa neurológico C5–T1 (2B) y checklist DDx A.–H. (2D)
+  neuroRootsC5T1?: Record<
+    'C5' | 'C6' | 'C7' | 'C8' | 'T1',
+    {
+      mrc: '' | '5/5' | '4/5' | '≤3/5';
+      sensory: '' | 'Normal' | 'Hipo' | 'Hiper';
+      reflex: '' | 'Normal' | 'Alt';
+    }
+  >;
+  ddxStatus?: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H', '' | 'discarded' | 'suspect'>>;
 }
 
 export interface CervicalImagingAdvice {
@@ -1241,6 +1252,31 @@ export function buildCervicalEcapText(
   }
   if (ev.cookMyelopathy.count >= 2) {
     lineExam.push(`Cook ${isCa ? 'mielopatia' : 'mielopatía'}: ${ev.cookMyelopathy.count}/5`);
+  }
+  if (state.neuroRootsC5T1) {
+    const rootsList = (['C5', 'C6', 'C7', 'C8', 'T1'] as const)
+      .map((r) => {
+        const v = state.neuroRootsC5T1?.[r];
+        if (!v || (!v.mrc && !v.sensory && !v.reflex)) return null;
+        const parts = [
+          v.mrc ? `MRC ${v.mrc}` : '',
+          v.sensory ? v.sensory : '',
+          v.reflex ? `ROT ${v.reflex === 'Alt' ? 'alt.' : 'N'}` : '',
+        ].filter(Boolean);
+        return `${r}(${parts.join('/')})`;
+      })
+      .filter((x): x is string => x !== null);
+    if (rootsList.length > 0) lineExam.push(`C5–T1: ${rootsList.join(', ')}`);
+  }
+  if (state.ddxStatus) {
+    const suspect = Object.entries(state.ddxStatus)
+      .filter(([, v]) => v === 'suspect')
+      .map(([k]) => k);
+    const discarded = Object.entries(state.ddxStatus)
+      .filter(([, v]) => v === 'discarded')
+      .map(([k]) => k);
+    if (suspect.length > 0) lineExam.push(`DDx ${isCa ? 'sospita' : 'sospecha'}: ${suspect.join('/')}`);
+    if (discarded.length > 0) lineExam.push(`DDx ${isCa ? 'descartat' : 'descartado'}: ${discarded.join('/')}`);
   }
   if (lineExam.length > 0) lines.push(lineExam.join(' | '));
 
